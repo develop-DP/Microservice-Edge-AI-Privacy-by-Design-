@@ -1,0 +1,54 @@
+import pytest
+from app.services.guardrails import validate
+
+FALLBACK = "[CIVILITE], vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]. Profitez-en!"
+
+
+def test_valid_template_passes():
+    t = "Bonjour [CIVILITE], vos [SOLDE_POINTS] points chez [NOM_SECTEUR]!"
+    result, blocked = validate(t)
+    assert result == t
+    assert not blocked
+
+
+def test_pii_phone_blocked():
+    t = "Appelez +237699123456 pour vos [SOLDE_POINTS] points [CIVILITE] chez [NOM_SECTEUR]."
+    result, blocked = validate(t)
+    assert result == FALLBACK
+    assert blocked
+
+
+def test_pii_full_name_blocked():
+    t = "Bonjour Jean Dupont, vos [SOLDE_POINTS] points [CIVILITE] chez [NOM_SECTEUR]."
+    result, blocked = validate(t)
+    assert result == FALLBACK
+    assert blocked
+
+
+@pytest.mark.parametrize("term", ["diagnostic", "prescription", "posologie", "traitement", "pathologie"])
+def test_forbidden_medical_terms_blocked(term):
+    t = f"Votre {term} est prêt. [CIVILITE] [SOLDE_POINTS] [NOM_SECTEUR]"
+    result, blocked = validate(t)
+    assert result == FALLBACK
+    assert blocked
+
+
+def test_empty_template_returns_fallback():
+    result, blocked = validate("")
+    assert result == FALLBACK
+    assert blocked
+
+
+def test_none_template_returns_fallback():
+    result, blocked = validate(None)
+    assert result == FALLBACK
+    assert blocked
+
+
+def test_template_without_variables_gets_injected():
+    t = "Profitez de nos offres spéciales!"
+    result, blocked = validate(t)
+    assert "[CIVILITE]" in result
+    assert "[SOLDE_POINTS]" in result
+    assert "[NOM_SECTEUR]" in result
+    assert blocked
