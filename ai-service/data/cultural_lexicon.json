@@ -1,0 +1,42 @@
+{
+  "greetings": {
+    "formal_fr": "Bonjour",
+    "camfranglais": "Weh, comment tu go?",
+    "pidgin": "How you dey?"
+  },
+  "sectors": {
+    "RETAIL": {
+      "incentive_phrases": [
+        "Ton panier te rapporte des points wack!",
+        "E don do — your points don grow!",
+        "How you dey? Your points don full for shop!"
+      ]
+    },
+    "HEALTH": {
+      "incentive_phrases": [
+        "Ta santé, c'est notre priorité — utilise tes points pour ta consultation.",
+        "Your health points dey wait for you for clinic.",
+        "How body? Use your points for check-up today!"
+      ]
+    },
+    "TRANSPORT": {
+      "incentive_phrases": [
+        "Voyage avec Men Travel — tes points couvrent ton billet!",
+        "United Express dey go — use your loyalty points.",
+        "Bus dey go — your points fit pay your ticket!"
+      ]
+    }
+  },
+  "tones": {
+    "EMPATHETIC": "Nous pensons à toi en cette période difficile. Quand tu seras prêt(e),",
+    "FESTIVE": "C'est la fête! Profite de tes avantages —",
+    "NEUTRAL": "Voici une opportunité pour toi:",
+    "URGENT": "Offre limitée! Agis maintenant —"
+  },
+  "calendar_modifiers": {
+    "TONTINE": { "liquidity_boost": 1.4, "preferred_tone": "FESTIVE" },
+    "FUNERAL": { "liquidity_boost": 0.3, "preferred_tone": "EMPATHETIC" },
+    "MARKET_DAY": { "liquidity_boost": 1.2, "preferred_tone": "NEUTRAL" },
+    "PAYDAY": { "liquidity_boost": 1.5, "preferred_tone": "URGENT" }
+  }
+}

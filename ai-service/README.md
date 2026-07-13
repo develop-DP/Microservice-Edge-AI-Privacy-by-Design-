@@ -1,0 +1,60 @@
+# AI Service — Membre C
+
+FastAPI : **GGUF** (optionnel), **RAG**, **guardrails Zero-PII**, chat OpenAI-like.
+
+## Endpoints
+
+| Méthode | Chemin | Note |
+|---------|--------|------|
+| `POST` | `/generate` | Contrat backend Java |
+| `POST` | `/rag/query` | Contrat backend Java (lexique local par défaut) |
+| `GET` | `/v1/chat/completions` | Capacités + `stub_mode` |
+| `POST` | `/v1/chat/completions` | Chat + RAG + guardrails |
+| `GET` | `/health` | Santé explicite |
+| `GET` | `/metrics` | Prometheus |
+
+## Stub vs GGUF
+
+| Condition | Comportement |
+|-----------|--------------|
+| Pas de `.gguf` / lib absente | **Stub Zero-PII** — `stub_mode: true` |
+| Image `stub` + `.gguf` monté | Stub (llama-cpp non installé) |
+| Image `gguf` + `.gguf` monté | Inférence réelle — `model_loaded: true` |
+
+### Docker
+
+```bash
+# Défaut : image légère (stub)
+docker compose up --build ai-service
+
+# Inférence GGUF réelle (build plus long, CPU)
+AI_BUILD_TARGET=gguf docker compose up --build ai-service
+```
+
+### Brancher un modèle (recommandé)
+
+```bash
+pip install -U "huggingface_hub[cli]"
+huggingface-cli download bartowski/Qwen2.5-7B-Instruct-GGUF \
+  Qwen2.5-7B-Instruct-Q4_K_M.gguf \
+  --local-dir ./models
+
+# Local hors Docker
+pip install -r requirements-full.txt
+# MODEL_PATH=./models/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+```
+
+Voir aussi [`models/README.md`](models/README.md).
+
+## RAG
+
+- Défaut : lexique JSON embarqué (`rag_backend=lexicon-local`)
+- Optionnel : Qdrant (`docker compose --profile qdrant up -d` + `QDRANT_ENABLED=true` + image `gguf`)
+
+## Lancer (dev)
+
+```bash
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+pytest -q
+```

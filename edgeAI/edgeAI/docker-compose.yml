@@ -1,0 +1,150 @@
+# ⚠️ DÉPRÉCIÉ — ne pas utiliser ce compose.
+# Source de vérité : docker-compose.yml à la racine du monorepo
+# (build context: ./backend-service — pas edgeAI/).
+# Voir ../../edgeAI/NOTICE et ../../README.md
+
+services:
+
+  # ── Base de données ──────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: loyalty_postgres
+    environment:
+      POSTGRES_DB:       loyaltyswitch
+      POSTGRES_USER:     loyalty_user
+      POSTGRES_PASSWORD: loyalty_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loyalty_user -d loyaltyswitch"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - loyalty_net
+
+  # ── Cache Redis (RAG / Score) ────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: loyalty_redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - loyalty_net
+
+  # ── SLM Local (Ollama — utilisé par ai-service Membre C) ─────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: loyalty_ollama
+    volumes:
+      - ollama_models:/root/.ollama
+    ports:
+      - "11434:11434"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:11434/api/tags || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    networks:
+      - loyalty_net
+    profiles:
+      - ai
+
+  ollama-init:
+    image: curlimages/curl:latest
+    container_name: loyalty_ollama_init
+    depends_on:
+      ollama:
+        condition: service_healthy
+    entrypoint: >
+      sh -c "curl -s -X POST http://ollama:11434/api/pull
+             -H 'Content-Type: application/json'
+             -d '{\"name\":\"mistral:7b-instruct-q4_K_M\"}'"
+    networks:
+      - loyalty_net
+    restart: "no"
+    profiles:
+      - ai
+
+  # ── Microservice Edge-AI (Membre B) ──────────────────────────────────────────
+  edgeai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: loyalty_edgeai
+    environment:
+      SPRING_DATASOURCE_URL:      jdbc:postgresql://postgres:5432/loyaltyswitch
+      SPRING_DATASOURCE_USERNAME: loyalty_user
+      SPRING_DATASOURCE_PASSWORD: loyalty_pass
+      REDIS_HOST:                 redis
+      REDIS_PORT:                 "6379"
+      AI_SERVICE_URL:             ${AI_SERVICE_URL:-http://host.docker.internal:8000}
+      AI_SERVICE_TIMEOUT_MS:      "30000"
+      SPRING_PROFILES_ACTIVE:     dev
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+    networks:
+      - loyalty_net
+
+  # ── Prometheus ───────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: loyalty_prometheus
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      edgeai:
+        condition: service_healthy
+    networks:
+      - loyalty_net
+    profiles:
+      - observability
+
+  # ── Grafana ──────────────────────────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: loyalty_grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP:     "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - loyalty_net
+    profiles:
+      - observability
+
+volumes:
+  postgres_data:
+  ollama_models:
+  grafana_data:
+
+networks:
+  loyalty_net:
+    driver: bridge

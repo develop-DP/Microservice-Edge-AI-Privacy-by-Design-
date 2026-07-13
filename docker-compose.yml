@@ -1,0 +1,187 @@
+# LoyaltySwitch Edge-AI — stack locale (A / B / C)
+#
+#   frontend  :5173  → React (Membre A)
+#   backend   :8080  → Spring Boot Java 21 (Membre B)  [dossier: backend-service/]
+#   ai-service:8000  → FastAPI GGUF/RAG (Membre C)
+#   postgres  :5432  · redis :6379
+#   observability (profil) : prometheus :9090 · grafana :3000
+#   qdrant (profil)        : :6333
+#
+# AI image: stub (défaut) | AI_BUILD_TARGET=gguf pour llama-cpp-python
+#
+# Auth: profil Spring `dev` = pas de JWT (Keycloak non branché en local).
+#       Prod: JWT via JWT_ISSUER_URI (Keycloak externe, non inclus ici).
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: loyalty_postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-loyaltyswitch}
+      POSTGRES_USER: ${POSTGRES_USER:-loyalty_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-loyalty_pass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-loyalty_user} -d ${POSTGRES_DB:-loyaltyswitch}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - loyalty_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: loyalty_redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - loyalty_net
+
+  # Profil optionnel — RAG vectoriel (nécessite image ai-service target=gguf + QDRANT_ENABLED=true)
+  qdrant:
+    image: qdrant/qdrant:v1.12.1
+    container_name: loyalty_qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - loyalty_net
+    profiles:
+      - qdrant
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+      # stub | gguf — surchargé à gguf si profil compose `gguf` est actif via AI_BUILD_TARGET
+      target: ${AI_BUILD_TARGET:-stub}
+    container_name: loyalty_ai
+    environment:
+      # Fichier recommandé (bartowski) — à placer dans ai-service/models/ (voir models/README.md)
+      MODEL_PATH: ${MODEL_PATH:-/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf}
+      MODEL_N_CTX: ${MODEL_N_CTX:-2048}
+      MODEL_N_THREADS: ${MODEL_N_THREADS:-4}
+      MODEL_N_GPU_LAYERS: ${MODEL_N_GPU_LAYERS:-0}
+      MODEL_NAME: ${MODEL_NAME:-loyalty-local-gguf}
+      STUB_MODE_FORCE: ${STUB_MODE_FORCE:-false}
+      QDRANT_ENABLED: ${QDRANT_ENABLED:-false}
+      QDRANT_HOST: ${QDRANT_HOST:-qdrant}
+      QDRANT_PORT: ${QDRANT_PORT:-6333}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LEXICON_PATH: /app/data/cultural_lexicon.json
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./ai-service/models:/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 25s
+    networks:
+      - loyalty_net
+
+  backend:
+    build:
+      context: ./backend-service
+      dockerfile: Dockerfile
+    container_name: loyalty_backend
+    environment:
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/loyaltyswitch}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-loyalty_user}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-loyalty_pass}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8000}
+      AI_SERVICE_TIMEOUT_MS: ${AI_SERVICE_TIMEOUT_MS:-30000}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI:-http://localhost:8180/realms/loyaltyswitch}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 90s
+    networks:
+      - loyalty_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: loyalty_frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    networks:
+      - loyalty_net
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: loyalty_prometheus
+    volumes:
+      - ./backend-service/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      backend:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    networks:
+      - loyalty_net
+    profiles:
+      - observability
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: loyalty_grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./backend-service/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - loyalty_net
+    profiles:
+      - observability
+
+volumes:
+  postgres_data:
+  grafana_data:
+  qdrant_data:
+
+networks:
+  loyalty_net:
+    driver: bridge
