@@ -1,9 +1,11 @@
-"""RAG léger sur lexique culturel embarqué (+ Qdrant optionnel)."""
+"""RAG léger sur lexique culturel embarqué (+ Qdrant optionnel avec embeddings)."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import math
 import re
 from pathlib import Path
 
@@ -12,6 +14,7 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 _chunks: list[dict] | None = None
+_EMBED_DIM = 64
 
 
 def _load_lexicon_chunks() -> list[dict]:
@@ -93,25 +96,144 @@ def query_local(text: str, sector: str, language_code: str, top_k: int = 3) -> l
     )
     selected = [c["text"] for c in ranked[: max(1, top_k)] if _score(c, text, sector, language_code) > 0]
     if not selected:
-        # Fallback: phrases du secteur
         selected = [c["text"] for c in chunks if c["sector"] == sector.upper()][:top_k]
     return selected[:top_k]
+
+
+def embed_text(text: str, dim: int = _EMBED_DIM) -> list[float]:
+    """
+    Embedding déterministe léger (hash de tokens) — MVP offline sans HuggingFace.
+    Suffisant pour démo Qdrant ; image `gguf` peut brancher BGE via LlamaIndex.
+    """
+    vec = [0.0] * dim
+    tokens = re.findall(r"[a-zA-Zàâäéèêëïîôùûüç0-9_]+", text.lower())
+    if not tokens:
+        tokens = ["empty"]
+    for token in tokens:
+        digest = hashlib.sha256(token.encode("utf-8")).digest()
+        for i in range(dim):
+            # octet cyclique → [-1, 1]
+            vec[i] += (digest[i % len(digest)] / 127.5) - 1.0
+    norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+    return [v / norm for v in vec]
+
+
+def _qdrant_client():
+    from qdrant_client import QdrantClient
+
+    return QdrantClient(host=settings.qdrant_host, port=settings.qdrant_port)
+
+
+def ensure_qdrant_index() -> int:
+    """
+    Crée la collection et indexe le lexique culturel (embeddings hash).
+    Appelé au démarrage si QDRANT_ENABLED=true.
+    Retourne le nombre de points upsertés (0 si désactivé / erreur).
+    """
+    if not settings.qdrant_enabled:
+        return 0
+    try:
+        from qdrant_client.http import models as qm
+    except ImportError:
+        logger.warning(
+            "qdrant-client absent — installez requirements.txt (ou image gguf). "
+            "RAG reste en lexicon-local."
+        )
+        return 0
+
+    chunks = _load_lexicon_chunks()
+    if not chunks:
+        return 0
+
+    collection = settings.qdrant_collection
+    try:
+        client = _qdrant_client()
+        names = {c.name for c in client.get_collections().collections}
+        if collection not in names:
+            client.create_collection(
+                collection_name=collection,
+                vectors_config=qm.VectorParams(size=_EMBED_DIM, distance=qm.Distance.COSINE),
+            )
+            logger.info("Collection Qdrant créée: %s (dim=%d)", collection, _EMBED_DIM)
+
+        points = []
+        for i, chunk in enumerate(chunks):
+            payload = {
+                "text": chunk["text"],
+                "sector": chunk["sector"],
+                "kind": chunk["kind"],
+            }
+            enriched = f"sector:{chunk['sector']} {chunk['text']}"
+            points.append(
+                qm.PointStruct(
+                    id=i,
+                    vector=embed_text(enriched),
+                    payload=payload,
+                )
+            )
+        client.upsert(collection_name=collection, points=points)
+        logger.info("Qdrant indexé: %d chunks → %s", len(points), collection)
+        return len(points)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Indexation Qdrant échouée: %s — fallback lexicon-local", exc)
+        return 0
 
 
 def query_qdrant(text: str, sector: str, language_code: str, top_k: int = 3) -> list[str]:
     if not settings.qdrant_enabled:
         return []
+
+    # Chemin LlamaIndex + HuggingFace (image gguf / requirements-full) si dispo
+    llama_hits = _query_qdrant_llamaindex(text, sector, language_code, top_k)
+    if llama_hits:
+        return llama_hits
+
+    # Chemin embeddings hash (toujours si qdrant-client présent)
+    try:
+        client = _qdrant_client()
+        enriched = f"sector:{sector} language:{language_code} {text}"
+        hits = client.search(
+            collection_name=settings.qdrant_collection,
+            query_vector=embed_text(enriched),
+            limit=max(1, top_k),
+            with_payload=True,
+        )
+        results: list[str] = []
+        for hit in hits:
+            payload = hit.payload or {}
+            t = payload.get("text")
+            if t:
+                results.append(str(t))
+        return results
+    except Exception as exc:  # noqa: BLE001
+        logger.error("RAG Qdrant (hash) échoué: %s", exc)
+        return []
+
+
+def _query_qdrant_llamaindex(
+    text: str, sector: str, language_code: str, top_k: int
+) -> list[str]:
     try:
         from llama_index.core import StorageContext, VectorStoreIndex
         from llama_index.embeddings.huggingface import HuggingFaceEmbedding
         from llama_index.vector_stores.qdrant import QdrantVectorStore
         from qdrant_client import QdrantClient
     except ImportError:
-        logger.warning("Dépendances Qdrant/LlamaIndex absentes — RAG local uniquement")
         return []
 
     try:
         client = QdrantClient(host=settings.qdrant_host, port=settings.qdrant_port)
+        # Ne pas forcer LlamaIndex si la collection utilise nos vecteurs hash (dim 64)
+        info = client.get_collection(settings.qdrant_collection)
+        size = getattr(getattr(info, "config", None), "params", None)
+        vector_size = None
+        if size is not None and hasattr(size, "vectors"):
+            vectors = size.vectors
+            vector_size = getattr(vectors, "size", None)
+        if vector_size is not None and vector_size != 1024 and vector_size != 768:
+            # Collection MVP hash — laisser le chemin hash
+            return []
+
         vector_store = QdrantVectorStore(
             client=client,
             collection_name=settings.qdrant_collection,
@@ -128,7 +250,7 @@ def query_qdrant(text: str, sector: str, language_code: str, top_k: int = 3) -> 
         nodes = retriever.retrieve(enriched)
         return [node.get_content() for node in nodes]
     except Exception as exc:  # noqa: BLE001
-        logger.error("RAG Qdrant échoué: %s", exc)
+        logger.debug("LlamaIndex Qdrant non utilisé: %s", exc)
         return []
 
 
@@ -144,9 +266,7 @@ def is_connected() -> bool:
     if not settings.qdrant_enabled:
         return bool(_load_lexicon_chunks())
     try:
-        from qdrant_client import QdrantClient
-
-        QdrantClient(host=settings.qdrant_host, port=settings.qdrant_port).get_collections()
+        _qdrant_client().get_collections()
         return True
     except Exception:
         return False

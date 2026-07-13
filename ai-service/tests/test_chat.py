@@ -39,3 +39,24 @@ def test_post_chat_completions_stub():
     assert "[CIVILITE]" in content or "[SOLDE_POINTS]" in content
     assert "usage" in data
     assert data["stub_mode"] is True or data["stub_mode"] is False
+
+
+def test_post_chat_completions_stream_sse():
+    """stream=true → SSE (plus de 400)."""
+    response = client.post(
+        "/v1/chat/completions",
+        json={
+            "messages": [{"role": "user", "content": "SMS retail Zero-PII"}],
+            "stream": True,
+            "max_tokens": 40,
+            "use_rag": False,
+            "apply_guardrails": True,
+        },
+    )
+    assert response.status_code == 200
+    assert "text/event-stream" in response.headers.get("content-type", "")
+    body = response.text
+    assert "data:" in body
+    assert "[DONE]" in body
+    assert "chat.completion.chunk" in body
+    assert "edgeia.meta" in body

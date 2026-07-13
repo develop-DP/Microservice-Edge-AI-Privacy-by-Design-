@@ -10,10 +10,9 @@ Monorepo production-ready : micro-incitations de fidélité multicanales via SLM
 │  React :5173│     /v1/*          │ Java 21 :8080    │   /rag/query   │ ai-service │
 │  (Membre A) │ ─────────────────► │ (Membre B)       │ ◄───────────── │ FastAPI    │
 └─────────────┘                    └────────┬─────────┘                │ :8000 (C)  │
-                                            │                          └─────┬──────┘
-                                     Postgres│Redis                          │
-                                                                             │ GGUF local
-                                                                             │ ou stub Zero-PII
+       ▲                                    │                          └─────┬──────┘
+       │ gateway :8088               Postgres│Redis                          │
+       │ (profil)                            │                     GGUF / stub │ Qdrant
 ```
 
 ## Structure (source de vérité)
@@ -21,13 +20,11 @@ Monorepo production-ready : micro-incitations de fidélité multicanales via SLM
 | Chemin | Rôle | Responsable |
 |--------|------|-------------|
 | **`backend-service/`** | Spring Boot Java 21 — API, pipeline, Zero-PII | **B** |
-| **`ai-service/`** | FastAPI — GGUF, RAG, guardrails, `/v1/chat/completions` | **C** |
-| **`frontend/`** | React — Incitation, Chat AI, Benchmark | **A** |
-| `docs/` | Guides & checklists | Équipe |
-| `docker-compose.yml` | Stack complète | Équipe |
-| `.github/workflows/ci.yml` | CI Java + Python + Node | Équipe |
-
-`edgeAI/` et `backend/` sont **dépréciés** (voir `edgeAI/NOTICE`) — Compose/CI pointent **uniquement** vers `backend-service/`.
+| **`ai-service/`** | FastAPI — GGUF, RAG, guardrails, SSE chat | **C** |
+| **`frontend/`** | React — Incitation, Chat AI, Benchmark, auth JWT | **A** |
+| `infra/` | Keycloak realm, gateway nginx, OTEL collector | Équipe |
+| `docs/` | Guides, checklist, livrables académiques | Équipe |
+| `docker-compose.yml` | Stack + profils | Équipe |
 
 ## Démarrage
 
@@ -40,51 +37,66 @@ docker compose up --build
 |-----|---------|
 | http://localhost:5173 | Frontend |
 | http://localhost:8080/swagger-ui.html | Backend OpenAPI |
-| http://localhost:8080/actuator/health | Santé backend |
 | http://localhost:8000/docs | AI OpenAPI |
-| http://localhost:8000/health | Santé AI (`stub_mode` explicite) |
+| http://localhost:8088 | Gateway (profil `gateway`) |
+| http://localhost:8180 | Keycloak (profil `auth`) |
 
-Profils optionnels :
+### Profils Compose
 
 ```bash
-docker compose --profile observability up -d   # Prometheus + Grafana
-docker compose --profile qdrant up -d          # Qdrant (RAG vectoriel)
-AI_BUILD_TARGET=gguf docker compose up --build ai-service   # llama-cpp-python
+# Observability : Prometheus :9090 · Grafana :3000 · OTEL :4317/4318
+docker compose --profile observability up -d
+
+# Qdrant RAG vectoriel (activer aussi QDRANT_ENABLED=true)
+QDRANT_ENABLED=true docker compose --profile qdrant up -d --build
+
+# Auth bout-en-bout Keycloak + JWT backend
+SPRING_PROFILES_ACTIVE=prod VITE_AUTH_ENABLED=true \
+  docker compose --profile auth up --build
+
+# Gateway reverse-proxy
+docker compose --profile gateway up -d
+
+# Stack « soutenance »
+QDRANT_ENABLED=true SPRING_PROFILES_ACTIVE=prod VITE_AUTH_ENABLED=true \
+  docker compose --profile auth --profile gateway --profile observability --profile qdrant up --build
 ```
 
-**Auth locale** : profil Spring `dev` = JWT non branché (Keycloak hors compose). Voir [docs/membre-b.md](docs/membre-b.md).
+**Auth** : `dev` = pas de JWT. `prod` + profil `auth` = Keycloak realm `loyaltyswitch`, user `demo` / `demo`.  
+Voir [docs/membre-b.md](docs/membre-b.md) · [docs/gateway.md](docs/gateway.md) · [docs/rag-qdrant.md](docs/rag-qdrant.md).
 
 ## Dev local
 
 ```bash
 docker compose up -d postgres redis
 
-# Terminal 1 — AI (stub si pas de .gguf / pas de llama-cpp)
 cd ai-service && pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 
-# Terminal 2 — Backend
 cd backend-service
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 
-# Terminal 3 — Frontend
 cd frontend && npm install && npm run dev
 ```
 
-## Rôles
+## Validation rapide
 
-| Membre | Livrable |
-|--------|----------|
-| **A** | UI React, proxy `/api` + `/v1` |
-| **B** | Backend Zero-PII, JWT/prod, Postgres/Redis, fallback SLM |
-| **C** | Inférence GGUF, RAG, guardrails Python, chat completions |
+```bash
+curl -s http://localhost:8080/actuator/health
+curl -s http://localhost:8000/health
+curl -s -X POST http://localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d "{\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}],\"stream\":true}"
+# → text/event-stream + data: [DONE]
 
-## Modèle GGUF
-
-Sans `.gguf` (ou sans image `gguf`), le service répond en **mode stub Zero-PII**.  
-Fichier recommandé : `Qwen2.5-7B-Instruct-Q4_K_M.gguf` (bartowski) — voir [`ai-service/models/README.md`](ai-service/models/README.md).
+cd backend-service && mvn -B verify          # JaCoCo ≥ 70 %
+cd frontend && npm test                     # Vitest smoke
+cd ai-service && pytest -q
+```
 
 ## Documentation
 
-- [Rôles](docs/roles.md) · [Membre A](docs/membre-a.md) · [Membre B](docs/membre-b.md) · [Membre C](docs/membre-c.md)
-- [Checklist](docs/CHECKLIST.md)
+- [Rôles](docs/roles.md) · [A](docs/membre-a.md) · [B](docs/membre-b.md) · [C](docs/membre-c.md)
+- [**Sprints**](docs/sprints.md) · [Checklist](docs/CHECKLIST.md) · [Scénario démo](docs/scenario-demo.md)
+- [Rapport outline](docs/rapport-outline.md) · [Slides soutenance](docs/soutenance-slides-outline.md)
+- [Mesures CPU](docs/checklist-mesures-cpu.md) · [JaCoCo](docs/jacoco.md) · [Shell Windows](docs/shell-windows.md)

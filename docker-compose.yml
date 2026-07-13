@@ -4,13 +4,15 @@
 #   backend   :8080  → Spring Boot Java 21 (Membre B)  [dossier: backend-service/]
 #   ai-service:8000  → FastAPI GGUF/RAG (Membre C)
 #   postgres  :5432  · redis :6379
-#   observability (profil) : prometheus :9090 · grafana :3000
+#   observability (profil) : prometheus :9090 · grafana :3000 · otel-collector :4317/4318
 #   qdrant (profil)        : :6333
+#   auth (profil)          : keycloak :8180
+#   gateway (profil)       : nginx :8088 → UI + /api + /v1
 #
 # AI image: stub (défaut) | AI_BUILD_TARGET=gguf pour llama-cpp-python
 #
-# Auth: profil Spring `dev` = pas de JWT (Keycloak non branché en local).
-#       Prod: JWT via JWT_ISSUER_URI (Keycloak externe, non inclus ici).
+# Auth: profil Spring `dev` = pas de JWT.
+#       Prod JWT: --profile auth + SPRING_PROFILES_ACTIVE=prod (voir README).
 
 services:
 
@@ -47,7 +49,29 @@ services:
     networks:
       - loyalty_net
 
-  # Profil optionnel — RAG vectoriel (nécessite image ai-service target=gguf + QDRANT_ENABLED=true)
+  # Profil optionnel — IdP Keycloak (realm importable loyaltyswitch)
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: loyalty_keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_PORT: "8180"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    networks:
+      - loyalty_net
+    profiles:
+      - auth
+
+  # Profil optionnel — RAG vectoriel (QDRANT_ENABLED=true + seed embeddings au boot)
   qdrant:
     image: qdrant/qdrant:v1.12.1
     container_name: loyalty_qdrant
@@ -64,11 +88,9 @@ services:
     build:
       context: ./ai-service
       dockerfile: Dockerfile
-      # stub | gguf — surchargé à gguf si profil compose `gguf` est actif via AI_BUILD_TARGET
       target: ${AI_BUILD_TARGET:-stub}
     container_name: loyalty_ai
     environment:
-      # Fichier recommandé (bartowski) — à placer dans ai-service/models/ (voir models/README.md)
       MODEL_PATH: ${MODEL_PATH:-/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf}
       MODEL_N_CTX: ${MODEL_N_CTX:-2048}
       MODEL_N_THREADS: ${MODEL_N_THREADS:-4}
@@ -109,6 +131,9 @@ services:
       AI_SERVICE_TIMEOUT_MS: ${AI_SERVICE_TIMEOUT_MS:-30000}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       JWT_ISSUER_URI: ${JWT_ISSUER_URI:-http://localhost:8180/realms/loyaltyswitch}
+      # JWKS via réseau Docker (iss reste localhost:8180 pour le navigateur)
+      JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-http://keycloak:8080/realms/loyaltyswitch/protocol/openid-connect/certs}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
     ports:
       - "8080:8080"
     depends_on:
@@ -131,6 +156,11 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost:8180}
+        VITE_KEYCLOAK_REALM: ${VITE_KEYCLOAK_REALM:-loyaltyswitch}
+        VITE_KEYCLOAK_CLIENT_ID: ${VITE_KEYCLOAK_CLIENT_ID:-loyalty-frontend}
+        VITE_AUTH_ENABLED: ${VITE_AUTH_ENABLED:-false}
     container_name: loyalty_frontend
     ports:
       - "5173:80"
@@ -141,6 +171,39 @@ services:
         condition: service_healthy
     networks:
       - loyalty_net
+
+  # Profil optionnel — reverse-proxy prod-like
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: loyalty_gateway
+    ports:
+      - "8088:80"
+    volumes:
+      - ./infra/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - frontend
+      - backend
+      - ai-service
+    networks:
+      - loyalty_net
+    profiles:
+      - gateway
+
+  # Profil optionnel — collecteur OTLP
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.111.0
+    container_name: loyalty_otel
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./infra/otel/otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8889:8889"
+    networks:
+      - loyalty_net
+    profiles:
+      - observability
 
   prometheus:
     image: prom/prometheus:v2.54.1

@@ -35,9 +35,11 @@ public class IncentiveOrchestrator {
         // Étape 2 — Calcul du score SI(t)
         double score = scoreEngine.compute(request.getAvailablePoints(), activeEvents, request.getLanguageCode());
 
-        // Étape 3 — Construction du prompt enrichi
+        // Étape 3 — RAG (via proxy Spring → Redis cache) + construction du prompt
+        List<String> ragChunks = ragContextService.retrieveContext(
+                request.getTargetSector(), request.getLanguageCode());
         String prompt = ragContextService.buildEnrichedPrompt(
-                request.getTargetSector(), request.getLanguageCode(), activeEvents, score);
+                request.getTargetSector(), request.getLanguageCode(), activeEvents, score, ragChunks);
 
         // Étape 4 — Inférence SLM locale
         String rawTemplate = slmInferenceService.generate(prompt);

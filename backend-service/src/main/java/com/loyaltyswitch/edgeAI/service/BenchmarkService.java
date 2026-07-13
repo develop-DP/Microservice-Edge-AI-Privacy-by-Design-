@@ -64,11 +64,30 @@ public class BenchmarkService {
         List<Long> sorted = new ArrayList<>(latencies);
         Collections.sort(sorted);
 
-        int    size = sorted.size();
-        double avg  = sorted.stream().mapToLong(Long::longValue).average().orElse(0);
-        long   p95  = sorted.get(Math.min((int) (size * 0.95), size - 1));
-        long   p99  = sorted.get(Math.min((int) (size * 0.99), size - 1));
-        double rps  = wallMs > 0 ? total / (wallMs / 1000.0) : 0;
+        int size = sorted.size();
+        if (size == 0) {
+            Runtime rt = Runtime.getRuntime();
+            return BenchmarkReport.builder()
+                    .totalRequests(total)
+                    .avgLatencyMs(0)
+                    .p95LatencyMs(0)
+                    .p99LatencyMs(0)
+                    .maxLatencyMs(0)
+                    .minLatencyMs(0)
+                    .throughputRps(0)
+                    .heapUsedMb((rt.totalMemory() - rt.freeMemory()) / (1024 * 1024))
+                    .heapMaxMb(rt.maxMemory() / (1024 * 1024))
+                    .piiLeakCount(piiLeaks)
+                    .guardrailTriggers(0)
+                    .slmFallbackCount(fallbacks)
+                    .latencySamples(List.of())
+                    .build();
+        }
+
+        double avg = sorted.stream().mapToLong(Long::longValue).average().orElse(0);
+        long   p95 = sorted.get(Math.min((int) (size * 0.95), size - 1));
+        long   p99 = sorted.get(Math.min((int) (size * 0.99), size - 1));
+        double rps = wallMs > 0 ? total / (wallMs / 1000.0) : 0;
 
         Runtime rt = Runtime.getRuntime();
         long heapUsed = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
@@ -79,7 +98,7 @@ public class BenchmarkService {
                 .avgLatencyMs(avg)
                 .p95LatencyMs(p95)
                 .p99LatencyMs(p99)
-                .maxLatencyMs(sorted.get(sorted.size() - 1))
+                .maxLatencyMs(sorted.get(size - 1))
                 .minLatencyMs(sorted.get(0))
                 .throughputRps(rps)
                 .heapUsedMb(heapUsed)

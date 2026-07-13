@@ -27,6 +27,30 @@ public class GuardrailService {
 
     private static final List<String> REQUIRED_VARIABLES = List.of("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");
 
+    private volatile Pattern piiPattern;
+    private volatile List<String> forbiddenTerms;
+
+    private Pattern piiPattern() {
+        Pattern compiled = piiPattern;
+        if (compiled == null) {
+            compiled = Pattern.compile(piiPatternStr);
+            piiPattern = compiled;
+        }
+        return compiled;
+    }
+
+    private List<String> forbiddenTerms() {
+        List<String> cached = forbiddenTerms;
+        if (cached == null) {
+            cached = Arrays.stream(forbiddenTermsStr.split(","))
+                    .map(String::trim)
+                    .filter(t -> !t.isEmpty())
+                    .toList();
+            forbiddenTerms = cached;
+        }
+        return cached;
+    }
+
     public String validate(String template) {
         if (template == null || template.isBlank()) {
             log.warn("Guardrail: empty template, using fallback");
@@ -34,17 +58,16 @@ public class GuardrailService {
         }
 
         // 1. Détection PII
-        if (Pattern.compile(piiPatternStr).matcher(template).find()) {
+        if (piiPattern().matcher(template).find()) {
             log.warn("Guardrail: PII detected in template — blocked");
             guardrailTriggerCounter.increment();
             return buildFallback();
         }
 
         // 2. Termes médicaux interdits
-        List<String> forbidden = Arrays.asList(forbiddenTermsStr.split(","));
         String lower = template.toLowerCase();
-        for (String term : forbidden) {
-            if (lower.contains(term.trim())) {
+        for (String term : forbiddenTerms()) {
+            if (lower.contains(term)) {
                 log.warn("Guardrail: forbidden medical term '{}' detected — blocked", term);
                 guardrailTriggerCounter.increment();
                 return buildFallback();

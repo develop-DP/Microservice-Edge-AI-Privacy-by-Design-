@@ -49,12 +49,18 @@ public class RagContextService {
         }
     }
 
+    /**
+     * Construit le prompt enrichi. Les chunks RAG sont passés explicitement pour que
+     * {@link #retrieveContext} reste cachable via le proxy Spring ({@code @Cacheable}
+     * est court-circuité sur un appel {@code this.*}).
+     */
     public String buildEnrichedPrompt(Sector targetSector, String languageCode,
-                                      List<CulturalContext> activeEvents, double incentiveScore) {
+                                      List<CulturalContext> activeEvents, double incentiveScore,
+                                      List<String> contextChunks) {
         String tone = resolveTone(activeEvents);
-        List<String> contextChunks = retrieveContext(targetSector, languageCode);
-        String ragContext = contextChunks.isEmpty() ? "" :
-                "\nContexte culturel:\n" + String.join("\n", contextChunks);
+        List<String> chunks = contextChunks == null ? List.of() : contextChunks;
+        String ragContext = chunks.isEmpty() ? "" :
+                "\nContexte culturel:\n" + String.join("\n", chunks);
         String eventHint = activeEvents.isEmpty() ? "" :
                 " [Contexte: " + activeEvents.get(0).getEventType() + "]";
 

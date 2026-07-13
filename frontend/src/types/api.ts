@@ -52,10 +52,20 @@ export interface ChatCompletionRequest {
   messages: ChatMessage[]
   max_tokens?: number
   temperature?: number
+  stream?: boolean
   sector?: Sector
   language_code?: LanguageCode
   use_rag?: boolean
   apply_guardrails?: boolean
+}
+
+/** Métadonnées EdgeIA émises en fin de SSE (`object: edgeia.meta`). */
+export interface ChatStreamMeta {
+  inference_ms: number
+  rag_chunks_used: number
+  guardrail_blocked: boolean
+  stub_mode: boolean
+  tokens_used: number
 }
 
 export interface ChatCompletionResponse {

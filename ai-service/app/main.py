@@ -18,13 +18,15 @@ logger = logging.getLogger("ai-service")
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     inference_svc.get_llm()
+    indexed = rag_svc.ensure_qdrant_index()
     rag_backend = rag_svc.backend_name()
     mode = "STUB (pas de GGUF)" if inference_svc.is_stub_mode() else "GGUF"
     logger.info(
-        "AI service prêt — mode=%s model_path=%s rag=%s",
+        "AI service prêt — mode=%s model_path=%s rag=%s qdrant_indexed=%d",
         mode,
         settings.model_path,
         rag_backend,
+        indexed,
     )
     yield
 

@@ -146,6 +146,20 @@
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
 				<version>${jacoco.version}</version>
+				<configuration>
+					<!-- Boot wiring / DTOs / entities — business logic covered by unit + IT -->
+					<excludes>
+						<exclude>com/loyaltyswitch/edgeAI/EdgeAiApplication.class</exclude>
+						<exclude>com/loyaltyswitch/edgeAI/config/AiServiceConfig.class</exclude>
+						<exclude>com/loyaltyswitch/edgeAI/config/MetricsConfig.class</exclude>
+						<exclude>com/loyaltyswitch/edgeAI/config/OpenApiConfig.class</exclude>
+						<exclude>com/loyaltyswitch/edgeAI/config/RedisConfig.class</exclude>
+						<exclude>com/loyaltyswitch/edgeAI/config/SecurityConfig.class</exclude>
+						<exclude>com/loyaltyswitch/edgeAI/api/dto/**</exclude>
+						<exclude>com/loyaltyswitch/edgeAI/service/dto/**</exclude>
+						<exclude>com/loyaltyswitch/edgeAI/domain/model/**</exclude>
+					</excludes>
+				</configuration>
 				<executions>
 					<execution>
 						<id>prepare-agent</id>

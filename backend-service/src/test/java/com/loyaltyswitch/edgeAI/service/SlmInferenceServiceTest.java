@@ -56,12 +56,18 @@ class SlmInferenceServiceTest {
     }
 
     @Test
-    void generate_returnsFallback_whenAiServiceTimeout() {
-        wireMock.stubFor(post(urlEqualTo("/generate"))
-                .willReturn(aResponse().withFixedDelay(60_000)));
+    void generate_returnsFallback_whenAiServiceUnreachable() {
+        Counter counter = Counter.builder("test.slm.fallback.down").register(new SimpleMeterRegistry());
+        var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(java.time.Duration.ofMillis(200));
+        factory.setReadTimeout(java.time.Duration.ofMillis(200));
+        RestClient unreachable = RestClient.builder()
+                .baseUrl("http://127.0.0.1:1")
+                .requestFactory(factory)
+                .build();
+        SlmInferenceService downService = new SlmInferenceService(unreachable, counter);
 
-        // RestClient throws on connection error — fallback expected
-        String result = service.generate("test prompt");
-        assertThat(result).isNotBlank();
+        String result = downService.generate("test prompt");
+        assertThat(result).contains("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");
     }
 }

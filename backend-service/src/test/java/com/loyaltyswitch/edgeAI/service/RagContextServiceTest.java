@@ -1,25 +1,45 @@
 package com.loyaltyswitch.edgeAI.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.loyaltyswitch.edgeAI.domain.model.CulturalContext;
 import com.loyaltyswitch.edgeAI.domain.model.Sector;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.web.client.RestClient;
 
 import java.util.List;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RagContextServiceTest {
 
+    static WireMockServer wireMock;
     private RagContextService ragContextService;
 
+    @BeforeAll
+    static void startWireMock() {
+        wireMock = new WireMockServer(WireMockConfiguration.wireMockConfig().dynamicPort());
+        wireMock.start();
+    }
+
+    @AfterAll
+    static void stopWireMock() {
+        wireMock.stop();
+    }
+
     @BeforeEach
-    void setUp() throws Exception {
-        ragContextService = new RagContextService(new ObjectMapper());
-        ragContextService.loadLexicon();
+    void setUp() {
+        wireMock.resetAll();
+        RestClient restClient = RestClient.builder()
+                .baseUrl("http://localhost:" + wireMock.port())
+                .build();
+        ragContextService = new RagContextService(restClient);
     }
 
     @Test
@@ -33,48 +53,58 @@ class RagContextServiceTest {
     }
 
     @Test
+    void retrieveContext_returnsChunks_whenAiResponds() {
+        wireMock.stubFor(post(urlEqualTo("/rag/query"))
+                .willReturn(okJson("""
+                        {"context_chunks":["chunk-a","chunk-b"],"retrieved_count":2}
+                        """)));
+
+        assertThat(ragContextService.retrieveContext(Sector.RETAIL, "fr"))
+                .containsExactly("chunk-a", "chunk-b");
+    }
+
+    @Test
+    void retrieveContext_returnsEmpty_whenAiDown() {
+        wireMock.stubFor(post(urlEqualTo("/rag/query"))
+                .willReturn(serverError()));
+
+        assertThat(ragContextService.retrieveContext(Sector.HEALTH, "fr")).isEmpty();
+    }
+
+    @Test
     void buildEnrichedPrompt_containsRequiredTemplateVariables() {
-        // Pilier B CDC : les variables [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR] doivent être présentes
-        String prompt = ragContextService.buildEnrichedPrompt(Sector.TRANSPORT, "fr", List.of(), 0.7);
+        String prompt = ragContextService.buildEnrichedPrompt(
+                Sector.TRANSPORT, "fr", List.of(), 0.7, List.of());
         assertThat(prompt).contains("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");
     }
 
     @Test
     void buildEnrichedPrompt_instructsNoPii() {
-        // Pilier B CDC : le prompt doit explicitement interdire les données personnelles
-        String prompt = ragContextService.buildEnrichedPrompt(Sector.RETAIL, "fr", List.of(), 0.5);
+        String prompt = ragContextService.buildEnrichedPrompt(
+                Sector.RETAIL, "fr", List.of(), 0.5, List.of());
         assertThat(prompt.toLowerCase()).contains("donnée personnelle");
     }
 
     @ParameterizedTest
     @EnumSource(Sector.class)
     void buildEnrichedPrompt_worksForAllSectors(Sector sector) {
-        // Pilier C CDC : agnosticisme multi-secteurs RETAIL / HEALTH / TRANSPORT
-        String prompt = ragContextService.buildEnrichedPrompt(sector, "fr", List.of(), 0.6);
+        String prompt = ragContextService.buildEnrichedPrompt(
+                sector, "fr", List.of(), 0.6, List.of());
         assertThat(prompt).isNotBlank().contains(sector.name());
     }
 
     @Test
     void buildEnrichedPrompt_containsEventHint_whenEventPresent() {
-        // Pilier D CDC : contexte calendaire injecté dans le prompt
         String prompt = ragContextService.buildEnrichedPrompt(
-                Sector.RETAIL, "camfranglais", List.of(ctx("PAYDAY", "URGENT")), 0.9);
+                Sector.RETAIL, "camfranglais", List.of(ctx("PAYDAY", "URGENT")), 0.9, List.of());
         assertThat(prompt).contains("PAYDAY");
     }
 
     @Test
-    void buildEnrichedPrompt_usesCamfranglaisPhrase_forLocalLanguage() {
-        // Pilier D CDC : bimodalité linguistique Camfranglais/Pidgin
-        String promptFr   = ragContextService.buildEnrichedPrompt(Sector.RETAIL, "fr",           List.of(), 0.5);
-        String promptCamf = ragContextService.buildEnrichedPrompt(Sector.RETAIL, "camfranglais", List.of(), 0.5);
-        assertThat(promptCamf).isNotEqualTo(promptFr);
-    }
-
-    @Test
-    void buildEnrichedPrompt_usesPidginPhrase_forPidginLanguage() {
-        String promptFr    = ragContextService.buildEnrichedPrompt(Sector.HEALTH, "fr",     List.of(), 0.5);
-        String promptPidgin = ragContextService.buildEnrichedPrompt(Sector.HEALTH, "pidgin", List.of(), 0.5);
-        assertThat(promptPidgin).isNotEqualTo(promptFr);
+    void buildEnrichedPrompt_includesRagChunks() {
+        String prompt = ragContextService.buildEnrichedPrompt(
+                Sector.RETAIL, "fr", List.of(), 0.5, List.of("lexique-tontine"));
+        assertThat(prompt).contains("lexique-tontine");
     }
 
     private CulturalContext ctx(String eventType, String tone) {

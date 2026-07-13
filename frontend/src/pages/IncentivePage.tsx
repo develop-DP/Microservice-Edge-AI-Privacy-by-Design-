@@ -1,17 +1,10 @@
 import { useState } from 'react'
 import { generateIncentive } from '@/api/client'
 import { generateUUID } from '@/utils/uuid'
+import { LANGUAGES, SECTORS } from '@/constants/options'
 import ToneBadge from '@/components/ToneBadge'
 import ScoreGauge from '@/components/ScoreGauge'
 import type { IncentiveRequest, IncentiveResponse, Sector, LanguageCode } from '@/types/api'
-
-const SECTORS: Sector[] = ['RETAIL', 'HEALTH', 'TRANSPORT']
-const LANGUAGES: { code: LanguageCode; label: string }[] = [
-  { code: 'fr',           label: 'Français'    },
-  { code: 'en',           label: 'English'     },
-  { code: 'camfranglais', label: 'Camfranglais'},
-  { code: 'pidgin',       label: 'Pidgin'      },
-]
 
 function freshForm(): IncentiveRequest {
   return {
@@ -52,21 +45,19 @@ export default function IncentivePage() {
   }
 
   return (
-    <div className="page incentive-page">
-      <div className="page-header">
-        <h1>Génération d'incitation</h1>
+    <div className="page incentive-page page-enter">
+      <div className="page-hero">
+        <p className="page-eyebrow">LoyaltySwitch Edge-AI</p>
+        <h1>Génération d&apos;incitation</h1>
         <p className="page-subtitle">
           Payload anonymisé — aucune donnée personnelle transmise (Zero-PII)
         </p>
       </div>
 
       <div className="page-body">
-        {/* ── Formulaire ──────────────────────────────────── */}
-        <section className="card form-card">
+        <section className="panel form-card">
           <h2>Paramètres</h2>
           <form onSubmit={handleSubmit} noValidate>
-
-            {/* UUID */}
             <div className="field">
               <label htmlFor="uuid">UUID utilisateur</label>
               <div className="field-row">
@@ -93,7 +84,6 @@ export default function IncentivePage() {
               </span>
             </div>
 
-            {/* Secteurs */}
             <div className="field-row gap-md">
               <div className="field flex-1">
                 <label htmlFor="sourceSector">Secteur source</label>
@@ -119,7 +109,6 @@ export default function IncentivePage() {
               </div>
             </div>
 
-            {/* Points */}
             <div className="field">
               <label htmlFor="points">
                 Points disponibles&nbsp;
@@ -138,7 +127,6 @@ export default function IncentivePage() {
               <div className="range-labels"><span>0</span><span>5 000</span></div>
             </div>
 
-            {/* Langue + Région */}
             <div className="field-row gap-md">
               <div className="field flex-1">
                 <label htmlFor="lang">Langue</label>
@@ -172,8 +160,7 @@ export default function IncentivePage() {
           </form>
         </section>
 
-        {/* ── Résultat ────────────────────────────────────── */}
-        <section className="card result-card" aria-live="polite">
+        <section className="panel result-card" aria-live="polite">
           <h2>Résultat</h2>
 
           {error && (
@@ -184,13 +171,13 @@ export default function IncentivePage() {
 
           {!result && !error && (
             <div className="empty-state">
-              <span className="empty-icon">◇</span>
+              <span className="empty-icon" aria-hidden>◇</span>
               <p>Remplissez le formulaire et cliquez sur <em>Générer</em></p>
             </div>
           )}
 
           {result && (
-            <div className="result-content">
+            <div className="result-content result-reveal">
               <div className="result-template">
                 <div className="result-template-label">Template généré</div>
                 <blockquote className="result-template-text">

@@ -48,7 +48,8 @@ Voir aussi [`models/README.md`](models/README.md).
 
 ## RAG
 
-- Défaut : lexique JSON embarqué (`rag_backend=lexicon-local`)
+- **Source de vérité** : `data/cultural_lexicon.json` (unique dans le monorepo)
+- Défaut : lexique JSON local (`rag_backend=lexicon-local`, `LEXICON_PATH`)
 - Optionnel : Qdrant (`docker compose --profile qdrant up -d` + `QDRANT_ENABLED=true` + image `gguf`)
 
 ## Lancer (dev)

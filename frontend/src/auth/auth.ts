@@ -1,0 +1,77 @@
+/** Auth JWT minimale — Keycloak Direct Access Grant (démo PFE). */
+
+const TOKEN_KEY = 'ls_access_token'
+const EXP_KEY = 'ls_token_exp'
+
+export type AuthConfig = {
+  enabled: boolean
+  url: string
+  realm: string
+  clientId: string
+}
+
+export function getAuthConfig(): AuthConfig {
+  const enabled =
+    String(import.meta.env.VITE_AUTH_ENABLED ?? 'false').toLowerCase() === 'true'
+  return {
+    enabled,
+    url: import.meta.env.VITE_KEYCLOAK_URL ?? 'http://localhost:8180',
+    realm: import.meta.env.VITE_KEYCLOAK_REALM ?? 'loyaltyswitch',
+    clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? 'loyalty-frontend',
+  }
+}
+
+export function getAccessToken(): string | null {
+  const token = sessionStorage.getItem(TOKEN_KEY)
+  const exp = Number(sessionStorage.getItem(EXP_KEY) || 0)
+  if (!token) return null
+  if (exp && Date.now() >= exp) {
+    clearTokens()
+    return null
+  }
+  return token
+}
+
+export function clearTokens(): void {
+  sessionStorage.removeItem(TOKEN_KEY)
+  sessionStorage.removeItem(EXP_KEY)
+}
+
+export function isAuthenticated(): boolean {
+  return Boolean(getAccessToken())
+}
+
+export async function loginWithPassword(
+  username: string,
+  password: string,
+): Promise<void> {
+  const cfg = getAuthConfig()
+  const tokenUrl = `${cfg.url}/realms/${cfg.realm}/protocol/openid-connect/token`
+  const body = new URLSearchParams({
+    grant_type: 'password',
+    client_id: cfg.clientId,
+    username,
+    password,
+  })
+  const res = await fetch(tokenUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  })
+  if (!res.ok) {
+    const text = await res.text().catch(() => res.statusText)
+    throw new Error(`Auth ${res.status} — ${text}`)
+  }
+  const data = (await res.json()) as {
+    access_token: string
+    expires_in?: number
+  }
+  const expiresInMs = (data.expires_in ?? 300) * 1000
+  sessionStorage.setItem(TOKEN_KEY, data.access_token)
+  sessionStorage.setItem(EXP_KEY, String(Date.now() + expiresInMs - 5000))
+}
+
+export function authHeaders(): Record<string, string> {
+  const token = getAccessToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}

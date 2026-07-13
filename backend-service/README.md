@@ -5,15 +5,14 @@ Spring Boot **Java 21** / Spring Boot 3.5 — orchestration Edge-AI Zero-PII.
 ```
 backend-service/          ← source de vérité unique
 ├── src/main/java/...     API, config, domain, services
-├── src/main/resources/   application*.properties, Flyway, lexique
+├── src/main/resources/   application*.properties, Flyway
 ├── src/test/             unit + IT (Testcontainers)
 ├── observability/        Prometheus / Grafana
 ├── Dockerfile            multi-stage Maven → JRE 21
 └── pom.xml
 ```
 
-> L'ancien chemin `edgeAI/edgeAI/` est **déprécié** (miroir historique).  
-> Toute CI, Compose et doc pointe ici.
+> Lexique culturel RAG : **`../ai-service/data/cultural_lexicon.json`** (pas de copie ici).
 
 ## Contrats AI (Membre C)
 

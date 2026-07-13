@@ -1,19 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { createChatCompletion, listChatModels } from '@/api/client'
+import { createChatCompletion, createChatCompletionStream, listChatModels } from '@/api/client'
+import { LANGUAGES, SECTORS } from '@/constants/options'
 import type {
   ChatMessage,
   ChatModelsResponse,
   LanguageCode,
   Sector,
 } from '@/types/api'
-
-const SECTORS: Sector[] = ['RETAIL', 'HEALTH', 'TRANSPORT']
-const LANGUAGES: { code: LanguageCode; label: string }[] = [
-  { code: 'fr',           label: 'Français'     },
-  { code: 'en',           label: 'English'       },
-  { code: 'camfranglais', label: 'Camfranglais'  },
-  { code: 'pidgin',       label: 'Pidgin'        },
-]
 
 const SYSTEM_MSG: ChatMessage = {
   role: 'system',
@@ -28,11 +21,12 @@ export default function ChatPage() {
   const [language,   setLanguage]   = useState<LanguageCode>('fr')
   const [useRag,     setUseRag]     = useState(true)
   const [guardrails, setGuardrails] = useState(true)
+  const [stream,     setStream]     = useState(true)
   const [models,     setModels]     = useState<ChatModelsResponse | null>(null)
   const [loading,    setLoading]    = useState(false)
   const [error,      setError]      = useState<string | null>(null)
+  const [streamingText, setStreamingText] = useState<string | null>(null)
 
-  // Métadonnées du dernier tour
   const [lastMeta, setLastMeta] = useState<{
     inferenceMs: number
     ragChunks: number
@@ -42,6 +36,7 @@ export default function ChatPage() {
   } | null>(null)
 
   const bottomRef = useRef<HTMLDivElement>(null)
+  const historyBeforeSubmit = useRef<ChatMessage[]>([])
 
   useEffect(() => {
     listChatModels()
@@ -49,10 +44,9 @@ export default function ChatPage() {
       .catch(() => setModels(null))
   }, [])
 
-  // Auto-scroll vers le dernier message
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [history, loading])
+  }, [history, loading, streamingText])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -61,39 +55,63 @@ export default function ChatPage() {
 
     const userMsg: ChatMessage = { role: 'user', content: userText }
     const nextHistory = [...history, userMsg]
+    historyBeforeSubmit.current = history
     setHistory(nextHistory)
     setInput('')
     setLoading(true)
     setError(null)
     setLastMeta(null)
+    setStreamingText(stream ? '' : null)
+
+    const payload = {
+      messages: [SYSTEM_MSG, ...nextHistory],
+      max_tokens: 200,
+      temperature: 0.2,
+      sector,
+      language_code: language,
+      use_rag: useRag,
+      apply_guardrails: guardrails,
+    }
 
     try {
-      const resp = await createChatCompletion({
-        messages: [SYSTEM_MSG, ...nextHistory],
-        max_tokens: 200,
-        temperature: 0.2,
-        sector,
-        language_code: language,
-        use_rag: useRag,
-        apply_guardrails: guardrails,
-      })
-
-      const assistantMsg: ChatMessage = {
-        role: 'assistant',
-        content: resp.choices[0]?.message?.content ?? '(réponse vide)',
+      if (stream) {
+        const { content, meta } = await createChatCompletionStream(payload, accumulated => {
+          setStreamingText(accumulated)
+        })
+        const assistantMsg: ChatMessage = {
+          role: 'assistant',
+          content: content || '(réponse vide)',
+        }
+        setHistory([...nextHistory, assistantMsg])
+        setStreamingText(null)
+        if (meta) {
+          setLastMeta({
+            inferenceMs:      meta.inference_ms,
+            ragChunks:        meta.rag_chunks_used,
+            guardrailBlocked: meta.guardrail_blocked,
+            stubMode:         meta.stub_mode,
+            tokens:           meta.tokens_used,
+          })
+        }
+      } else {
+        const resp = await createChatCompletion(payload)
+        const assistantMsg: ChatMessage = {
+          role: 'assistant',
+          content: resp.choices[0]?.message?.content ?? '(réponse vide)',
+        }
+        setHistory([...nextHistory, assistantMsg])
+        setLastMeta({
+          inferenceMs:      resp.inference_ms,
+          ragChunks:        resp.rag_chunks_used,
+          guardrailBlocked: resp.guardrail_blocked,
+          stubMode:         resp.stub_mode,
+          tokens:           resp.usage.total_tokens,
+        })
       }
-      setHistory([...nextHistory, assistantMsg])
-      setLastMeta({
-        inferenceMs:      resp.inference_ms,
-        ragChunks:        resp.rag_chunks_used,
-        guardrailBlocked: resp.guardrail_blocked,
-        stubMode:         resp.stub_mode,
-        tokens:           resp.usage.total_tokens,
-      })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur inconnue')
-      // Retire le message utilisateur si la requête a échoué
-      setHistory(history)
+      setHistory(historyBeforeSubmit.current)
+      setStreamingText(null)
     } finally {
       setLoading(false)
     }
@@ -103,6 +121,7 @@ export default function ChatPage() {
     setHistory([])
     setLastMeta(null)
     setError(null)
+    setStreamingText(null)
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -115,15 +134,16 @@ export default function ChatPage() {
   const modelInfo = models?.data?.[0]
 
   return (
-    <div className="page chat-page">
-      <div className="page-header">
+    <div className="page chat-page page-enter">
+      <div className="page-hero page-hero--compact">
+        <p className="page-eyebrow">LoyaltySwitch Edge-AI</p>
         <h1>Chat AI local</h1>
         <p className="page-subtitle">
           POST <code>/v1/chat/completions</code> — GGUF · RAG · guardrails Zero-PII
+          {stream ? ' · SSE' : ''}
         </p>
       </div>
 
-      {/* ── Banner modèle ──────────────────────────────────────────────── */}
       {modelInfo && (
         <div className="model-banner">
           <span>Modèle&nbsp;<strong>{modelInfo.id}</strong></span>
@@ -137,8 +157,7 @@ export default function ChatPage() {
       )}
 
       <div className="chat-layout">
-        {/* ── Panneau gauche : config ────────────────────────────────── */}
-        <aside className="card chat-config">
+        <aside className="panel chat-config">
           <h2>Contexte</h2>
 
           <div className="field">
@@ -182,9 +201,16 @@ export default function ChatPage() {
               />
               Guardrails Zero-PII
             </label>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={stream}
+                onChange={e => setStream(e.target.checked)}
+              />
+              Streaming SSE
+            </label>
           </div>
 
-          {/* Méta du dernier tour */}
           {lastMeta && (
             <div className="chat-meta">
               <div className="chat-meta-title">Dernier tour</div>
@@ -214,16 +240,14 @@ export default function ChatPage() {
           )}
         </aside>
 
-        {/* ── Panneau droit : historique + saisie ───────────────────── */}
         <div className="chat-main">
-          {/* Historique */}
           <div
             className="chat-history"
             role="log"
             aria-live="polite"
             aria-label="Historique de conversation"
           >
-            {history.length === 0 && !loading && (
+            {history.length === 0 && !loading && streamingText === null && (
               <div className="empty-state">
                 <span className="empty-icon">◎</span>
                 <p>Démarrez la conversation ci-dessous</p>
@@ -242,7 +266,18 @@ export default function ChatPage() {
               </div>
             ))}
 
-            {loading && (
+            {streamingText !== null && (
+              <div className="chat-bubble chat-bubble--assistant chat-bubble--streaming">
+                <div className="chat-bubble-role">Assistant</div>
+                <div className="chat-bubble-content">
+                  {streamingText || (
+                    <span className="chat-typing"><span /><span /><span /></span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {loading && streamingText === null && (
               <div className="chat-bubble chat-bubble--assistant">
                 <div className="chat-bubble-role">Assistant</div>
                 <div className="chat-typing">
@@ -260,7 +295,6 @@ export default function ChatPage() {
             <div ref={bottomRef} />
           </div>
 
-          {/* Saisie */}
           <form className="chat-input-form" onSubmit={handleSubmit} noValidate>
             <textarea
               className="input textarea chat-textarea"
@@ -277,7 +311,7 @@ export default function ChatPage() {
                 type="button"
                 className="btn btn-ghost"
                 onClick={handleClear}
-                disabled={history.length === 0}
+                disabled={history.length === 0 && streamingText === null}
                 title="Effacer la conversation"
               >
                 Effacer

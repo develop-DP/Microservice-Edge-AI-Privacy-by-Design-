@@ -2,9 +2,9 @@
 
 ## Membre A — Frontend ✅
 - `frontend/` — React + TypeScript (Vite)
-- Pages : Incitation, Chat AI (`/v1/chat/completions`), Benchmark
-- Proxy Vite / nginx → backend `:8080` + ai-service `:8000`
-- Guide : [membre-a.md](membre-a.md)
+- Pages : Incitation, Chat AI (`/v1/chat/completions` + **SSE**), Benchmark
+- Auth JWT UI (Keycloak) + proxy Vite / nginx → backend `:8080` + ai-service `:8000`
+- Guide : [membre-a.md](membre-a.md) · Suivi : [sprints.md](sprints.md)
 
 ## Membre B — Backend ✅
 - **`backend-service/`** — Java 21 / Spring Boot 3.5 (source unique)

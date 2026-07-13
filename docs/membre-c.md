@@ -2,48 +2,41 @@
 
 ## Périmètre
 
-`ai-service/` — FastAPI : GGUF (optionnel), RAG, guardrails Zero-PII, chat OpenAI-like.
+`ai-service/` — FastAPI : GGUF (optionnel), RAG, guardrails Zero-PII, chat OpenAI-like + **SSE**.
 
 | Endpoint | Consommateur |
 |----------|--------------|
 | `POST /generate` | Backend `SlmInferenceService` |
-| `POST /rag/query` | Backend `RagContextService` (lexique local par défaut) |
-| `GET /v1/chat/completions` | Liste modèle + **statut stub** |
-| `POST /v1/chat/completions` | Frontend Chat |
-| `GET /health` | Ops (`stub_mode`, `model_loaded`, `rag_backend`) |
+| `POST /rag/query` | Backend `RagContextService` |
+| `GET /v1/chat/completions` | Liste modèle + statut stub |
+| `POST /v1/chat/completions` | Frontend Chat (`stream=true` → SSE) |
+| `GET /health` | Ops |
 | `GET /metrics` | Prometheus |
 
-## Mode stub (honnête)
+## Streaming
 
-Si le fichier `MODEL_PATH` est absent / invalide, ou si `llama-cpp-python` n'est pas installé (image Docker `stub`) :
-
-- `/health` → `stub_mode: true`, `model_loaded: false`
-- Les réponses chat exposent `stub_mode: true`
-- Les templates restent Zero-PII (placeholders)
-
-## Brancher un .gguf
-
-Fichier recommandé : **`Qwen2.5-7B-Instruct-Q4_K_M.gguf`** (bartowski).
+`stream=true` renvoie `text/event-stream` (chunks OpenAI-like + événement `edgeia.meta` + `data: [DONE]`).  
+MVP : génération complète puis découpe en deltas (pas de token-stream natif llama-cpp).
+Le frontend Chat active le SSE par défaut (toggle « Streaming SSE »).
 
 ```bash
-pip install -U "huggingface_hub[cli]"
-huggingface-cli download bartowski/Qwen2.5-7B-Instruct-GGUF \
-  Qwen2.5-7B-Instruct-Q4_K_M.gguf \
-  --local-dir ./ai-service/models
-
-# Docker avec llama-cpp
-AI_BUILD_TARGET=gguf docker compose up --build ai-service
+curl -N -X POST http://localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"ping"}],"stream":true}'
 ```
 
-1. Placer le fichier dans `ai-service/models/`
-2. Image `gguf` ou `pip install -r requirements-full.txt`
-3. `STUB_MODE_FORCE=false` et `MODEL_PATH` correct
-4. Vérifier `/health` → `stub_mode: false`, `model_loaded: true`
+## Mode stub
+
+Sans `.gguf` / sans `llama-cpp` : `stub_mode: true`, templates Zero-PII.
 
 ## RAG
 
-- Défaut : `lexicon-local` (JSON embarqué)
-- Optionnel : `docker compose --profile qdrant up -d` + `QDRANT_ENABLED=true` + dépendances `requirements-full`
+- Défaut : `lexicon-local` (`cultural_lexicon.json`)
+- Qdrant : voir [rag-qdrant.md](rag-qdrant.md) — seed embeddings au boot si `QDRANT_ENABLED=true`
+
+```bash
+QDRANT_ENABLED=true docker compose --profile qdrant up -d --build
+```
 
 ## Lancement
 

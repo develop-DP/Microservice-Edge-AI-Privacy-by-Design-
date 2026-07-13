@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-ssr
+.git
+.gitignore
+*.local
+.env
+.env.*
+!.env.example
+coverage
+*.log
+README.md

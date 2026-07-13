@@ -45,6 +45,5 @@ dist/
 ai-service/models/*
 !ai-service/models/README.md
 
-# ── Historique déprécié (ne pas traiter comme source active) ─
-# edgeAI/ et backend/ sont des redirections / miroirs.
+# ── Backend Java ────────────────────────────────────────────
 # Toute feature Java va dans backend-service/ uniquement.

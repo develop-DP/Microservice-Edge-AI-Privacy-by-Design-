@@ -1,8 +1,0 @@
-# Compose local du backend : utiliser le fichier racine
-#
-#   docker compose up --build backend
-#
-# Ce fichier est intentionnellement vide de services pour éviter
-# une seconde stack qui divergerait de la vérité monorepo.
-
-services: {}
