@@ -21,6 +21,7 @@ export default function ToneBadge({ tone }: Props) {
       className="tone-badge"
       style={{ '--badge-color': meta.color } as React.CSSProperties}
       title={meta.label}
+      aria-label={`Ton détecté : ${meta.label}`}
     >
       {meta.label}
     </span>

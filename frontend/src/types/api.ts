@@ -1,6 +1,15 @@
 // ── Enums ──────────────────────────────────────────────────────────────────
 
-export type Sector = 'RETAIL' | 'HEALTH' | 'TRANSPORT'
+export type Sector =
+  | 'RETAIL'
+  | 'HEALTH'
+  | 'TRANSPORT'
+  | 'BANKING'
+  | 'TELCO'
+  | 'EDUCATION'
+  | 'HOSPITALITY'
+
+export type Channel = 'SMS' | 'WHATSAPP' | 'EMAIL' | 'PUSH'
 
 export type LanguageCode = 'fr' | 'en' | 'camfranglais' | 'pidgin'
 
@@ -13,6 +22,15 @@ export interface IncentiveRequest {
   availablePoints: number
   languageCode: LanguageCode
   region?: string
+  channels?: Channel[]
+}
+
+export interface ChannelDeliveryResult {
+  channel: Channel
+  status: 'QUEUED' | 'SENT' | 'SKIPPED' | 'FAILED' | string
+  provider: string
+  trackingId: string
+  detail?: string
 }
 
 export interface IncentiveResponse {
@@ -21,6 +39,7 @@ export interface IncentiveResponse {
   detectedTone: 'EMPATHETIC' | 'FESTIVE' | 'NEUTRAL' | 'URGENT'
   activeEventType: string | null
   processingTimeMs: number
+  channelDeliveries?: ChannelDeliveryResult[]
 }
 
 // ── Benchmark (backend) ────────────────────────────────────────────────────
@@ -100,4 +119,36 @@ export interface ChatModelsResponse {
     model_path?: string
     rag_backend?: string
   }>
+}
+
+// ── Health (AI + backend actuator) ─────────────────────────────────────────
+
+export interface AiHealthResponse {
+  status: string
+  model_loaded: boolean
+  model_path: string
+  stub_mode: boolean
+  qdrant_connected: boolean
+  rag_backend: string
+  n_threads: number
+  warmup_inference_ms?: number | null
+}
+
+export interface BackendHealthResponse {
+  status: string
+  components?: Record<string, { status?: string; details?: Record<string, unknown> }>
+}
+
+// ── RAG explorer (AI) ──────────────────────────────────────────────────────
+
+export interface RagQueryRequest {
+  query: string
+  sector: string
+  language_code: string
+  top_k?: number
+}
+
+export interface RagQueryResponse {
+  context_chunks: string[]
+  retrieved_count: number
 }

@@ -8,15 +8,61 @@ import type {
   ChatCompletionResponse,
   ChatModelsResponse,
   ChatStreamMeta,
+  AiHealthResponse,
+  BackendHealthResponse,
+  RagQueryRequest,
+  RagQueryResponse,
 } from '@/types/api'
 
 const API_BASE = '/api/v1'
 const AI_BASE = '/v1'
 
+/** Transforme les réponses HTTP en messages lisibles (401, 503, ProblemDetail…). */
+export function formatApiError(status: number, body: string): string {
+  const trimmed = body.trim()
+  let detail = trimmed
+
+  if (trimmed.startsWith('{')) {
+    try {
+      const json = JSON.parse(trimmed) as {
+        detail?: string | Array<{ msg?: string }>
+        title?: string
+        message?: string
+        error?: string
+      }
+      if (typeof json.detail === 'string') detail = json.detail
+      else if (Array.isArray(json.detail)) {
+        detail = json.detail.map(d => d.msg ?? JSON.stringify(d)).join('; ')
+      } else if (json.title) detail = json.title
+      else if (json.message) detail = json.message
+      else if (json.error) detail = json.error
+    } catch {
+      /* keep raw body */
+    }
+  }
+
+  if (status === 401) {
+    return 'Authentification requise — connectez-vous via la barre JWT (profil prod / soutenance).'
+  }
+  if (status === 403) {
+    return 'Accès refusé — jeton invalide ou droits insuffisants.'
+  }
+  if (status === 503) {
+    return `Service indisponible — ${detail || 'réessayez dans un instant'}`
+  }
+  if (status >= 500) {
+    return `Erreur serveur (${status}) — ${detail || 'voir les logs backend / AI'}`
+  }
+  if (detail && detail !== status.toString()) {
+    return `${status} — ${detail}`
+  }
+  return `Erreur HTTP ${status}`
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText)
-    throw new Error(`${res.status} — ${text}`)
+    throw new Error(formatApiError(res.status, text || res.statusText))
   }
   return res.json() as Promise<T>
 }
@@ -53,7 +99,26 @@ export async function runBenchmark(
   return handleResponse<BenchmarkReport>(res)
 }
 
+export async function fetchBackendHealth(): Promise<BackendHealthResponse> {
+  const res = await fetch('/actuator/health', { headers: authHeaders() })
+  return handleResponse<BackendHealthResponse>(res)
+}
+
 // ── AI Service (Membre C) ──────────────────────────────────────────────────
+
+export async function fetchAiHealth(): Promise<AiHealthResponse> {
+  const res = await fetch('/health', { headers: authHeaders() })
+  return handleResponse<AiHealthResponse>(res)
+}
+
+export async function queryRag(payload: RagQueryRequest): Promise<RagQueryResponse> {
+  const res = await fetch('/rag/query', {
+    method: 'POST',
+    headers: jsonHeaders(),
+    body: JSON.stringify(payload),
+  })
+  return handleResponse<RagQueryResponse>(res)
+}
 
 export async function listChatModels(): Promise<ChatModelsResponse> {
   const res = await fetch(`${AI_BASE}/models`, { headers: authHeaders() })
@@ -85,7 +150,7 @@ export async function createChatCompletionStream(
   })
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText)
-    throw new Error(`${res.status} — ${text}`)
+    throw new Error(formatApiError(res.status, text || res.statusText))
   }
 
   if (!res.body) {

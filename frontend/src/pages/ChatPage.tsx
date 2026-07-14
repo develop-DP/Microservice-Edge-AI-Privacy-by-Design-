@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { createChatCompletion, createChatCompletionStream, listChatModels } from '@/api/client'
-import { LANGUAGES, SECTORS } from '@/constants/options'
+import { LANGUAGES, SECTORS, sectorLabel } from '@/constants/options'
 import type {
   ChatMessage,
   ChatModelsResponse,
@@ -22,6 +23,8 @@ export default function ChatPage() {
   const [useRag,     setUseRag]     = useState(true)
   const [guardrails, setGuardrails] = useState(true)
   const [stream,     setStream]     = useState(true)
+  const [temperature, setTemperature] = useState(0.2)
+  const [maxTokens,  setMaxTokens]  = useState(200)
   const [models,     setModels]     = useState<ChatModelsResponse | null>(null)
   const [loading,    setLoading]    = useState(false)
   const [error,      setError]      = useState<string | null>(null)
@@ -65,8 +68,8 @@ export default function ChatPage() {
 
     const payload = {
       messages: [SYSTEM_MSG, ...nextHistory],
-      max_tokens: 200,
-      temperature: 0.2,
+      max_tokens: maxTokens,
+      temperature,
       sector,
       language_code: language,
       use_rag: useRag,
@@ -132,6 +135,7 @@ export default function ChatPage() {
   }
 
   const modelInfo = models?.data?.[0]
+  const lastAssistantBlocked = lastMeta?.guardrailBlocked === true
 
   return (
     <div className="page chat-page page-enter">
@@ -141,6 +145,10 @@ export default function ChatPage() {
         <p className="page-subtitle">
           POST <code>/v1/chat/completions</code> — GGUF · RAG · guardrails Zero-PII
           {stream ? ' · SSE' : ''}
+          {' · '}
+          <Link to="/rag" className="chat-link">Aperçu chunks RAG</Link>
+          {' · '}
+          <Link to="/status" className="chat-link">Statut</Link>
         </p>
       </div>
 
@@ -168,7 +176,9 @@ export default function ChatPage() {
               value={sector}
               onChange={e => setSector(e.target.value as Sector)}
             >
-              {SECTORS.map(s => <option key={s} value={s}>{s}</option>)}
+              {SECTORS.map(s => (
+                <option key={s} value={s}>{sectorLabel(s)}</option>
+              ))}
             </select>
           </div>
 
@@ -182,6 +192,42 @@ export default function ChatPage() {
             >
               {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
             </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="chat-temp">
+              Température&nbsp;
+              <span className="field-value">{temperature.toFixed(1)}</span>
+            </label>
+            <input
+              id="chat-temp"
+              type="range"
+              min={0}
+              max={1}
+              step={0.1}
+              value={temperature}
+              onChange={e => setTemperature(+e.target.value)}
+              className="range-input"
+            />
+            <div className="range-labels"><span>0</span><span>1</span></div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="chat-tokens">
+              max_tokens&nbsp;
+              <span className="field-value">{maxTokens}</span>
+            </label>
+            <input
+              id="chat-tokens"
+              type="range"
+              min={50}
+              max={500}
+              step={10}
+              value={maxTokens}
+              onChange={e => setMaxTokens(+e.target.value)}
+              className="range-input"
+            />
+            <div className="range-labels"><span>50</span><span>500</span></div>
           </div>
 
           <div className="field toggles-col">
@@ -220,7 +266,15 @@ export default function ChatPage() {
               </div>
               <div className="metric-row">
                 <span className="metric-label">Chunks RAG</span>
-                <span className="metric-value">{lastMeta.ragChunks}</span>
+                <span className="metric-value">
+                  {lastMeta.ragChunks}
+                  {lastMeta.ragChunks > 0 && (
+                    <>
+                      {' · '}
+                      <Link to="/rag" className="chat-link">voir</Link>
+                    </>
+                  )}
+                </span>
               </div>
               <div className="metric-row">
                 <span className="metric-label">Guardrail</span>
@@ -254,17 +308,22 @@ export default function ChatPage() {
               </div>
             )}
 
-            {history.map((msg, i) => (
-              <div
-                key={i}
-                className={`chat-bubble chat-bubble--${msg.role}`}
-              >
-                <div className="chat-bubble-role">
-                  {msg.role === 'user' ? 'Vous' : 'Assistant'}
+            {history.map((msg, i) => {
+              const isLastAssistant =
+                msg.role === 'assistant' && i === history.length - 1
+              const blocked = isLastAssistant && lastAssistantBlocked
+              return (
+                <div
+                  key={`${msg.role}-${i}-${msg.content.slice(0, 24)}`}
+                  className={`chat-bubble chat-bubble--${msg.role}${blocked ? ' chat-bubble--blocked' : ''}`}
+                >
+                  <div className="chat-bubble-role">
+                    {msg.role === 'user' ? 'Vous' : blocked ? 'Assistant · guardrail' : 'Assistant'}
+                  </div>
+                  <div className="chat-bubble-content">{msg.content}</div>
                 </div>
-                <div className="chat-bubble-content">{msg.content}</div>
-              </div>
-            ))}
+              )
+            })}
 
             {streamingText !== null && (
               <div className="chat-bubble chat-bubble--assistant chat-bubble--streaming">
@@ -321,7 +380,14 @@ export default function ChatPage() {
                 className="btn btn-primary"
                 disabled={loading || !input.trim()}
               >
-                {loading ? 'Génération…' : 'Envoyer'}
+                {loading ? (
+                  <>
+                    <span className="spinner" aria-hidden />
+                    Génération…
+                  </>
+                ) : (
+                  'Envoyer'
+                )}
               </button>
             </div>
           </form>

@@ -18,6 +18,7 @@ export default function BenchmarkPage() {
   async function handleRun() {
     setLoading(true)
     setError(null)
+    setReport(null)
     try {
       const data = await runBenchmark(n, concurrency)
       setReport(data)
@@ -67,6 +68,7 @@ export default function BenchmarkPage() {
               value={n}
               onChange={e => setN(+e.target.value)}
               className="range-input"
+              disabled={loading}
             />
             <div className="range-labels"><span>10</span><span>10 000</span></div>
           </div>
@@ -85,6 +87,7 @@ export default function BenchmarkPage() {
               value={concurrency}
               onChange={e => setConcurrency(+e.target.value)}
               className="range-input"
+              disabled={loading}
             />
             <div className="range-labels"><span>1</span><span>100</span></div>
           </div>
@@ -94,7 +97,14 @@ export default function BenchmarkPage() {
             onClick={handleRun}
             disabled={loading}
           >
-            {loading ? 'En cours…' : 'Lancer'}
+            {loading ? (
+              <>
+                <span className="spinner" aria-hidden />
+                En cours…
+              </>
+            ) : (
+              'Lancer'
+            )}
           </button>
         </div>
       </section>
@@ -102,6 +112,16 @@ export default function BenchmarkPage() {
       {error && (
         <div className="alert alert-error" role="alert">
           <strong>Erreur</strong> — {error}
+        </div>
+      )}
+
+      {loading && (
+        <div className="loading-state" role="status">
+          <span className="spinner spinner--lg" aria-hidden />
+          <p>
+            Benchmark en cours — {n.toLocaleString()} requêtes · concurrence {concurrency}
+          </p>
+          <p className="field-hint">Cela peut prendre plusieurs secondes selon la charge.</p>
         </div>
       )}
 

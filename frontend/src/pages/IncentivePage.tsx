@@ -1,10 +1,19 @@
 import { useState } from 'react'
 import { generateIncentive } from '@/api/client'
 import { generateUUID } from '@/utils/uuid'
-import { LANGUAGES, SECTORS } from '@/constants/options'
+import {
+  CHANNELS,
+  LANGUAGES,
+  SECTORS,
+  channelLabel,
+  deliveryStatusClass,
+  deliveryStatusLabel,
+  eventLabel,
+  sectorLabel,
+} from '@/constants/options'
 import ToneBadge from '@/components/ToneBadge'
 import ScoreGauge from '@/components/ScoreGauge'
-import type { IncentiveRequest, IncentiveResponse, Sector, LanguageCode } from '@/types/api'
+import type { Channel, IncentiveRequest, IncentiveResponse, Sector, LanguageCode } from '@/types/api'
 
 function freshForm(): IncentiveRequest {
   return {
@@ -14,7 +23,15 @@ function freshForm(): IncentiveRequest {
     availablePoints: 500,
     languageCode:    'fr',
     region:          'CM',
+    channels:        ['PUSH'],
   }
+}
+
+function toggleChannel(current: Channel[] | undefined, channel: Channel): Channel[] {
+  const set = new Set(current ?? [])
+  if (set.has(channel)) set.delete(channel)
+  else set.add(channel)
+  return set.size === 0 ? ['PUSH'] : Array.from(set)
 }
 
 export default function IncentivePage() {
@@ -92,9 +109,15 @@ export default function IncentivePage() {
                   className="input"
                   value={form.sourceSector}
                   onChange={e => setForm(f => ({ ...f, sourceSector: e.target.value as Sector }))}
+                  aria-describedby="source-sector-hint"
                 >
-                  {SECTORS.map(s => <option key={s} value={s}>{s}</option>)}
+                  {SECTORS.map(s => (
+                    <option key={s} value={s}>{sectorLabel(s)}</option>
+                  ))}
                 </select>
+                <span id="source-sector-hint" className="field-hint">
+                  Contexte switch fidélité (payload Zero-PII)
+                </span>
               </div>
               <div className="field flex-1">
                 <label htmlFor="targetSector">Secteur cible</label>
@@ -104,7 +127,9 @@ export default function IncentivePage() {
                   value={form.targetSector}
                   onChange={e => setForm(f => ({ ...f, targetSector: e.target.value as Sector }))}
                 >
-                  {SECTORS.map(s => <option key={s} value={s}>{s}</option>)}
+                  {SECTORS.map(s => (
+                    <option key={s} value={s}>{sectorLabel(s)}</option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -154,8 +179,44 @@ export default function IncentivePage() {
               </div>
             </div>
 
+            <fieldset className="field channel-fieldset">
+              <legend>Canaux de diffusion (Zero-PII)</legend>
+              <div className="channel-grid">
+                {CHANNELS.map(ch => {
+                  const checked = (form.channels ?? []).includes(ch)
+                  return (
+                    <label
+                      key={ch}
+                      className={`channel-check${checked ? ' channel-check--active' : ''}`}
+                      htmlFor={`ch-${ch}`}
+                    >
+                      <input
+                        id={`ch-${ch}`}
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setForm(f => ({ ...f, channels: toggleChannel(f.channels, ch) }))
+                        }
+                      />
+                      <span className="channel-check-label">{channelLabel(ch)}</span>
+                    </label>
+                  )
+                })}
+              </div>
+              <span className="field-hint">
+                UUID + template uniquement — pas de téléphone ni email réel côté EdgeIA
+              </span>
+            </fieldset>
+
             <button type="submit" className="btn btn-primary w-full" disabled={loading}>
-              {loading ? 'Génération…' : "Générer l'incitation"}
+              {loading ? (
+                <>
+                  <span className="spinner" aria-hidden />
+                  Génération…
+                </>
+              ) : (
+                "Générer l'incitation"
+              )}
             </button>
           </form>
         </section>
@@ -169,7 +230,14 @@ export default function IncentivePage() {
             </div>
           )}
 
-          {!result && !error && (
+          {loading && !result && (
+            <div className="loading-state" role="status">
+              <span className="spinner spinner--lg" aria-hidden />
+              <p>Génération de l&apos;incitation en cours…</p>
+            </div>
+          )}
+
+          {!result && !error && !loading && (
             <div className="empty-state">
               <span className="empty-icon" aria-hidden>◇</span>
               <p>Remplissez le formulaire et cliquez sur <em>Générer</em></p>
@@ -196,7 +264,9 @@ export default function IncentivePage() {
                 {result.activeEventType && (
                   <div className="metric-row">
                     <span className="metric-label">Événement actif</span>
-                    <span className="metric-value">{result.activeEventType}</span>
+                    <span className="metric-value" title={result.activeEventType}>
+                      {eventLabel(result.activeEventType)}
+                    </span>
                   </div>
                 )}
 
@@ -207,6 +277,39 @@ export default function IncentivePage() {
                     {result.processingTimeMs < 200 ? ' · OK' : ' · > cible'}
                   </span>
                 </div>
+
+                {result.channelDeliveries && result.channelDeliveries.length > 0 && (
+                  <div className="deliveries-block">
+                    <span className="metric-label">Livraisons canaux</span>
+                    <ul className="channel-deliveries">
+                      {result.channelDeliveries.map(d => (
+                        <li key={`${d.channel}-${d.trackingId}`} className="delivery-card">
+                          <div className="delivery-card-head">
+                            <strong className="delivery-channel">{channelLabel(d.channel)}</strong>
+                            <span
+                              className={`delivery-status ${deliveryStatusClass(d.status)}`}
+                            >
+                              {deliveryStatusLabel(d.status)}
+                            </span>
+                          </div>
+                          <div className="delivery-meta">
+                            {d.provider && (
+                              <span className="delivery-provider">{d.provider}</span>
+                            )}
+                            {d.trackingId && (
+                              <code className="delivery-tracking" title="Tracking ID">
+                                {d.trackingId}
+                              </code>
+                            )}
+                          </div>
+                          {d.detail && (
+                            <p className="delivery-detail">{d.detail}</p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             </div>
           )}
