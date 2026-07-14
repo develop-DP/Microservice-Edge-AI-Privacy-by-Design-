@@ -1,6 +1,9 @@
-# ── Build ────────────────────────────────────────────────────────────────────
-FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
+# ── Build (JDK Alpine + Maven apk — évite l'image maven ~158MB) ───────────────
+FROM eclipse-temurin:21-jdk-alpine AS builder
 WORKDIR /build
+
+RUN apk add --no-cache maven
+
 COPY pom.xml .
 COPY src ./src
 RUN mvn -B -DskipTests package \

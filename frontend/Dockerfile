@@ -13,8 +13,13 @@ ENV VITE_KEYCLOAK_URL=$VITE_KEYCLOAK_URL \
     VITE_KEYCLOAK_CLIENT_ID=$VITE_KEYCLOAK_CLIENT_ID \
     VITE_AUTH_ENABLED=$VITE_AUTH_ENABLED
 
+# Réseau lent / ETIMEDOUT : retries + timeouts élevés (évite --prefer-offline sans cache)
 COPY package.json package-lock.json ./
-RUN npm ci --prefer-offline
+RUN npm config set fetch-retries 8 \
+ && npm config set fetch-retry-mintimeout 20000 \
+ && npm config set fetch-retry-maxtimeout 180000 \
+ && npm config set fetch-timeout 600000 \
+ && npm ci --no-audit --no-fund
 
 COPY . .
 RUN npm run build

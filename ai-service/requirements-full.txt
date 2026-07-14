@@ -1,8 +1,8 @@
 # Optionnel — activer l'inférence GGUF réelle + RAG Qdrant
 # (inclus aussi dans l'image Docker --target gguf)
+# qdrant-client déjà dans requirements.txt — pas besoin de le redéclarer
 -r requirements.txt
 llama-cpp-python==0.3.2
 llama-index-core==0.12.0
 llama-index-vector-stores-qdrant==0.4.0
 llama-index-embeddings-huggingface==0.4.0
-qdrant-client==1.12.1

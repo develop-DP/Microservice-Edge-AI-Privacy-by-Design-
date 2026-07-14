@@ -24,7 +24,7 @@ public class BenchmarkService {
 
     // Aligné sur guardrail.pii-pattern / ai-service guardrails.py
     private static final Pattern PII_AUDIT = Pattern.compile(
-            "\\b(\\d{9}|[A-Z][a-z]+\\s[A-Z][a-z]+|\\+237\\d{9}|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})\\b");
+            "(\\b\\d{9}\\b|\\b[A-Z][a-z]+\\s[A-Z][a-z]+\\b|\\+237\\d{9}\\b|\\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}\\b)");
 
     public BenchmarkReport run(int totalRequests, int concurrency) throws InterruptedException {
         ExecutorService pool = Executors.newFixedThreadPool(concurrency);

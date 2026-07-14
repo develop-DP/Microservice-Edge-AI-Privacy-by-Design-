@@ -1,5 +1,4 @@
 node_modules
-dist
 dist-ssr
 .git
 .gitignore
@@ -10,3 +9,7 @@ dist-ssr
 coverage
 *.log
 README.md
+# dist/ est exclu du Dockerfile standard (build dans le conteneur)
+# mais inclus pour Dockerfile.prebuilt (build sur l'hote via scripts/start.cmd)
+# On ne l'exclut donc pas ici — le Dockerfile standard l'ignore via COPY . .
+# car il fait COPY package.json puis npm ci puis COPY . . (dist/ est vide au moment du build normal)

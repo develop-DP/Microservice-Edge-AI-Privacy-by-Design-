@@ -117,6 +117,7 @@ services:
       - loyalty_net
 
   backend:
+    image: edgeia-backend:latest
     build:
       context: ./backend-service
       dockerfile: Dockerfile
@@ -153,6 +154,7 @@ services:
       - loyalty_net
 
   frontend:
+    image: edgeia-frontend
     build:
       context: ./frontend
       dockerfile: Dockerfile

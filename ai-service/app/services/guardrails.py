@@ -9,13 +9,14 @@ import re
 
 logger = logging.getLogger(__name__)
 
+# Per-alternative \b: a leading \b before '+' never matches (+ is non-word).
 _PII_PATTERN = re.compile(
-    r"\b("
-    r"\d{9}"
-    r"|[A-Z][a-z]+\s[A-Z][a-z]+"
-    r"|\+237\d{9}"
-    r"|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
-    r")\b"
+    r"("
+    r"\b\d{9}\b"
+    r"|\b[A-Z][a-z]+\s[A-Z][a-z]+\b"
+    r"|\+237\d{9}\b"
+    r"|\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b"
+    r")"
 )
 _FORBIDDEN_MEDICAL = [
     "diagnostic",

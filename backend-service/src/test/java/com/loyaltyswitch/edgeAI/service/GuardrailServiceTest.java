@@ -19,7 +19,7 @@ class GuardrailServiceTest {
         Counter counter = Counter.builder("test.guardrail").register(new SimpleMeterRegistry());
         guardrailService = new GuardrailService(counter);
         ReflectionTestUtils.setField(guardrailService, "piiPatternStr",
-                "\\b(\\d{9}|[A-Z][a-z]+\\s[A-Z][a-z]+|\\+237\\d{9}|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})\\b");
+                "(\\b\\d{9}\\b|\\b[A-Z][a-z]+\\s[A-Z][a-z]+\\b|\\+237\\d{9}\\b|\\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}\\b)");
         ReflectionTestUtils.setField(guardrailService, "forbiddenTermsStr",
                 "diagnostic,prescription,posologie,traitement,pathologie");
     }

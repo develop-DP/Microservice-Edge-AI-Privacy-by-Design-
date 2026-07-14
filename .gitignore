@@ -47,3 +47,10 @@ ai-service/models/*
 
 # ── Backend Java ────────────────────────────────────────────
 # Toute feature Java va dans backend-service/ uniquement.
+
+# ── Scripts internes (debug / pipeline / setup machine) ─────
+scripts/_pipeline-logs/
+debug-*.log
+
+# ── Docs de travail interne (brouillons / notes / debug) ────
+# (fichiers supprimés — règles conservées pour éviter leur réapparition)
