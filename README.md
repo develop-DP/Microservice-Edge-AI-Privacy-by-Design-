@@ -28,6 +28,25 @@ Monorepo production-ready : micro-incitations de fidélité multicanales via SLM
 
 ## Démarrage
 
+**Recommandé** (réseau lent / BuildKit EOF / GPO PowerShell) :
+
+```bat
+copy .env.example .env
+cmd /c scripts\docker-up-safe.cmd
+```
+
+Sous PowerShell (GPO AllSigned), n’utilise pas `npm` (appelle `npm.ps1`) — utilise :
+
+```bat
+npm.cmd run typecheck
+npm.cmd run build
+```
+
+Évite `docker compose up --build` en parallèle : préfère **`scripts\docker-up-safe.cmd`**
+(pré-pull, builds **un service à la fois**, frontend via `npm.cmd` hôte + `Dockerfile.prebuilt`).
+
+Variante simple (peut échouer sur réseau lent) :
+
 ```bash
 cp .env.example .env
 docker compose up --build
@@ -94,9 +113,21 @@ cd frontend && npm test                     # Vitest smoke
 cd ai-service && pytest -q
 ```
 
+## Scripts Windows (double-clic)
+
+| Script | Rôle |
+|--------|------|
+| `RELANCER-VALIDATE.cmd` | Tests seuls (npm / pytest / mvn) → `scripts\_pipeline-logs\` |
+| `DEMO-STACK.cmd` | `docker compose up -d --build` (core) |
+| `DEMO-SOUTENANCE.cmd` | + profils auth, gateway, observability, qdrant |
+| `scripts\download-gguf.cmd` | Télécharge le GGUF (~4–5 Go) |
+| `COMMIT-PUSH.cmd` | Commit + push (aide si remote 404) |
+
+Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
+
 ## Documentation
 
 - [Rôles](docs/roles.md) · [A](docs/membre-a.md) · [B](docs/membre-b.md) · [C](docs/membre-c.md)
 - [**Sprints**](docs/sprints.md) · [Checklist](docs/CHECKLIST.md) · [Scénario démo](docs/scenario-demo.md)
-- [Rapport outline](docs/rapport-outline.md) · [Slides soutenance](docs/soutenance-slides-outline.md)
+- [Runbook démo](docs/demo-runbook.md) · [Brouillon rapport](docs/rapport-pfe-draft.md) · [Notes orateur](docs/soutenance-speaker-notes.md)
 - [Mesures CPU](docs/checklist-mesures-cpu.md) · [JaCoCo](docs/jacoco.md) · [Shell Windows](docs/shell-windows.md)

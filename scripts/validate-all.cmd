@@ -1,6 +1,9 @@
 @echo off
 REM Validation monorepo — a lancer dans Command Prompt (pas PowerShell / pas agent Cursor).
 REM Usage:  cmd.exe /c scripts\validate-all.cmd
+REM Racine double-clic : RELANCER-VALIDATE.cmd / VALIDATE-ONLY.cmd (log + status)
+REM Pas de docker ici — utiliser DEMO-STACK.cmd / START-STACK.cmd
+REM Skip verify Maven long : set SKIP_VERIFY=1
 
 setlocal EnableExtensions
 set ROOT=%~dp0..

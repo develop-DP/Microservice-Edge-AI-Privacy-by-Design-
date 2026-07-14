@@ -1,7 +1,9 @@
-# Cleanup legacy mirrors (si présents) — à lancer hors Cursor si ExecutionPolicy bloque.
-# Usage: double-clic ou :  cmd.exe /c scripts\cleanup-legacy.cmd
-
 @echo off
+REM Cleanup legacy mirrors (si presents) — a lancer hors Cursor si ExecutionPolicy bloque.
+REM Usage: double-clic ou :  cmd.exe /c scripts\cleanup-legacy.cmd
+REM IMPORTANT: n'utilise pas de commentaires # (interpretes comme commandes en .cmd)
+
+setlocal EnableExtensions
 set ROOT=%~dp0..
 echo Cleaning under %ROOT%
 if exist "%ROOT%\edgeAI\" (
@@ -18,3 +20,4 @@ if exist "%ROOT%\backend\" (
 )
 echo Done.
 dir /b /ad "%ROOT%"
+exit /b 0

@@ -20,8 +20,8 @@
 | **S2** | AI C — GGUF/stub, RAG, guardrails, `/generate` `/rag` `/v1/chat` | **PARTIEL** | Code OK ; **fichier `.gguf` absent** |
 | **S3** | Frontend A — Incitation / Chat / Benchmark + auth UI | **FAIT** | `frontend/src/pages/*`, `auth/` |
 | **S4** | Intégration — observabilité, gateway, Keycloak, Qdrant | **FAIT** | profils Compose `auth` `gateway` `observability` `qdrant` |
-| **S5** | Qualité — CI, JaCoCo ≥70 %, Vitest, pytest, SSE bout-en-bout UI | **PARTIEL** | Config + tests présents ; **runs locaux non exécutés** (GPO) |
-| **S6** | Soutenance — scénario, mesures CPU, rapport/slides | **PARTIEL** | Squelettes docs OK ; **mesures + GGUF + Docker manuel** |
+| **S5** | Qualité — CI, JaCoCo ≥70 %, Vitest, pytest, SSE bout-en-bout UI | **PARTIEL** | Correctifs PII/Testcontainers dans le code ; **re-run `RELANCER-VALIDATE.cmd`** (GPO agent) |
+| **S6** | Soutenance — scénario, mesures CPU, rapport/slides | **PARTIEL** | Runbook + brouillon rapport + notes orateur OK ; **mesures + GGUF + Docker manuel** |
 
 ---
 
@@ -34,7 +34,7 @@
 | `frontend/` React Vite | FAIT | `frontend/package.json` |
 | `docker-compose.yml` + `.env.example` | FAIT | racine |
 | Lexique culturel unique | FAIT | `ai-service/data/cultural_lexicon.json` |
-| Cleanup miroirs `edgeAI/` / `backend/` | PARTIEL | dossiers vides / git deleted ; `scripts/cleanup-legacy.cmd` |
+| Cleanup miroirs `edgeAI/` / `backend/` | FAIT (script) | `scripts/cleanup-legacy.cmd` (REM, plus de `#`) ; lancer si résidu |
 
 ## S1 — Membre B (backend)
 
@@ -85,24 +85,29 @@
 |----------|--------|--------|
 | CI GitHub Actions (mvn / pytest / vitest) | FAIT | `.github/workflows/ci.yml` |
 | `scripts/validate-all.cmd` | FAIT | `scripts/` |
-| Exécution locale `mvn verify` / `npm test` / `pytest` | **BLOQUÉ** | Shell agent Cursor = GPO AllSigned |
-| Pipeline Docker démarré | **BLOQUÉ** | `scripts/_pipeline-logs/` absent → lancer `LANCER-PIPELINE.cmd` |
+| Exécution locale `mvn verify` / `npm test` / `pytest` | **BLOQUÉ** | Shell agent = GPO ; utilisateur → `RELANCER-VALIDATE.cmd` |
+| Correctifs validate (PII +237, Testcontainers public) | FAIT (code) | `guardrails.py` + `application.properties` + `TestcontainersConfiguration` |
+| Pipeline Docker démarré | **BLOQUÉ** | `DEMO-STACK.cmd` / `LANCER-PIPELINE.cmd` (Docker Desktop requis) |
 
 ## S6 — Livrables académiques & démo
 
 | Livrable | Statut | Preuve |
 |----------|--------|--------|
 | Scénario démo 10–12 min | FAIT | `docs/scenario-demo.md` |
+| Runbook démo (URLs + curl) | FAIT | `docs/demo-runbook.md` |
 | Outline rapport PFE | FAIT | `docs/rapport-outline.md` |
+| Brouillon rapport (contenu) | FAIT (draft) | `docs/rapport-pfe-draft.md` |
 | Outline slides soutenance | FAIT | `docs/soutenance-slides-outline.md` |
-| Checklist mesures CPU | PARTIEL | `docs/checklist-mesures-cpu.md` **à remplir** |
+| Notes orateur slide-by-slide | FAIT | `docs/soutenance-speaker-notes.md` |
+| Checklist mesures CPU | PARTIEL | `docs/checklist-mesures-cpu.md` **structure OK, chiffres vides** |
+| Script download GGUF | FAIT (script) | `scripts/download-gguf.cmd` — **fichier modèle BLOQUÉ utilisateur** |
 | Captures / preuves latence GGUF | **BLOQUÉ** | nécessite stack + modèle |
 
 ---
 
 ## Verdict
 
-**Les sprints de code (S0–S4 + majorité S5/S6 docs) sont faits.**  
-Reste **hors agent** : GGUF, Docker/validation manuelle, GPO, mesures CPU.
+**Code S0–S4 + docs/scripts S6 enrichis.**  
+Reste **hors agent** : validate vert prouvé, Docker Desktop, GGUF, mesures CPU, remote GitHub pushable.
 
-Prochaine action utilisateur : double-clic `LANCER-PIPELINE.cmd` (ou CMD : `scripts\START-PIPELINE.cmd`).
+Ordre double-clic : `RELANCER-VALIDATE.cmd` → `DEMO-STACK.cmd` → (`download-gguf` / `DEMO-SOUTENANCE`) → `COMMIT-PUSH.cmd`.
