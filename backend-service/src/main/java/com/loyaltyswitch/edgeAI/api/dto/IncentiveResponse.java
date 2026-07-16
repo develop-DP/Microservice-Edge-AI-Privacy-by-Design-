@@ -3,6 +3,8 @@ package com.loyaltyswitch.edgeAI.api.dto;
 import lombok.Builder;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 @Builder
 public class IncentiveResponse {
@@ -12,4 +14,6 @@ public class IncentiveResponse {
     private String detectedTone;      // EMPATHETIC | FESTIVE | NEUTRAL | URGENT
     private String activeEventType;   // événement calendaire détecté (peut être null)
     private long processingTimeMs;
+    /** Résultats d'envoi multicanal Zero-PII (SMS / WA / email / push). */
+    private List<ChannelDeliveryResult> channelDeliveries;
 }

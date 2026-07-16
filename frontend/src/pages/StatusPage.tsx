@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { fetchAiHealth, fetchBackendHealth } from '@/api/client'
+import { Skeleton } from '@/components/Skeleton'
 import type { AiHealthResponse, BackendHealthResponse } from '@/types/api'
+
+function truncatePath(path: string, max = 36): string {
+  if (!path || path.length <= max) return path
+  const base = path.split(/[/\\]/).pop() ?? path
+  if (base.length >= max - 1) return `…${base.slice(-(max - 1))}`
+  return `…/${base}`
+}
 
 export default function StatusPage() {
   const [ai, setAi] = useState<AiHealthResponse | null>(null)
@@ -50,87 +59,115 @@ export default function StatusPage() {
 
   const stubMode = ai?.stub_mode === true
   const ggufOk = ai != null && !ai.stub_mode && ai.model_loaded
+  const qdrantOk = ai?.qdrant_connected === true
   const backendUp = backend?.status?.toLowerCase() === 'up'
 
   return (
-    <div className="page status-page page-enter">
+    <div className="page status-page page-enter page-console">
       <div className="page-hero page-hero--compact">
         <p className="page-eyebrow">LoyaltySwitch Edge-AI</p>
         <h1>Statut système</h1>
         <p className="page-subtitle">
-          Santé AI (<code>/health</code>) et backend (<code>/actuator/health</code>)
+          Preuve GGUF, RAG et disponibilité backend pour la soutenance
+        </p>
+        <p className="page-endpoint" title="/health · /actuator/health">
+          <Link to="/dashboard" className="chat-link">Tableau de bord</Link>
+          {' · '}
+          <Link to="/benchmark" className="chat-link">Benchmark</Link>
+          {' · '}
+          Endpoints&nbsp;<code>/health</code> · <code>/actuator/health</code>
         </p>
       </div>
 
+      <section className="panel dash-panel" style={{ marginBottom: '1rem' }}>
+        <div className="dash-panel-head">
+          <h2 className="dash-panel-title">Services</h2>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => void refresh()}
+            disabled={loading}
+          >
+            {loading ? '…' : 'Actualiser'}
+          </button>
+        </div>
+        <ul className="dash-svc-list">
+          <li>
+            <div className="dash-svc-row">
+              <span className={`dash-svc-dot ${backendUp ? 'is-ok' : 'is-warn'}`} />
+              <span className="dash-svc-name">API Backend</span>
+              <span className={`dash-svc-badge ${backendUp ? 'is-ok' : 'is-warn'}`}>
+                {backendUp ? 'Opérationnel' : 'Attention'}
+              </span>
+            </div>
+          </li>
+          <li>
+            <div className="dash-svc-row">
+              <span className={`dash-svc-dot ${ggufOk ? 'is-ok' : 'is-warn'}`} />
+              <span className="dash-svc-name">SLM / GGUF</span>
+              <span className={`dash-svc-badge ${ggufOk ? 'is-ok' : 'is-warn'}`}>
+                {ggufOk ? 'Chargé' : stubMode ? 'Stub' : 'Off'}
+              </span>
+            </div>
+          </li>
+          <li>
+            <div className="dash-svc-row">
+              <span className={`dash-svc-dot ${qdrantOk || ai?.rag_backend ? 'is-ok' : 'is-warn'}`} />
+              <span className="dash-svc-name">RAG</span>
+              <span className={`dash-svc-badge ${qdrantOk ? 'is-ok' : 'is-warn'}`}>
+                {ai?.rag_backend || '—'}
+              </span>
+            </div>
+          </li>
+          <li>
+            <div className="dash-svc-row">
+              <span className={`dash-svc-dot ${qdrantOk ? 'is-ok' : 'is-warn'}`} />
+              <span className="dash-svc-name">Qdrant</span>
+              <span className={`dash-svc-badge ${qdrantOk ? 'is-ok' : 'is-warn'}`}>
+                {qdrantOk ? 'Connecté' : 'Hors ligne'}
+              </span>
+            </div>
+          </li>
+        </ul>
+      </section>
+
       {ai && (
         <div
-          className={`status-banner ${stubMode ? 'status-banner--warn' : 'status-banner--ok'}`}
+          className={`status-banner ${stubMode || !qdrantOk ? 'status-banner--warn' : 'status-banner--ok'}`}
           role="status"
         >
-          <span className={`pill ${stubMode ? 'pill-warn' : 'pill-ok'}`}>
-            {stubMode
-              ? 'Mode stub — aucun GGUF chargé'
-              : ggufOk
-                ? 'GGUF chargé — inférence réelle'
-                : 'AI joignable'}
+          <span className={`pill ${ggufOk ? 'pill-ok' : 'pill-warn'}`}>
+            {ggufOk
+              ? 'GGUF chargé — inférence réelle'
+              : stubMode
+                ? 'Mode stub — aucun GGUF chargé'
+                : 'Modèle non chargé'}
+          </span>
+          <span className={`pill ${qdrantOk ? 'pill-ok' : 'pill-muted'}`}>
+            {qdrantOk ? 'Qdrant connecté' : 'Qdrant hors ligne'}
           </span>
           <span className="pill pill-muted">
             RAG&nbsp;{ai.rag_backend || '—'}
           </span>
-          <div className="status-actions">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => void refresh()}
-              disabled={loading}
-            >
-              {loading ? (
-                <>
-                  <span className="spinner" aria-hidden />
-                  Actualisation…
-                </>
-              ) : (
-                'Actualiser'
-              )}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {!ai && (
-        <div className="status-banner status-banner--solo">
-          <div className="status-actions">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => void refresh()}
-              disabled={loading}
-            >
-              {loading ? (
-                <>
-                  <span className="spinner" aria-hidden />
-                  Chargement…
-                </>
-              ) : (
-                'Actualiser'
-              )}
-            </button>
-          </div>
         </div>
       )}
 
       <div className="status-grid">
-        <section className="panel">
-          <h2>AI Service</h2>
+        <section className="panel dash-panel">
+          <div className="dash-panel-head">
+            <h2 className="dash-panel-title">AI Service</h2>
+            <span className="dash-panel-meta">:8000</span>
+          </div>
           {aiError && (
             <div className="alert alert-error" role="alert">
               <strong>Erreur</strong> — {aiError}
             </div>
           )}
           {loading && !ai && !aiError && (
-            <div className="loading-state" role="status">
-              <span className="spinner spinner--lg" aria-hidden />
-              <p>Interrogation de /health…</p>
+            <div aria-hidden style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              {[0, 1, 2, 3, 4].map(i => (
+                <Skeleton key={i} width={`${92 - i * 8}%`} height="0.95rem" />
+              ))}
             </div>
           )}
           {ai && (
@@ -155,14 +192,17 @@ export default function StatusPage() {
               </div>
               <div className="metric-row">
                 <span className="metric-label">Chemin modèle</span>
-                <span className="metric-value metric-value--path">
-                  {ai.model_path || '—'}
+                <span
+                  className="metric-value metric-value--path"
+                  title={ai.model_path || undefined}
+                >
+                  {ai.model_path ? truncatePath(ai.model_path) : '—'}
                 </span>
               </div>
               <div className="metric-row">
                 <span className="metric-label">Qdrant</span>
-                <span className="metric-value">
-                  {ai.qdrant_connected ? 'connecté' : 'non connecté'}
+                <span className={`metric-value ${qdrantOk ? 'text-success' : 'text-warning'}`}>
+                  {qdrantOk ? 'connecté' : 'non connecté'}
                 </span>
               </div>
               <div className="metric-row">
@@ -183,17 +223,21 @@ export default function StatusPage() {
           )}
         </section>
 
-        <section className="panel">
-          <h2>Backend Spring</h2>
+        <section className="panel dash-panel">
+          <div className="dash-panel-head">
+            <h2 className="dash-panel-title">Backend Spring</h2>
+            <span className="dash-panel-meta">:8080</span>
+          </div>
           {backendError && (
             <div className="alert alert-error" role="alert">
               <strong>Erreur</strong> — {backendError}
             </div>
           )}
           {loading && !backend && !backendError && (
-            <div className="loading-state" role="status">
-              <span className="spinner spinner--lg" aria-hidden />
-              <p>Interrogation de /actuator/health…</p>
+            <div aria-hidden style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              {[0, 1, 2, 3].map(i => (
+                <Skeleton key={i} width={`${90 - i * 10}%`} height="0.95rem" />
+              ))}
             </div>
           )}
           {backend && (
@@ -223,6 +267,41 @@ export default function StatusPage() {
           )}
         </section>
       </div>
+
+      {ai && (
+        <section className="panel dash-panel status-admin-panel">
+          <div className="dash-panel-head">
+            <h2 className="dash-panel-title">Paramètres système</h2>
+            <span className="dash-panel-meta">Lecture seule</span>
+          </div>
+          <p className="panel-subtitle">
+            Configuration via <code>.env</code> / Compose (<code>AI_BUILD_TARGET</code>,{' '}
+            <code>QDRANT_ENABLED</code>, <code>MODEL_N_THREADS</code>)
+          </p>
+          <div className="status-kv">
+            <div className="metric-row">
+              <span className="metric-label">RAG</span>
+              <span className="metric-value">{ai.rag_backend}</span>
+            </div>
+            <div className="metric-row">
+              <span className="metric-label">Threads</span>
+              <span className="metric-value">{ai.n_threads}</span>
+            </div>
+            <div className="metric-row">
+              <span className="metric-label">Modèle</span>
+              <span className="metric-value metric-value--path" title={ai.model_path}>
+                {truncatePath(ai.model_path || '—')}
+              </span>
+            </div>
+            <div className="metric-row">
+              <span className="metric-label">Console</span>
+              <span className="metric-value">
+                Règles · Guardrails · Audit · Contexte culturel
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

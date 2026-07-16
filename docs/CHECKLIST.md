@@ -1,8 +1,9 @@
 # Checklist monorepo — LoyaltySwitch Edge-AI
 
-> Dernière mise à jour : **2026-07-13** (session scripts démo + livrables).  
+> Dernière mise à jour : **2026-07-14** (GGUF optimisé + pipeline LoRA).  
 > Tableau détaillé : **[docs/sprints.md](sprints.md)**.  
-> **Ne pas cocher FAIT runtime sans preuve locale** (`RELANCER-VALIDATE.cmd` / logs).
+> Guide utilisateur : **[docs/validate-demo-guide.md](validate-demo-guide.md)**.  
+> **Ne pas cocher FAIT runtime sans preuve locale** (`./scripts/validate.sh` / logs).
 
 ## Verdict sprints
 
@@ -10,84 +11,74 @@
 |--------|--------|
 | S0 Fondations monorepo | FAIT |
 | S1 Backend B Zero-PII | FAIT (code + tests unitaires) |
-| S2 AI C (hors fichier GGUF) | PARTIEL (stub OK ; `.gguf` absent) |
+| S2 AI C (hors preuve runtime GGUF) | **CODE FAIT** — ChatML, warm-up, threads auto, `AI_BUILD_TARGET=gguf` défaut ; health enrichi |
 | S3 Frontend A + SSE UI | FAIT (code + Vitest présents) |
 | S4 Intégration auth/gateway/OTEL/qdrant | FAIT (code Compose) |
-| S5 Qualité / validation locale | PARTIEL — pipeline.log a montré échecs **avant** correctifs ; **re-run** `RELANCER-VALIDATE.cmd` requis |
-| S6 Démo / mesures / slides | PARTIEL — runbook + brouillon rapport + notes orateur **écrits** ; mesures CPU **vides** |
+| S5 Qualité / validation locale | PARTIEL — **re-run** `./scripts/validate.sh` requis (GPO agent) |
+| S6 Démo / mesures / slides | PARTIEL — runbook + mesures template OK ; **chiffres** à remplir |
+| Training LoRA (bonus) | **CODE FAIT** — `ai-service/training/` dataset + train + export doc |
 
 ## Estimation CDC (honnête)
 
-| Avant session | Après livrables code/docs/scripts |
-|---------------|-----------------------------------|
-| ~20–25 % strict | **~35–40 %** si on compte docs/scripts + correctifs PII/Testcontainers **dans le repo** |
-| | **~45–50 %** seulement après `RELANCER-VALIDATE` vert + `DEMO-STACK` healthy sur la machine |
-| | **~60 %+** avec GGUF + mesures remplies + push GitHub OK |
+| État | % |
+|------|---|
+| Code + training pipeline dans le repo | **~45–50 %** |
+| + validate vert + demo healthy + health `stub_mode:false` | **~60–65 %** |
+| + mesures CPU remplies + GGUF LoRA branché | **~70 %+** |
 
-Sans preuve runtime utilisateur, rester sur **~35–40 %**.
+Sans preuve runtime utilisateur, rester sur **~45–50 %**.
 
 ## Structure
 
 - [x] `backend-service/` = source unique Java 21
 - [x] `ai-service/` FastAPI
 - [x] `frontend/` React
-- [x] `docs/` + README + livrables (brouillon rapport, notes orateur, runbook)
+- [x] `docs/` + README + runbook + mesures + validate guide
 - [x] `docker-compose.yml` + `.env.example` + `infra/`
-- [x] Scripts racine : `RELANCER-VALIDATE.cmd`, `VALIDATE-ONLY.cmd`, `DEMO-STACK.cmd`, `DEMO-SOUTENANCE.cmd`, `START-STACK.cmd`, `COMMIT-PUSH.cmd`
-- [ ] Cleanup `edgeAI/` / `backend/` racine — `scripts\cleanup-legacy.cmd` si résidu
+- [x] Scripts : `scripts/dev-local.sh`, `validate.sh`, `demo.sh`, …
 - [x] Lexique culturel unique : `ai-service/data/cultural_lexicon.json`
+- [x] Pipeline LoRA : `ai-service/training/`
 
 ## Membre B
 
-- [x] Zero-PII (UUID, placeholders, GuardrailService — regex +237 alignée Python)
-- [x] `TestcontainersConfiguration` **public** (fix IT packages)
-- [x] Postgres + Flyway + Redis
-- [x] `AI_SERVICE_URL` + JWT prod
-- [x] Dockerfile + healthcheck curl
-- [x] CI Maven + JaCoCo gate 70 %
-- [ ] `mvn -B verify` vert **prouvé** sur cette machine — **À FAIRE** via `RELANCER-VALIDATE.cmd`
+- [x] Zero-PII + Testcontainers public + JaCoCo gate
+- [x] `SlmInferenceService` `max_tokens=100` (latence SMS)
+- [ ] `mvn -B verify` vert **prouvé** — `./scripts/validate.sh`
 
 ## Membre C
 
 - [x] `/generate`, `/rag/query`, `/v1/chat/completions` + SSE
 - [x] Guardrails + RAG + Qdrant (profil)
-- [x] Stub GGUF documenté + script `scripts\download-gguf.cmd`
-- [x] Docker multi-target `stub` / `gguf` (`AI_BUILD_TARGET`)
-- [ ] Fichier `.gguf` local — **utilisateur** (~4–5 Go)
-- [ ] `pytest -q` vert **prouvé** — **À FAIRE** (correctif phone regex dans le code ; re-run)
+- [x] Inférence optimisée : ChatML Qwen, warm-up, `n_threads` auto, `n_batch`, mmap
+- [x] Health : `n_threads`, `warmup_inference_ms`
+- [x] `.env.example` aligné **7B** ; racine `AI_BUILD_TARGET=gguf`
+- [x] Training : dataset JSONL + `train_lora.py` + `export_gguf.md`
+- [ ] Fichier `.gguf` local présent + health `stub_mode:false` **prouvé**
+- [ ] `pytest -q` vert **prouvé**
 
 ## Membre A
 
-- [x] Incitation / Chat / Benchmark + SSE UI
-- [x] UX teal + proxy nginx SSE
-- [x] Auth JWT UI Keycloak
-- [x] Tests Vitest smoke
-- [ ] `npm test` vert **prouvé** — pipeline.log a réussi frontend une fois ; re-run recommandé
-
-## Intégration
-
-- [x] Compose core + healthchecks
-- [x] Observability / Keycloak / gateway / Qdrant (profils)
-- [x] Runbook démo : `docs/demo-runbook.md`
+- [x] Console 8 modules : Auth, Dashboard, Incitation, Règles, Chat SSE, RAG, Guardrails, Contexte culturel, Benchmark, Système, Audit
+- [ ] `npm test` vert **prouvé**
+- [ ] `npm run build` vert **prouvé**
 
 ## Validation runtime
 
-| Gate | Statut | Preuve |
+| Gate | Statut | Action |
 |------|--------|--------|
-| Shell agent Cursor | **BLOQUÉ** | GPO AllSigned — `docs/shell-windows.md` |
-| Correctifs PII + Testcontainers public | **CODE OK** | sources + tests ; **re-run validate** |
-| Frontend `npm test` | **VU OK** dans `scripts/_pipeline-logs/pipeline.log` (run antérieur) | re-confirmer |
-| AI `pytest` | **ÉCHEC** dans pipeline.log (phone) → **fixé dans le code** | `RELANCER-VALIDATE.cmd` |
-| Backend `mvn verify` | **ÉCHEC** Testcontainers non-public → **fixé dans le code** | idem |
-| Docker démo | **À FAIRE** | `DEMO-STACK.cmd` |
-| GGUF | **À FAIRE** | `scripts\download-gguf.cmd` |
-| Commit + push | **À FAIRE** | `COMMIT-PUSH.cmd` (remote = `develop-DP/Microservice-Edge-AI-Privacy-by-Design-`) |
+| Shell agent Cursor | **BLOQUÉ** GPO | cmd.exe — [validate-demo-guide.md](validate-demo-guide.md) |
+| `./scripts/validate.sh` | **À FAIRE** | utilisateur |
+| `./scripts/demo.sh` + GGUF | **À FAIRE** | `AI_BUILD_TARGET=gguf` |
+| Mesures CPU | Template OK | [checklist-mesures-cpu.md](checklist-mesures-cpu.md) |
+| LoRA train + export | Scripts OK | GPU/Colab — `ai-service/training/` |
 
-## Suite utilisateur (ordre)
+## Suite utilisateur (ordre) — **cmd.exe** hors Cursor (GPO)
 
-1. **`RELANCER-VALIDATE.cmd`** — viser ALL CHECKS PASSED  
-2. **`DEMO-STACK.cmd`** — UI http://localhost:5173 + smoke `docs/demo-runbook.md`  
-3. *(opt.)* **`scripts\download-gguf.cmd`** puis `AI_BUILD_TARGET=gguf`  
-4. *(soutenance)* **`DEMO-SOUTENANCE.cmd`**  
-5. Remplir **`docs/checklist-mesures-cpu.md`**  
-6. **`COMMIT-PUSH.cmd`** — créer le dépôt GitHub si « repository not found »
+1. **`SUITE.cmd`** — build + GGUF + Qdrant + health + commit (tout-en-un)
+2. Ou étape par étape : `DEMO-REAL.cmd` puis `COMMIT.cmd`
+3. `curl -s http://localhost:8000/health` → `stub_mode:false`, `qdrant_connected:true`
+4. UI http://localhost:5173 — login **`demo` / `demo`** — parcours 8 modules ([demo-runbook](demo-runbook.md))
+5. Smoke 4 langues — [checklist-mesures-cpu.md](checklist-mesures-cpu.md)
+6. *(GPU)* LoRA → `MODEL_PATH=.../loyalty-lora-Q4_K_M.gguf`
+7. *(soutenance complète)* `./scripts/demo.sh soutenance`
+8. `git push` si demandé

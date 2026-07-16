@@ -1,6 +1,57 @@
-import type { LanguageCode, Sector } from '@/types/api'
+import type {
+  AgeBucket,
+  BalanceTier,
+  Channel,
+  Engagement,
+  LanguageCode,
+  LifecycleSegment,
+  Recency,
+  Sector,
+  Sex,
+} from '@/types/api'
 
-export const SECTORS: Sector[] = ['RETAIL', 'HEALTH', 'TRANSPORT']
+export const SECTORS: Sector[] = [
+  'RETAIL',
+  'HEALTH',
+  'TRANSPORT',
+  'BANKING',
+  'TELCO',
+  'EDUCATION',
+  'HOSPITALITY',
+]
+
+export const SECTOR_LABELS: Record<Sector, string> = {
+  RETAIL: 'Commerce / panier',
+  HEALTH: 'Bien-être / santé',
+  TRANSPORT: 'Mobilité',
+  BANKING: 'Banque / frais',
+  TELCO: 'Opérateur / data',
+  EDUCATION: 'Formation',
+  HOSPITALITY: 'Séjour / hôtel',
+}
+
+export const CHANNELS: Channel[] = ['SMS', 'WHATSAPP', 'EMAIL', 'PUSH']
+
+export const CHANNEL_LABELS: Record<Channel, string> = {
+  SMS: 'SMS',
+  WHATSAPP: 'WhatsApp',
+  EMAIL: 'E-mail',
+  PUSH: 'Push',
+}
+
+export const DELIVERY_STATUS_LABELS: Record<string, string> = {
+  QUEUED: 'En file',
+  SENT: 'Envoyé',
+  SKIPPED: 'Ignoré',
+  FAILED: 'Échec',
+}
+
+export const EVENT_LABELS: Record<string, string> = {
+  PAYDAY: 'Jour de paie',
+  TONTINE: 'Tontine',
+  MARKET_DAY: 'Jour de marché',
+  FUNERAL: 'Deuil / funérailles',
+}
 
 export const LANGUAGES: { code: LanguageCode; label: string }[] = [
   { code: 'fr', label: 'Français' },
@@ -8,3 +59,137 @@ export const LANGUAGES: { code: LanguageCode; label: string }[] = [
   { code: 'camfranglais', label: 'Camfranglais' },
   { code: 'pidgin', label: 'Pidgin' },
 ]
+
+// ── Signaux utilisateur dérivés (Zero-PII) ──────────────────────────────────
+
+export const LIFECYCLE_SEGMENTS: LifecycleSegment[] = [
+  'NEW',
+  'REGULAR',
+  'VIP',
+  'AT_RISK',
+  'DORMANT',
+]
+
+export const LIFECYCLE_SEGMENT_LABELS: Record<LifecycleSegment, string> = {
+  NEW: 'Nouveau',
+  REGULAR: 'Régulier',
+  VIP: 'VIP',
+  AT_RISK: 'À risque (churn)',
+  DORMANT: 'Dormant',
+}
+
+export const BALANCE_TIERS: BalanceTier[] = ['LOW', 'MEDIUM', 'HIGH']
+
+export const BALANCE_TIER_LABELS: Record<BalanceTier, string> = {
+  LOW: 'Faible',
+  MEDIUM: 'Moyen',
+  HIGH: 'Élevé',
+}
+
+export const RECENCIES: Recency[] = ['RECENT', 'LAPSED']
+
+export const RECENCY_LABELS: Record<Recency, string> = {
+  RECENT: 'Récent',
+  LAPSED: 'Inactif',
+}
+
+export const ENGAGEMENTS: Engagement[] = ['HIGH_OPENER', 'LOW_OPENER']
+
+export const ENGAGEMENT_LABELS: Record<Engagement, string> = {
+  HIGH_OPENER: 'Réceptif',
+  LOW_OPENER: 'Peu réceptif',
+}
+
+// ── Buckets démographiques (Zero-PII) ───────────────────────────────────────
+
+export const SEXES: Sex[] = ['NA', 'H', 'F']
+
+export const SEX_LABELS: Record<Sex, string> = {
+  NA: 'Non précisé',
+  H: 'Homme',
+  F: 'Femme',
+}
+
+/** Civilité rendue pour [CIVILITE] selon le sexe (Zero-PII : reste un libellé neutre). */
+export const SEX_CIVILITY: Record<Sex, string> = {
+  NA: 'Cher(e) client(e)',
+  H: 'Cher client',
+  F: 'Chère cliente',
+}
+
+export const AGE_BUCKETS: AgeBucket[] = [
+  'NA',
+  'AGE_18_25',
+  'AGE_26_35',
+  'AGE_36_50',
+  'AGE_50_PLUS',
+]
+
+export const AGE_BUCKET_LABELS: Record<AgeBucket, string> = {
+  NA: 'Non précisé',
+  AGE_18_25: '18-25 ans',
+  AGE_26_35: '26-35 ans',
+  AGE_36_50: '36-50 ans',
+  AGE_50_PLUS: '50 ans et +',
+}
+
+export function lifecycleSegmentLabel(v: LifecycleSegment): string {
+  return LIFECYCLE_SEGMENT_LABELS[v] ?? v
+}
+
+export function balanceTierLabel(v: BalanceTier): string {
+  return BALANCE_TIER_LABELS[v] ?? v
+}
+
+export function recencyLabel(v: Recency): string {
+  return RECENCY_LABELS[v] ?? v
+}
+
+export function engagementLabel(v: Engagement): string {
+  return ENGAGEMENT_LABELS[v] ?? v
+}
+
+export function sexLabel(v: Sex): string {
+  return SEX_LABELS[v] ?? v
+}
+
+export function ageBucketLabel(v: AgeBucket): string {
+  return AGE_BUCKET_LABELS[v] ?? v
+}
+
+/** Rend [CIVILITE] selon le sexe (H → « Cher client », F → « Chère cliente »). */
+export function civilityFor(sex: Sex | undefined | null): string {
+  return SEX_CIVILITY[(sex ?? 'NA') as Sex] ?? SEX_CIVILITY.NA
+}
+
+export function sectorLabel(sector: Sector): string {
+  return SECTOR_LABELS[sector] ?? sector
+}
+
+export function channelLabel(channel: Channel | string): string {
+  return CHANNEL_LABELS[channel as Channel] ?? channel
+}
+
+export function eventLabel(eventType: string | null | undefined): string {
+  if (!eventType) return '—'
+  return EVENT_LABELS[eventType] ?? eventType
+}
+
+export function deliveryStatusLabel(status: string): string {
+  return DELIVERY_STATUS_LABELS[status] ?? status
+}
+
+export function deliveryStatusClass(status: string): string {
+  switch (status) {
+    case 'SENT':
+      return 'delivery-status--sent'
+    case 'SKIPPED':
+      return 'delivery-status--skipped'
+    case 'FAILED':
+      return 'delivery-status--failed'
+    case 'QUEUED':
+      return 'delivery-status--queued'
+    default:
+      return 'delivery-status--muted'
+  }
+}

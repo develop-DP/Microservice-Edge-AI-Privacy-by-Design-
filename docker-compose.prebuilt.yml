@@ -1,0 +1,16 @@
+# docker-compose override — build hôte (frontend + backend)
+# Utilisé par START.cmd quand dist/ et target/edgeAI-1.0.0.jar sont présents.
+# Plus rapide que le build dans le conteneur (pas de npm install ni de Maven).
+
+services:
+
+  frontend:
+    build:
+      dockerfile: Dockerfile.prebuilt
+    image: edgeia-frontend:prebuilt
+
+  backend:
+    build:
+      context:    ./backend-service
+      dockerfile: Dockerfile.prebuilt
+    image: edgeia-backend:prebuilt

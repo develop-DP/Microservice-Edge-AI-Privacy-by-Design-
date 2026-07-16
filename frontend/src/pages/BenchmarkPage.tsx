@@ -4,30 +4,77 @@ import {
   ResponsiveContainer, ReferenceLine,
 } from 'recharts'
 import { runBenchmark } from '@/api/client'
+import { getLastBenchmarkKey } from '@/auth/auth'
+import { appendAudit } from '@/utils/auditLog'
+import KpiCard from '@/components/KpiCard'
+import { useToast } from '@/components/Toast'
+import {
+  IconChart,
+  IconClock,
+  IconServer,
+  IconShield,
+  IconSliders,
+  IconZap,
+} from '@/components/icons'
 import type { BenchmarkReport } from '@/types/api'
 
 const LATENCY_TARGET_MS = 200
 
+interface LastRunMeta {
+  n: number
+  concurrency: number
+  report: BenchmarkReport
+}
+
+function loadLastRun(): LastRunMeta | null {
+  try {
+    const raw = sessionStorage.getItem(getLastBenchmarkKey())
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as LastRunMeta & { at?: string }
+    if (!parsed?.report) return null
+    return { n: parsed.n, concurrency: parsed.concurrency, report: parsed.report }
+  } catch {
+    return null
+  }
+}
+
 export default function BenchmarkPage() {
   const [n,           setN]           = useState(100)
   const [concurrency, setConcurrency] = useState(10)
-  const [report,      setReport]      = useState<BenchmarkReport | null>(null)
+  const [lastRun,     setLastRun]     = useState<LastRunMeta | null>(() => loadLastRun())
   const [loading,     setLoading]     = useState(false)
   const [error,       setError]       = useState<string | null>(null)
+  const toast = useToast()
 
   async function handleRun() {
     setLoading(true)
     setError(null)
-    setReport(null)
     try {
       const data = await runBenchmark(n, concurrency)
-      setReport(data)
+      const meta = { n, concurrency, report: data }
+      setLastRun(meta)
+      sessionStorage.setItem(
+        getLastBenchmarkKey(),
+        JSON.stringify({ ...meta, at: new Date().toISOString() }),
+      )
+      appendAudit('benchmark', `Benchmark n=${n} · PII=${data.piiLeakCount}`, {
+        n,
+        concurrency,
+        avgLatencyMs: data.avgLatencyMs,
+        piiLeakCount: data.piiLeakCount,
+      })
+      toast(
+        `Benchmark terminé — avg ${data.avgLatencyMs.toFixed(0)} ms · PII ${data.piiLeakCount}`,
+        data.piiLeakCount === 0 ? 'success' : 'error',
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur inconnue')
     } finally {
       setLoading(false)
     }
   }
+
+  const report = lastRun?.report ?? null
 
   const latencyData = report
     ? [
@@ -42,17 +89,25 @@ export default function BenchmarkPage() {
   const piiOk = report?.piiLeakCount === 0
 
   return (
-    <div className="page benchmark-page page-enter">
+    <div className="page benchmark-page page-enter page-console">
       <div className="page-hero page-hero--compact">
-        <p className="page-eyebrow">LoyaltySwitch Edge-AI</p>
+        <p className="page-eyebrow">Preuve &amp; système</p>
         <h1>Benchmark</h1>
         <p className="page-subtitle">
-          Latence · Débit · RAM · Audit Zero-PII — Pilier A &lt;200 ms
+          Latence · Débit · RAM · Audit Zero-PII — Pilier A &lt;200 ms (chemin mocké en tests)
+        </p>
+        <p className="page-endpoint" title="POST /api/v1/benchmark">
+          Endpoint&nbsp;<code>POST /api/v1/benchmark</code>
+          {' · '}
+          Avec GGUF CPU, avg &gt;200 ms est normal — voir checklist mesures
         </p>
       </div>
 
-      <section className="panel">
-        <h2>Configuration</h2>
+      <section className="panel dash-panel">
+        <div className="dash-panel-head">
+          <h2 className="dash-panel-title">Configuration</h2>
+          <span className="dash-panel-meta">n={n} · c={concurrency}</span>
+        </div>
         <div className="field-row gap-md align-end">
           <div className="field flex-1">
             <label htmlFor="bench-n">
@@ -125,21 +180,30 @@ export default function BenchmarkPage() {
         </div>
       )}
 
-      {report && (
+      {lastRun && report && !loading && (
+        <p className="last-run-banner" role="status">
+          Dernier run — {lastRun.n.toLocaleString()} requêtes · concurrence {lastRun.concurrency}
+        </p>
+      )}
+
+      {report && !loading && (
         <div className="result-reveal">
           <div className="kpi-grid">
-            <KpiCard label="Latence avg" value={`${report.avgLatencyMs.toFixed(1)} ms`} ok={report.avgLatencyMs < LATENCY_TARGET_MS} okLabel="Pilier A" warnLabel="> 200 ms" />
-            <KpiCard label="P95" value={`${report.p95LatencyMs.toFixed(1)} ms`} ok={report.p95LatencyMs < LATENCY_TARGET_MS} okLabel="< cible" warnLabel="> cible" />
-            <KpiCard label="P99" value={`${report.p99LatencyMs.toFixed(1)} ms`} ok={report.p99LatencyMs < LATENCY_TARGET_MS} okLabel="< cible" warnLabel="> cible" />
-            <KpiCard label="Débit" value={`${report.throughputRps.toFixed(1)} req/s`} />
-            <KpiCard label="Fuites PII" value={String(report.piiLeakCount)} ok={piiOk} okLabel="Pilier B" warnLabel="VIOLATION" highlight={!piiOk} />
-            <KpiCard label="Guardrails" value={String(report.guardrailTriggers)} />
-            <KpiCard label="Fallbacks SLM" value={String(report.slmFallbackCount)} />
-            <KpiCard label="Heap Used" value={`${report.heapUsedMb} / ${report.heapMaxMb} Mo`} ok={report.heapUsedMb < report.heapMaxMb * 0.8} okLabel="< 80 %" warnLabel="> 80 %" />
+            <KpiCard label="Latence avg" value={`${report.avgLatencyMs.toFixed(1)} ms`} ok={report.avgLatencyMs < LATENCY_TARGET_MS} okLabel="Pilier A" warnLabel="> 200 ms" icon={<IconClock size={18} />} iconTone="blue" />
+            <KpiCard label="P95" value={`${report.p95LatencyMs.toFixed(1)} ms`} ok={report.p95LatencyMs < LATENCY_TARGET_MS} okLabel="< cible" warnLabel="> cible" icon={<IconChart size={18} />} iconTone="violet" />
+            <KpiCard label="P99" value={`${report.p99LatencyMs.toFixed(1)} ms`} ok={report.p99LatencyMs < LATENCY_TARGET_MS} okLabel="< cible" warnLabel="> cible" icon={<IconChart size={18} />} iconTone="violet" />
+            <KpiCard label="Débit" value={`${report.throughputRps.toFixed(1)} req/s`} icon={<IconZap size={18} />} iconTone="amber" />
+            <KpiCard label="Fuites PII" value={String(report.piiLeakCount)} ok={piiOk} okLabel="Pilier B" warnLabel="VIOLATION" highlight={!piiOk} icon={<IconShield size={18} />} iconTone={piiOk ? 'green' : 'red'} />
+            <KpiCard label="Guardrails" value={String(report.guardrailTriggers)} icon={<IconShield size={18} />} iconTone="green" />
+            <KpiCard label="Fallbacks SLM" value={String(report.slmFallbackCount)} icon={<IconSliders size={18} />} iconTone="blue" />
+            <KpiCard label="Heap Used" value={`${report.heapUsedMb} / ${report.heapMaxMb} Mo`} ok={report.heapUsedMb < report.heapMaxMb * 0.8} okLabel="< 80 %" warnLabel="> 80 %" icon={<IconServer size={18} />} iconTone="amber" />
           </div>
 
-          <section className="panel">
-            <h2>Profil de latences</h2>
+          <section className="panel dash-panel">
+            <div className="dash-panel-head">
+              <h2 className="dash-panel-title">Profil de latences</h2>
+              <span className="dash-panel-meta">Cible 200 ms</span>
+            </div>
             <p className="panel-subtitle">Ligne rouge = cible 200 ms (Pilier A)</p>
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={latencyData} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
@@ -161,18 +225,23 @@ export default function BenchmarkPage() {
             </ResponsiveContainer>
           </section>
 
-          <section className="panel">
-            <h2>Résumé</h2>
+          <section className="panel dash-panel">
+            <div className="dash-panel-head">
+              <h2 className="dash-panel-title">Résumé</h2>
+              <span className={`dash-svc-badge ${piiOk ? 'is-ok' : 'is-warn'}`}>
+                {piiOk ? 'Zero-PII OK' : 'Fuite PII'}
+              </span>
+            </div>
             <ul className="summary-list">
               <li>
                 <strong>{report.totalRequests.toLocaleString()}</strong> requêtes avec
-                concurrence <strong>{concurrency}</strong>
+                concurrence <strong>{lastRun.concurrency}</strong>
               </li>
               <li>
                 Latence moyenne : <strong>{report.avgLatencyMs.toFixed(1)} ms</strong>
                 {report.avgLatencyMs < 200
                   ? ' — conforme au Pilier A'
-                  : ' — au-dessus de la cible 200 ms'}
+                  : ' — au-dessus de la cible 200 ms (attendu en GGUF CPU)'}
               </li>
               <li>
                 Fuites PII : <strong>{report.piiLeakCount}</strong>
@@ -190,29 +259,7 @@ export default function BenchmarkPage() {
         <div className="empty-state">
           <span className="empty-icon" aria-hidden>▦</span>
           <p>Configurez les paramètres et lancez le benchmark</p>
-        </div>
-      )}
-    </div>
-  )
-}
-
-interface KpiCardProps {
-  label: string
-  value: string
-  ok?: boolean
-  okLabel?: string
-  warnLabel?: string
-  highlight?: boolean
-}
-
-function KpiCard({ label, value, ok, okLabel, warnLabel, highlight }: KpiCardProps) {
-  return (
-    <div className={`kpi-card${highlight === true ? ' kpi-card--danger' : ''}`}>
-      <div className="kpi-label">{label}</div>
-      <div className="kpi-value">{value}</div>
-      {ok !== undefined && (
-        <div className={`kpi-status ${ok ? 'kpi-status--ok' : 'kpi-status--warn'}`}>
-          {ok ? okLabel : warnLabel}
+          <p className="empty-hint">Ex.&nbsp;: n=50 · concurrence=5 pour un smoke rapide</p>
         </div>
       )}
     </div>

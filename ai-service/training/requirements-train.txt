@@ -1,0 +1,14 @@
+# Dépendances entraînement QLoRA (GPU) — ne pas installer dans l'image Docker stub
+torch>=2.2.0
+transformers>=4.44.0
+peft>=0.12.0
+bitsandbytes>=0.43.0
+datasets>=2.20.0
+accelerate>=0.33.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0
+pyarrow>=14.0.0
+
+# Module d'import (offline batch, CPU) — lecture xlsx/zip. Sûr sur CPU seul.
+openpyxl>=3.1.0
+pandas>=2.0.0

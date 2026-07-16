@@ -4,8 +4,18 @@
 #   Qwen2.5-7B-Instruct-Q4_K_M.gguf
 #   Taille approx. : 4–5 Go
 #
-# Téléchargement Windows (double-clic) :
-#   scripts\download-gguf.cmd
+# Après fine-tune LoRA (voir ../training/) :
+#   loyalty-lora-Q4_K_M.gguf
+#   MODEL_PATH=/models/loyalty-lora-Q4_K_M.gguf
+#   MODEL_NAME=loyalty-lora-gguf
+#
+# Téléchargement Windows (cmd.exe, hors Cursor si GPO) :
+#   DOWNLOAD-GGUF.cmd
+#   DEMO-REAL.cmd          # download si besoin + stack GGUF + Qdrant
+#
+# Ou Git Bash :
+#   ./scripts/download-gguf.sh
+#   ./scripts/demo.sh real
 #
 # Ou Hugging Face CLI :
 #
@@ -20,14 +30,17 @@
 # Montage Docker (déjà dans docker-compose.yml) :
 #   ./ai-service/models → /models:ro
 #
-# Variable d'environnement :
+# Variables d'environnement :
 #   MODEL_PATH=/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+#   MODEL_N_THREADS=0   (0 = auto min(CPU, 8))
+#   MODEL_N_BATCH=512
+#   MODEL_WARMUP=true
 #
 # Image Docker — AI_BUILD_TARGET :
-#   stub (défaut) — sans llama-cpp → stub Zero-PII même si le .gguf est monté
-#   gguf          — AI_BUILD_TARGET=gguf docker compose up --build ai-service
-#                   (ou set AI_BUILD_TARGET=gguf puis DEMO-STACK.cmd)
+#   stub (léger) — sans llama-cpp → stub Zero-PII même si le .gguf est monté
+#   gguf          — AI_BUILD_TARGET=gguf (défaut .env.example) puis ./scripts/demo.sh real
 #
-# Vérifier : GET http://localhost:8000/health → stub_mode / model_loaded
+# Vérifier : GET http://localhost:8000/health
+#   → stub_mode=false, model_loaded=true, qdrant_connected=true, rag_backend=qdrant
 #
 # Sans GGUF : la démo stub reste valide pour Zero-PII / pipeline (voir docs/demo-runbook.md).

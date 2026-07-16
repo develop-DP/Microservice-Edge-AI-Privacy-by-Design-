@@ -56,24 +56,42 @@ public class RagContextService {
      */
     public String buildEnrichedPrompt(Sector targetSector, String languageCode,
                                       List<CulturalContext> activeEvents, double incentiveScore,
-                                      List<String> contextChunks) {
+                                      List<String> contextChunks, String userProfile) {
         String tone = resolveTone(activeEvents);
         List<String> chunks = contextChunks == null ? List.of() : contextChunks;
-        String ragContext = chunks.isEmpty() ? "" :
-                "\nContexte culturel:\n" + String.join("\n", chunks);
+        // Few-shot: pour camfranglais/pidgin, libeller clairement 1–2 exemples du lexique RAG
+        boolean vernacular = "camfranglais".equalsIgnoreCase(languageCode)
+                || "pidgin".equalsIgnoreCase(languageCode);
+        String ragContext;
+        if (chunks.isEmpty()) {
+            ragContext = "";
+        } else if (vernacular) {
+            List<String> examples = chunks.size() > 2 ? chunks.subList(0, 2) : chunks;
+            ragContext = "\nExemples:\n" + String.join("\n", examples);
+            if (chunks.size() > 2) {
+                ragContext += "\nContexte culturel:\n"
+                        + String.join("\n", chunks.subList(2, chunks.size()));
+            }
+        } else {
+            ragContext = "\nContexte culturel:\n" + String.join("\n", chunks);
+        }
         String eventHint = activeEvents.isEmpty() ? "" :
                 " [Contexte: " + activeEvents.get(0).getEventType() + "]";
+
+        String profileHint = (userProfile == null || userProfile.isBlank()) ? "" :
+                "\nProfil (Zero-PII): " + userProfile
+                + "\nAdapte le ton et l'accroche à ce profil, sans jamais citer ces étiquettes.";
 
         return String.format("""
                 Tu es un assistant de fidélité. Génère UNIQUEMENT un template de message SMS court (max 160 chars).
                 Utilise ces variables littérales sans les remplacer: [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR].
                 Ton: %s
                 Secteur cible: %s%s
-                Score d'incitation: %.2f/1.0
+                Score d'incitation: %.2f/1.0%s
                 Langue: %s%s
                 IMPORTANT: N'inclus aucune donnée personnelle réelle. Retourne uniquement le template.
                 """,
-                tone, targetSector.name(), eventHint, incentiveScore, languageCode, ragContext);
+                tone, targetSector.name(), eventHint, incentiveScore, profileHint, languageCode, ragContext);
     }
 
     public String resolveTone(List<CulturalContext> activeEvents) {

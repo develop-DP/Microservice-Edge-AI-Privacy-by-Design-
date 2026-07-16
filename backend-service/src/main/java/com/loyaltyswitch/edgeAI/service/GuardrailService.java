@@ -13,6 +13,9 @@ import java.util.regex.Pattern;
 @Service
 public class GuardrailService {
 
+    public static final List<String> REQUIRED_VARIABLES = List.of(
+            "[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");
+
     private final Counter guardrailTriggerCounter;
 
     @Value("${guardrail.pii-pattern}")
@@ -24,8 +27,6 @@ public class GuardrailService {
     public GuardrailService(Counter guardrailTriggerCounter) {
         this.guardrailTriggerCounter = guardrailTriggerCounter;
     }
-
-    private static final List<String> REQUIRED_VARIABLES = List.of("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");
 
     private volatile Pattern piiPattern;
     private volatile List<String> forbiddenTerms;
@@ -51,41 +52,52 @@ public class GuardrailService {
         return cached;
     }
 
-    public String validate(String template) {
+    public String getPiiPattern() {
+        return piiPatternStr;
+    }
+
+    public List<String> getForbiddenMedicalTerms() {
+        return forbiddenTerms();
+    }
+
+    public List<String> getRequiredVariables() {
+        return REQUIRED_VARIABLES;
+    }
+
+    /**
+     * Valide un template et expose la raison d'intervention (bac à sable console).
+     */
+    public CheckResult check(String template) {
         if (template == null || template.isBlank()) {
-            log.warn("Guardrail: empty template, using fallback");
-            return buildFallback();
+            return new CheckResult(true, "EMPTY_TEMPLATE", buildFallback());
         }
-
-        // 1. Détection PII
         if (piiPattern().matcher(template).find()) {
-            log.warn("Guardrail: PII detected in template — blocked");
             guardrailTriggerCounter.increment();
-            return buildFallback();
+            return new CheckResult(true, "PII_DETECTED", buildFallback());
         }
-
-        // 2. Termes médicaux interdits
         String lower = template.toLowerCase();
         for (String term : forbiddenTerms()) {
             if (lower.contains(term)) {
-                log.warn("Guardrail: forbidden medical term '{}' detected — blocked", term);
                 guardrailTriggerCounter.increment();
-                return buildFallback();
+                return new CheckResult(true, "FORBIDDEN_MEDICAL:" + term, buildFallback());
             }
         }
-
-        // 3. Vérification que les variables template sont présentes
         boolean hasVariables = REQUIRED_VARIABLES.stream().anyMatch(template::contains);
         if (!hasVariables) {
-            log.warn("Guardrail: no template variables found — injecting defaults");
             guardrailTriggerCounter.increment();
-            return template + " [CIVILITE], utilisez vos [SOLDE_POINTS] points chez [NOM_SECTEUR].";
+            String patched = template + " [CIVILITE], utilisez vos [SOLDE_POINTS] points chez [NOM_SECTEUR].";
+            return new CheckResult(true, "MISSING_TEMPLATE_VARS", patched);
         }
+        return new CheckResult(false, null, template);
+    }
 
-        return template;
+    public String validate(String template) {
+        return check(template).safeText();
     }
 
     private String buildFallback() {
         return "[CIVILITE], vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]. Profitez-en!";
     }
+
+    public record CheckResult(boolean blocked, String reason, String safeText) {}
 }

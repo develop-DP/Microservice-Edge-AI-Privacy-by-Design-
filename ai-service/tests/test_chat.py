@@ -41,6 +41,27 @@ def test_post_chat_completions_stub():
     assert data["stub_mode"] is True or data["stub_mode"] is False
 
 
+def test_post_chat_completions_stub_pidgin():
+    response = client.post(
+        "/v1/chat/completions",
+        json={
+            "messages": [
+                {"role": "user", "content": "Generate loyalty SMS retail Zero-PII"}
+            ],
+            "max_tokens": 80,
+            "temperature": 0.2,
+            "sector": "RETAIL",
+            "language_code": "pidgin",
+            "use_rag": True,
+            "apply_guardrails": True,
+        },
+    )
+    assert response.status_code == 200
+    content = response.json()["choices"][0]["message"]["content"]
+    assert "[SOLDE_POINTS]" in content
+    assert "dey wait" in content or "Make e soft" in content
+
+
 def test_post_chat_completions_stream_sse():
     """stream=true → SSE (plus de 400)."""
     response = client.post(

@@ -1,7 +1,9 @@
-/** Auth JWT minimale — Keycloak Direct Access Grant (démo PFE). */
+/** Auth JWT minimale — Keycloak Direct Access Grant, ou session démo locale. */
 
 const TOKEN_KEY = 'ls_access_token'
 const EXP_KEY = 'ls_token_exp'
+const DEMO_SESSION_KEY = 'ls_demo_session'
+const LAST_BENCHMARK_KEY = 'ls_last_benchmark'
 
 export type AuthConfig = {
   enabled: boolean
@@ -35,17 +37,34 @@ export function getAccessToken(): string | null {
 export function clearTokens(): void {
   sessionStorage.removeItem(TOKEN_KEY)
   sessionStorage.removeItem(EXP_KEY)
+  sessionStorage.removeItem(DEMO_SESSION_KEY)
+}
+
+export function isDemoSession(): boolean {
+  return sessionStorage.getItem(DEMO_SESSION_KEY) === '1'
 }
 
 export function isAuthenticated(): boolean {
-  return Boolean(getAccessToken())
+  if (getAccessToken()) return true
+  if (!getAuthConfig().enabled && isDemoSession()) return true
+  return false
 }
 
+/** Connexion Keycloak (prod) ou gate démo locale (dev sans Keycloak). */
 export async function loginWithPassword(
   username: string,
   password: string,
-): Promise<void> {
+): Promise<{ mode: 'keycloak' | 'demo' }> {
   const cfg = getAuthConfig()
+
+  if (!cfg.enabled) {
+    if (username.trim() === 'demo' && password === 'demo') {
+      sessionStorage.setItem(DEMO_SESSION_KEY, '1')
+      return { mode: 'demo' }
+    }
+    throw new Error('Identifiants démo : demo / demo')
+  }
+
   const tokenUrl = `${cfg.url}/realms/${cfg.realm}/protocol/openid-connect/token`
   const body = new URLSearchParams({
     grant_type: 'password',
@@ -69,9 +88,15 @@ export async function loginWithPassword(
   const expiresInMs = (data.expires_in ?? 300) * 1000
   sessionStorage.setItem(TOKEN_KEY, data.access_token)
   sessionStorage.setItem(EXP_KEY, String(Date.now() + expiresInMs - 5000))
+  sessionStorage.removeItem(DEMO_SESSION_KEY)
+  return { mode: 'keycloak' }
 }
 
 export function authHeaders(): Record<string, string> {
   const token = getAccessToken()
   return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+export function getLastBenchmarkKey(): string {
+  return LAST_BENCHMARK_KEY
 }

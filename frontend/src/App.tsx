@@ -1,78 +1,60 @@
-import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom'
-import AuthBar from '@/auth/AuthBar'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '@/auth/AuthContext'
-import BenchmarkPage from '@/pages/BenchmarkPage'
-import ChatPage from '@/pages/ChatPage'
-import IncentivePage from '@/pages/IncentivePage'
-import NotFoundPage from '@/pages/NotFoundPage'
-import RagExplorerPage from '@/pages/RagExplorerPage'
-import StatusPage from '@/pages/StatusPage'
+import { ToastProvider } from '@/components/Toast'
+import ProtectedRoute from '@/auth/ProtectedRoute'
+import DashboardLayout from '@/layout/DashboardLayout'
+import { PanelSkeleton } from '@/components/Skeleton'
 import './App.css'
+
+// Pages chargées à la demande (code-splitting par route) — le shell (layout,
+// sidebar, header) reste eager, seul le contenu de page est lazy.
+const AuditPage = lazy(() => import('@/pages/AuditPage'))
+const BenchmarkPage = lazy(() => import('@/pages/BenchmarkPage'))
+const ChatPage = lazy(() => import('@/pages/ChatPage'))
+const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
+const EventsPage = lazy(() => import('@/pages/EventsPage'))
+const IncentivesPage = lazy(() => import('@/pages/IncentivesPage'))
+const LoginPage = lazy(() => import('@/pages/LoginPage'))
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
+const RagExplorerPage = lazy(() => import('@/pages/RagExplorerPage'))
+const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
 
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <div className="app">
-          <header className="app-header">
-            <div className="header-brand">
-              <span className="brand-mark" aria-hidden>
-                LS
-              </span>
-              <div className="brand-text">
-                <span className="brand-name">LoyaltySwitch</span>
-                <span className="brand-tag">Edge-AI · Zero-PII</span>
-              </div>
-            </div>
-            <nav className="header-nav" aria-label="Navigation principale">
-              <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
-                Incitation
-              </NavLink>
-              <NavLink
-                to="/chat"
-                className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-              >
-                Chat AI
-              </NavLink>
-              <NavLink
-                to="/rag"
-                className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-              >
-                RAG
-              </NavLink>
-              <NavLink
-                to="/benchmark"
-                className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-              >
-                Benchmark
-              </NavLink>
-              <NavLink
-                to="/status"
-                className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-              >
-                Statut
-              </NavLink>
-            </nav>
-          </header>
-
-          <AuthBar />
-
-          <main className="app-main">
+      <ToastProvider>
+        <BrowserRouter>
+          <Suspense fallback={<PanelSkeleton lines={6} />}>
             <Routes>
-              <Route path="/" element={<IncentivePage />} />
-              <Route path="/chat" element={<ChatPage />} />
-              <Route path="/rag" element={<RagExplorerPage />} />
-              <Route path="/benchmark" element={<BenchmarkPage />} />
-              <Route path="/status" element={<StatusPage />} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </main>
+              <Route path="/login" element={<LoginPage />} />
 
-          <footer className="app-footer">
-            <span>LoyaltySwitch · Backend /api/v1 · AI /v1 · Zero-PII</span>
-          </footer>
-        </div>
-      </BrowserRouter>
+              <Route
+                element={
+                  <ProtectedRoute>
+                    <DashboardLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<Navigate to="/dashboard" replace />} />
+                <Route path="dashboard" element={<DashboardPage />} />
+                <Route path="incentives" element={<IncentivesPage />} />
+                <Route path="incentive" element={<Navigate to="/incentives?tab=generation" replace />} />
+                <Route path="rules" element={<Navigate to="/incentives?tab=rules" replace />} />
+                <Route path="chat" element={<ChatPage />} />
+                <Route path="rag" element={<RagExplorerPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="guardrails" element={<Navigate to="/settings" replace />} />
+                <Route path="events" element={<EventsPage />} />
+                <Route path="benchmark" element={<BenchmarkPage />} />
+                <Route path="status" element={<Navigate to="/" replace />} />
+                <Route path="audit" element={<AuditPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </ToastProvider>
     </AuthProvider>
   )
 }

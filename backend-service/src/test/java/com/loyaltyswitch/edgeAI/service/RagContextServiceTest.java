@@ -74,14 +74,14 @@ class RagContextServiceTest {
     @Test
     void buildEnrichedPrompt_containsRequiredTemplateVariables() {
         String prompt = ragContextService.buildEnrichedPrompt(
-                Sector.TRANSPORT, "fr", List.of(), 0.7, List.of());
+                Sector.TRANSPORT, "fr", List.of(), 0.7, List.of(), "");
         assertThat(prompt).contains("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");
     }
 
     @Test
     void buildEnrichedPrompt_instructsNoPii() {
         String prompt = ragContextService.buildEnrichedPrompt(
-                Sector.RETAIL, "fr", List.of(), 0.5, List.of());
+                Sector.RETAIL, "fr", List.of(), 0.5, List.of(), "");
         assertThat(prompt.toLowerCase()).contains("donnée personnelle");
     }
 
@@ -89,22 +89,59 @@ class RagContextServiceTest {
     @EnumSource(Sector.class)
     void buildEnrichedPrompt_worksForAllSectors(Sector sector) {
         String prompt = ragContextService.buildEnrichedPrompt(
-                sector, "fr", List.of(), 0.6, List.of());
+                sector, "fr", List.of(), 0.6, List.of(), "");
         assertThat(prompt).isNotBlank().contains(sector.name());
     }
 
     @Test
     void buildEnrichedPrompt_containsEventHint_whenEventPresent() {
         String prompt = ragContextService.buildEnrichedPrompt(
-                Sector.RETAIL, "camfranglais", List.of(ctx("PAYDAY", "URGENT")), 0.9, List.of());
+                Sector.RETAIL, "camfranglais", List.of(ctx("PAYDAY", "URGENT")), 0.9, List.of(), "");
         assertThat(prompt).contains("PAYDAY");
     }
 
     @Test
     void buildEnrichedPrompt_includesRagChunks() {
         String prompt = ragContextService.buildEnrichedPrompt(
-                Sector.RETAIL, "fr", List.of(), 0.5, List.of("lexique-tontine"));
+                Sector.RETAIL, "fr", List.of(), 0.5, List.of("lexique-tontine"), "");
         assertThat(prompt).contains("lexique-tontine");
+        assertThat(prompt).contains("Contexte culturel:");
+    }
+
+    @Test
+    void buildEnrichedPrompt_labelsExamples_forPidgin() {
+        String prompt = ragContextService.buildEnrichedPrompt(
+                Sector.RETAIL, "pidgin", List.of(), 0.5,
+                List.of("How you dey? Points don full.", "Bus dey go — use points."), "");
+        assertThat(prompt).contains("Exemples:");
+        assertThat(prompt).contains("How you dey?");
+        assertThat(prompt).contains("Langue: pidgin");
+    }
+
+    @Test
+    void buildEnrichedPrompt_labelsExamples_forCamfranglais() {
+        String prompt = ragContextService.buildEnrichedPrompt(
+                Sector.HEALTH, "camfranglais", List.of(), 0.6,
+                List.of("Weh, tes points dey ready.", "Body fine? Go check."), "");
+        assertThat(prompt).contains("Exemples:");
+        assertThat(prompt).contains("Weh, tes points");
+    }
+
+    @Test
+    void buildEnrichedPrompt_includesUserProfile_whenProvided() {
+        String prompt = ragContextService.buildEnrichedPrompt(
+                Sector.RETAIL, "fr", List.of(), 0.5, List.of(),
+                "segment=AT_RISK, solde=HIGH, recence=LAPSED");
+        assertThat(prompt).contains("Profil (Zero-PII):");
+        assertThat(prompt).contains("segment=AT_RISK", "solde=HIGH", "recence=LAPSED");
+        assertThat(prompt).contains("Adapte le ton");
+    }
+
+    @Test
+    void buildEnrichedPrompt_omitsProfileLine_whenBlank() {
+        String prompt = ragContextService.buildEnrichedPrompt(
+                Sector.RETAIL, "fr", List.of(), 0.5, List.of(), "   ");
+        assertThat(prompt).doesNotContain("Profil (Zero-PII):");
     }
 
     private CulturalContext ctx(String eventType, String tone) {

@@ -1,8 +1,18 @@
 package com.loyaltyswitch.edgeAI.api.dto;
 
+import com.loyaltyswitch.edgeAI.domain.model.AgeBucket;
+import com.loyaltyswitch.edgeAI.domain.model.BalanceTier;
+import com.loyaltyswitch.edgeAI.domain.model.Channel;
+import com.loyaltyswitch.edgeAI.domain.model.Engagement;
+import com.loyaltyswitch.edgeAI.domain.model.LifecycleSegment;
+import com.loyaltyswitch.edgeAI.domain.model.Recency;
 import com.loyaltyswitch.edgeAI.domain.model.Sector;
+import com.loyaltyswitch.edgeAI.domain.model.Sex;
 import jakarta.validation.constraints.*;
 import lombok.Data;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Data
 public class IncentiveRequest {
@@ -31,4 +41,40 @@ public class IncentiveRequest {
     private String languageCode;
 
     private String region = "CM";     // région pour le contexte culturel
+
+    /**
+     * Canaux de diffusion (SMS, WHATSAPP, EMAIL, PUSH).
+     * Vide / null → PUSH uniquement. Jamais de numéro/email réel dans le payload.
+     */
+    private List<Channel> channels = new ArrayList<>();
+
+    // ── Signaux utilisateur dérivés (Zero-PII) — optionnels ─────────────────
+    // Étiquettes/catégories pré-calculées côté backend (RFM, churn, engagement).
+    // Permettent au SLM de personnaliser le CONTENU, jamais de PII brute.
+
+    /** Segment de cycle de vie (NEW, REGULAR, VIP, AT_RISK, DORMANT). */
+    private LifecycleSegment lifecycleSegment;
+
+    /** Palier de solde (LOW, MEDIUM, HIGH). Dérivé de {@code availablePoints} si absent. */
+    private BalanceTier balanceTier;
+
+    /** Récence d'interaction (RECENT, LAPSED). */
+    private Recency recency;
+
+    /** Réceptivité historique aux messages (HIGH_OPENER, LOW_OPENER). */
+    private Engagement engagement;
+
+    /** Canal préféré dérivé — étiquette, pas de coordonnée réelle. */
+    private Channel preferredChannel;
+
+    // ── Attributs démographiques en bucket (Zero-PII) — optionnels ──────────
+    // Jamais de valeur exacte : uniquement des classes grossières. Pilotent la
+    // civilité / le registre du message et modulent le score SI(t).
+    // Absent ou NA → aucun effet (neutre).
+
+    /** Sexe en bucket : H, F ou NA (non renseigné). */
+    private Sex sex = Sex.NA;
+
+    /** Tranche d'âge en bucket : AGE_18_25, AGE_26_35, AGE_36_50, AGE_50_PLUS ou NA. */
+    private AgeBucket ageBucket = AgeBucket.NA;
 }

@@ -1,27 +1,41 @@
-# LoyaltySwitch Edge-AI — stack locale (A / B / C)
+# ════════════════════════════════════════════════════════════════════════════
+# LoyaltySwitch Edge-AI — stack Docker locale
 #
-#   frontend  :5173  → React (Membre A)
-#   backend   :8080  → Spring Boot Java 21 (Membre B)  [dossier: backend-service/]
-#   ai-service:8000  → FastAPI GGUF/RAG (Membre C)
-#   postgres  :5432  · redis :6379
-#   observability (profil) : prometheus :9090 · grafana :3000 · otel-collector :4317/4318
-#   qdrant (profil)        : :6333
-#   auth (profil)          : keycloak :8180
-#   gateway (profil)       : nginx :8088 → UI + /api + /v1
+#   Services de base (toujours démarrés) :
+#     postgres   :5432  — base de données Spring
+#     redis      :6379  — cache Spring
+#     ai-service :8000  — FastAPI GGUF/RAG (Membre C)
+#     backend    :8080  — Spring Boot Java 21 (Membre B)
+#     frontend   :5173  — React + nginx (Membre A)
 #
-# AI image: stub (défaut) | AI_BUILD_TARGET=gguf pour llama-cpp-python
+#   Profils optionnels (ajoutez --profile <nom>) :
+#     qdrant       → RAG vectoriel Qdrant :6333
+#     auth         → Keycloak IdP         :8180
+#     observability→ Prometheus :9090 + Grafana :3000 + OTEL :4318
+#     gateway      → nginx reverse-proxy  :8088
 #
-# Auth: profil Spring `dev` = pas de JWT.
-#       Prod JWT: --profile auth + SPRING_PROFILES_ACTIVE=prod (voir README).
+# Démarrage rapide (stub, aucun GPU requis) :
+#   docker compose up --build -d
+#
+# Stack complète GGUF + Qdrant :
+#   docker compose --profile qdrant up --build -d
+#   (nécessite ai-service/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf)
+#
+# Reconstruire un seul service :
+#   docker compose up --build -d frontend
+# ════════════════════════════════════════════════════════════════════════════
 
 services:
+
+  # ── Infrastructure ─────────────────────────────────────────────────────────
 
   postgres:
     image: postgres:16-alpine
     container_name: loyalty_postgres
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-loyaltyswitch}
-      POSTGRES_USER: ${POSTGRES_USER:-loyalty_user}
+      POSTGRES_DB:       ${POSTGRES_DB:-loyaltyswitch}
+      POSTGRES_USER:     ${POSTGRES_USER:-loyalty_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-loyalty_pass}
     ports:
       - "5432:5432"
@@ -29,112 +43,99 @@ services:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-loyalty_user} -d ${POSTGRES_DB:-loyaltyswitch}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      interval: 8s
+      timeout: 4s
+      retries: 6
+      start_period: 10s
     networks:
       - loyalty_net
 
   redis:
     image: redis:7-alpine
     container_name: loyalty_redis
+    restart: unless-stopped
     ports:
       - "6379:6379"
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--loglevel", "warning"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
+      interval: 8s
       timeout: 3s
       retries: 5
+      start_period: 5s
     networks:
       - loyalty_net
 
-  # Profil optionnel — IdP Keycloak (realm importable loyaltyswitch)
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.0
-    container_name: loyalty_keycloak
-    command: ["start-dev", "--import-realm"]
-    environment:
-      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
-      KC_HTTP_ENABLED: "true"
-      KC_HOSTNAME: localhost
-      KC_HOSTNAME_PORT: "8180"
-      KC_HOSTNAME_STRICT: "false"
-      KC_HEALTH_ENABLED: "true"
-    ports:
-      - "8180:8080"
-    volumes:
-      - ./infra/keycloak:/opt/keycloak/data/import:ro
-    networks:
-      - loyalty_net
-    profiles:
-      - auth
-
-  # Profil optionnel — RAG vectoriel (QDRANT_ENABLED=true + seed embeddings au boot)
-  qdrant:
-    image: qdrant/qdrant:v1.12.1
-    container_name: loyalty_qdrant
-    ports:
-      - "6333:6333"
-    volumes:
-      - qdrant_data:/qdrant/storage
-    networks:
-      - loyalty_net
-    profiles:
-      - qdrant
+  # ── AI Service (Membre C — FastAPI + GGUF/RAG) ─────────────────────────────
+  # L'image est buildée une seule fois. Pour forcer le rebuild :
+  #   docker compose build ai-service
+  # Pour la version GGUF (llama-cpp, ~10 min de build) :
+  #   AI_BUILD_TARGET=gguf docker compose build ai-service
 
   ai-service:
     build:
-      context: ./ai-service
+      context:    ./ai-service
       dockerfile: Dockerfile
-      target: ${AI_BUILD_TARGET:-stub}
+      target:     ${AI_BUILD_TARGET:-stub}
     container_name: loyalty_ai
+    restart:   unless-stopped
     environment:
-      MODEL_PATH: ${MODEL_PATH:-/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf}
-      MODEL_N_CTX: ${MODEL_N_CTX:-2048}
-      MODEL_N_THREADS: ${MODEL_N_THREADS:-4}
+      MODEL_PATH:      ${MODEL_PATH:-/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf}
+      MODEL_N_CTX:     ${MODEL_N_CTX:-2048}
+      MODEL_N_THREADS: ${MODEL_N_THREADS:-0}
+      MODEL_N_BATCH:   ${MODEL_N_BATCH:-512}
       MODEL_N_GPU_LAYERS: ${MODEL_N_GPU_LAYERS:-0}
-      MODEL_NAME: ${MODEL_NAME:-loyalty-local-gguf}
+      MODEL_USE_MMAP:  ${MODEL_USE_MMAP:-true}
+      MODEL_WARMUP:    ${MODEL_WARMUP:-true}
+      MODEL_NAME:      ${MODEL_NAME:-loyalty-local-gguf}
       STUB_MODE_FORCE: ${STUB_MODE_FORCE:-false}
-      QDRANT_ENABLED: ${QDRANT_ENABLED:-false}
-      QDRANT_HOST: ${QDRANT_HOST:-qdrant}
-      QDRANT_PORT: ${QDRANT_PORT:-6333}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      LEXICON_PATH: /app/data/cultural_lexicon.json
-      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      QDRANT_ENABLED:  ${QDRANT_ENABLED:-false}
+      QDRANT_HOST:     ${QDRANT_HOST:-qdrant}
+      QDRANT_PORT:     ${QDRANT_PORT:-6333}
+      LOG_LEVEL:       ${LOG_LEVEL:-INFO}
+      LEXICON_PATH:    /app/data/cultural_lexicon.json
+      CORS_ORIGINS:    ${CORS_ORIGINS:-*}
     ports:
       - "8000:8000"
     volumes:
+      # Le modèle GGUF est monté en lecture seule depuis l'hôte.
+      # Chemin hôte : ./ai-service/models/   Chemin conteneur : /models/
       - ./ai-service/models:/models:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
       interval: 15s
-      timeout: 5s
+      timeout: 6s
       retries: 8
-      start_period: 25s
+      start_period: 30s
     networks:
       - loyalty_net
 
+  # ── Backend (Membre B — Spring Boot Java 21) ───────────────────────────────
+
   backend:
-    image: edgeia-backend:latest
     build:
-      context: ./backend-service
-      dockerfile: Dockerfile
+      context:    ./backend-service
+      dockerfile: Dockerfile.prebuilt
     container_name: loyalty_backend
+    restart:   unless-stopped
     environment:
-      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/loyaltyswitch}
+      SPRING_DATASOURCE_URL:      ${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/loyaltyswitch}
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-loyalty_user}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-loyalty_pass}
-      REDIS_HOST: ${REDIS_HOST:-redis}
-      REDIS_PORT: ${REDIS_PORT:-6379}
-      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8000}
-      AI_SERVICE_TIMEOUT_MS: ${AI_SERVICE_TIMEOUT_MS:-30000}
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
-      JWT_ISSUER_URI: ${JWT_ISSUER_URI:-http://localhost:8180/realms/loyaltyswitch}
-      # JWKS via réseau Docker (iss reste localhost:8180 pour le navigateur)
-      JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-http://keycloak:8080/realms/loyaltyswitch/protocol/openid-connect/certs}
+      REDIS_HOST:                 ${REDIS_HOST:-redis}
+      REDIS_PORT:                 ${REDIS_PORT:-6379}
+      AI_SERVICE_URL:             ${AI_SERVICE_URL:-http://ai-service:8000}
+      AI_SERVICE_TIMEOUT_MS:      ${AI_SERVICE_TIMEOUT_MS:-30000}
+      CHANNEL_DISPATCH_ENABLED:   ${CHANNEL_DISPATCH_ENABLED:-true}
+      CHANNEL_WEBHOOK_URL:        ${CHANNEL_WEBHOOK_URL:-}
+      SPRING_PROFILES_ACTIVE:     ${SPRING_PROFILES_ACTIVE:-dev}
+      JWT_ISSUER_URI:             ${JWT_ISSUER_URI:-http://localhost:8180/realms/loyaltyswitch}
+      JWT_JWK_SET_URI:            ${JWT_JWK_SET_URI:-http://keycloak:8080/realms/loyaltyswitch/protocol/openid-connect/certs}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      # Désactive le tracing OTLP par défaut (évite les erreurs LinkageError sans collector)
+      MANAGEMENT_OTLP_TRACING_EXPORT_ENABLED: ${OTEL_TRACING_ENABLED:-false}
+      MANAGEMENT_TRACING_ENABLED:              ${OTEL_TRACING_ENABLED:-false}
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY: ${SECURITY_LOG_LEVEL:-WARN}
     ports:
       - "8080:8080"
     depends_on:
@@ -145,39 +146,86 @@ services:
       ai-service:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
-      interval: 15s
-      timeout: 5s
-      retries: 8
-      start_period: 90s
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/liveness 2>/dev/null || curl -fsS http://localhost:8080/actuator/health 2>/dev/null | grep -q '\"status\":\"UP\"' || exit 1"]
+      interval: 20s
+      timeout: 30s
+      retries: 15
+      start_period: 180s
     networks:
       - loyalty_net
 
+  # ── Frontend (Membre A — React + nginx) ────────────────────────────────────
+
   frontend:
-    image: edgeia-frontend
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
-      args:
-        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost:8180}
-        VITE_KEYCLOAK_REALM: ${VITE_KEYCLOAK_REALM:-loyaltyswitch}
-        VITE_KEYCLOAK_CLIENT_ID: ${VITE_KEYCLOAK_CLIENT_ID:-loyalty-frontend}
-        VITE_AUTH_ENABLED: ${VITE_AUTH_ENABLED:-false}
+      context:    ./frontend
+      dockerfile: Dockerfile.prebuilt
     container_name: loyalty_frontend
+    restart:   unless-stopped
     ports:
       - "5173:80"
     depends_on:
-      backend:
-        condition: service_healthy
       ai-service:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/index.html"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - loyalty_net
 
-  # Profil optionnel — reverse-proxy prod-like
+  # ══ Profils optionnels ═════════════════════════════════════════════════════
+
+  # docker compose --profile qdrant up -d
+  qdrant:
+    image: qdrant/qdrant:v1.12.1
+    container_name: loyalty_qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:6333/collections || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - loyalty_net
+    profiles:
+      - qdrant
+
+  # docker compose --profile auth up -d
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: loyalty_keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN:          ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HTTP_ENABLED:    "true"
+      KC_HOSTNAME:        localhost
+      KC_HOSTNAME_PORT:   "8180"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HEALTH_ENABLED:  "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    networks:
+      - loyalty_net
+    profiles:
+      - auth
+
+  # docker compose --profile gateway up -d
   gateway:
     image: nginx:1.27-alpine
     container_name: loyalty_gateway
+    restart: unless-stopped
     ports:
       - "8088:80"
     volumes:
@@ -191,10 +239,11 @@ services:
     profiles:
       - gateway
 
-  # Profil optionnel — collecteur OTLP
+  # docker compose --profile observability up -d
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.111.0
     container_name: loyalty_otel
+    restart: unless-stopped
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
       - ./infra/otel/otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
@@ -210,15 +259,14 @@ services:
   prometheus:
     image: prom/prometheus:v2.54.1
     container_name: loyalty_prometheus
+    restart: unless-stopped
     volumes:
       - ./backend-service/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
       - "9090:9090"
     depends_on:
-      backend:
-        condition: service_healthy
-      ai-service:
-        condition: service_healthy
+      - backend
+      - ai-service
     networks:
       - loyalty_net
     profiles:
@@ -227,9 +275,10 @@ services:
   grafana:
     image: grafana/grafana:11.2.0
     container_name: loyalty_grafana
+    restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
-      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_ALLOW_SIGN_UP:     "false"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./backend-service/observability/grafana/provisioning:/etc/grafana/provisioning:ro

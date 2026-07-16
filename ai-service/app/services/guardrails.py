@@ -1,11 +1,14 @@
 """Guardrails Zero-PII — alignés sur Java GuardrailService / application.properties
 (guardrail.pii-pattern : CNI 9 chiffres, Nom Prénom, +237, email).
++ filtre vulgarité / ton SMS (language_style).
 """
 
 from __future__ import annotations
 
 import logging
 import re
+
+from app.services.language_style import contains_vulgarity
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +44,10 @@ def validate(template: str | None) -> tuple[str, bool]:
 
     if _PII_PATTERN.search(template):
         logger.warning("Guardrail: PII detected — blocked")
+        return _FALLBACK, True
+
+    if contains_vulgarity(template):
+        logger.warning("Guardrail: vulgar / unsafe tone — blocked")
         return _FALLBACK, True
 
     lower = template.lower()

@@ -24,12 +24,14 @@ FastAPI : **GGUF** (optionnel), **RAG**, **guardrails Zero-PII**, chat OpenAI-li
 ### Docker
 
 ```bash
-# Défaut : image légère (stub)
-docker compose up --build ai-service
-
-# Inférence GGUF réelle (build plus long, CPU)
+# Inférence GGUF réelle (défaut .env.example racine : AI_BUILD_TARGET=gguf)
 AI_BUILD_TARGET=gguf docker compose up --build ai-service
+
+# Image légère sans llama-cpp
+AI_BUILD_TARGET=stub docker compose up --build ai-service
 ```
+
+Health attendu avec GGUF : `stub_mode=false`, `model_loaded=true`, `n_threads`, `warmup_inference_ms`.
 
 ### Brancher un modèle (recommandé)
 
@@ -42,7 +44,10 @@ huggingface-cli download bartowski/Qwen2.5-7B-Instruct-GGUF \
 # Local hors Docker
 pip install -r requirements-full.txt
 # MODEL_PATH=./models/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+# MODEL_N_THREADS=0   # auto
 ```
+
+Fine-tune LoRA → GGUF : voir [`training/README.md`](training/README.md).
 
 Voir aussi [`models/README.md`](models/README.md).
 

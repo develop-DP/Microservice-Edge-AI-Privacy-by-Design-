@@ -24,7 +24,7 @@ public class SlmInferenceService {
         try {
             AiGenerateResponse response = aiRestClient.post()
                     .uri("/generate")
-                    .body(new AiGenerateRequest(prompt, 200, 0.2))
+                    .body(new AiGenerateRequest(prompt, 100, 0.2))
                     .retrieve()
                     .body(AiGenerateResponse.class);
 

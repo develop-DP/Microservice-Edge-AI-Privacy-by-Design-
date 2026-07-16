@@ -19,7 +19,6 @@
 		<maven.compiler.release>21</maven.compiler.release>
 		<jacoco.version>0.8.12</jacoco.version>
 		<wiremock.version>3.9.1</wiremock.version>
-		<otel.version>2.9.0</otel.version>
 	</properties>
 
 	<dependencies>
@@ -45,6 +44,12 @@
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<!-- Profil nodocker : H2 en mémoire (pas de Postgres/Docker) -->
+		<dependency>
+			<groupId>com.h2database</groupId>
+			<artifactId>h2</artifactId>
 			<scope>runtime</scope>
 		</dependency>
 		<dependency>
@@ -80,10 +85,12 @@
 			<groupId>io.micrometer</groupId>
 			<artifactId>micrometer-tracing-bridge-otel</artifactId>
 		</dependency>
+		<!-- Version alignée sur l'OpenTelemetry BOM géré par Spring Boot 3.5.0 (1.49.0).
+		     NE PAS épingler une version ici : un exporter d'une version différente du SDK/API
+		     OTel géré provoque des NoSuchMethodError/NoClassDefFoundError au runtime. -->
 		<dependency>
 			<groupId>io.opentelemetry</groupId>
 			<artifactId>opentelemetry-exporter-otlp</artifactId>
-			<version>1.43.0</version>
 		</dependency>
 
 		<!-- ── OpenAPI ──────────────────────────────────────────────────── -->

@@ -20,6 +20,8 @@ def health() -> HealthResponse:
         model_loaded=model_ok,
         model_path=settings.model_path,
         stub_mode=stub,
-        qdrant_connected=settings.qdrant_enabled and rag_ok,
+        qdrant_connected=rag.qdrant_wanted() and rag_ok,
         rag_backend=rag.backend_name(),
+        n_threads=inference.effective_n_threads(),
+        warmup_inference_ms=inference.warmup_inference_ms(),
     )

@@ -13,6 +13,16 @@ export type Channel = 'SMS' | 'WHATSAPP' | 'EMAIL' | 'PUSH'
 
 export type LanguageCode = 'fr' | 'en' | 'camfranglais' | 'pidgin'
 
+// Signaux utilisateur dérivés (Zero-PII) — étiquettes comportementales
+export type LifecycleSegment = 'NEW' | 'REGULAR' | 'VIP' | 'AT_RISK' | 'DORMANT'
+export type BalanceTier = 'LOW' | 'MEDIUM' | 'HIGH'
+export type Recency = 'RECENT' | 'LAPSED'
+export type Engagement = 'HIGH_OPENER' | 'LOW_OPENER'
+
+// Buckets démographiques (Zero-PII) — jamais de valeur exacte
+export type Sex = 'H' | 'F' | 'NA'
+export type AgeBucket = 'AGE_18_25' | 'AGE_26_35' | 'AGE_36_50' | 'AGE_50_PLUS' | 'NA'
+
 // ── Incentive (backend) ────────────────────────────────────────────────────
 
 export interface IncentiveRequest {
@@ -23,6 +33,16 @@ export interface IncentiveRequest {
   languageCode: LanguageCode
   region?: string
   channels?: Channel[]
+  // Signaux dérivés optionnels (Zero-PII) transmis au SLM pour personnaliser
+  lifecycleSegment?: LifecycleSegment
+  balanceTier?: BalanceTier
+  recency?: Recency
+  engagement?: Engagement
+  preferredChannel?: Channel
+  // Buckets démographiques optionnels (Zero-PII) : pilotent civilité + registre
+  // et modulent le score SI(t). Absent / 'NA' → aucun effet.
+  sex?: Sex
+  ageBucket?: AgeBucket
 }
 
 export interface ChannelDeliveryResult {
@@ -151,4 +171,57 @@ export interface RagQueryRequest {
 export interface RagQueryResponse {
   context_chunks: string[]
   retrieved_count: number
+}
+
+// ── Cultural events (backend CRUD) ─────────────────────────────────────────
+
+export interface CulturalContextRequest {
+  eventType: string
+  eventName: string
+  startDate: string
+  endDate: string
+  toneVector: 'EMPATHETIC' | 'FESTIVE' | 'NEUTRAL' | 'URGENT' | string
+  region: string
+}
+
+export interface CulturalContextResponse {
+  id: number
+  eventType: string
+  eventName: string
+  startDate: string
+  endDate: string
+  toneVector: string
+  region: string
+  activeToday: boolean
+}
+
+// ── Scoring / Guardrails config ────────────────────────────────────────────
+
+export interface ScoringConfigResponse {
+  weightPoints: number
+  weightCalendar: number
+  weightLiquidity: number
+  vernacularBoost: number
+  pointsThresholdLow: number
+  pointsThresholdHigh: number
+  latencyTargetMs: number
+  vernacularLanguages: string[]
+  calendarFactors: Record<string, number>
+  liquidityFactors: Record<string, number>
+  ageModifiers?: Record<string, number>
+  sexModifiers?: Record<string, number>
+  formula: string
+}
+
+export interface GuardrailConfigResponse {
+  piiPattern: string
+  forbiddenMedicalTerms: string[]
+  requiredVariables: string[]
+  fallbackTemplate: string
+}
+
+export interface GuardrailCheckResponse {
+  blocked: boolean
+  reason: string | null
+  safeText: string
 }

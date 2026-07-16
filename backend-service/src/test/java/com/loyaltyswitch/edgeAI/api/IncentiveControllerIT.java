@@ -3,7 +3,9 @@ package com.loyaltyswitch.edgeAI.api;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loyaltyswitch.edgeAI.TestcontainersConfiguration;
 import com.loyaltyswitch.edgeAI.api.dto.IncentiveRequest;
+import com.loyaltyswitch.edgeAI.domain.model.AgeBucket;
 import com.loyaltyswitch.edgeAI.domain.model.Sector;
+import com.loyaltyswitch.edgeAI.domain.model.Sex;
 import com.loyaltyswitch.edgeAI.service.SlmInferenceService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -109,6 +111,36 @@ class IncentiveControllerIT {
         double scoreFr   = objectMapper.readTree(frResult.getResponse().getContentAsString()).path("incentiveScore").asDouble();
         double scoreCamf = objectMapper.readTree(camfResult.getResponse().getContentAsString()).path("incentiveScore").asDouble();
         assertThat(scoreCamf).isGreaterThan(scoreFr);
+    }
+
+    // ── Buckets démographiques (sexe / âge) — Zero-PII ────────────────────────
+
+    @Test
+    void demographicBuckets_increaseScore_versusUnset() throws Exception {
+        when(slmInferenceService.generate(anyString()))
+                .thenReturn("[CIVILITE], vos [SOLDE_POINTS] points chez [NOM_SECTEUR]!");
+
+        IncentiveRequest bare = validRequest(Sector.RETAIL, "fr");
+
+        IncentiveRequest enriched = validRequest(Sector.RETAIL, "fr");
+        enriched.setSex(Sex.F);
+        enriched.setAgeBucket(AgeBucket.AGE_18_25);
+
+        MvcResult bareResult = mockMvc.perform(post("/api/v1/incentive")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(bare)))
+                .andExpect(status().isOk()).andReturn();
+        MvcResult enrichedResult = mockMvc.perform(post("/api/v1/incentive")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(enriched)))
+                .andExpect(status().isOk()).andReturn();
+
+        double bareScore     = objectMapper.readTree(bareResult.getResponse().getContentAsString()).path("incentiveScore").asDouble();
+        double enrichedScore = objectMapper.readTree(enrichedResult.getResponse().getContentAsString()).path("incentiveScore").asDouble();
+        assertThat(enrichedScore).isGreaterThan(bareScore);
+        // Toujours Zero-PII : la réponse ne contient que des placeholders.
+        assertThat(enrichedResult.getResponse().getContentAsString())
+                .contains("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");
     }
 
     // ── Validation ────────────────────────────────────────────────────────────

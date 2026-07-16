@@ -21,36 +21,58 @@ Monorepo production-ready : micro-incitations de fidélité multicanales via SLM
 |--------|------|-------------|
 | **`backend-service/`** | Spring Boot Java 21 — API, pipeline, Zero-PII | **B** |
 | **`ai-service/`** | FastAPI — GGUF, RAG, guardrails, SSE chat | **C** |
-| **`frontend/`** | React — Incitation, Chat AI, Benchmark, auth JWT | **A** |
+| **`frontend/`** | React — console 8 modules (Auth → Audit), JWT / session démo | **A** |
 | `infra/` | Keycloak realm, gateway nginx, OTEL collector | Équipe |
 | `docs/` | Guides, checklist, livrables académiques | Équipe |
 | `docker-compose.yml` | Stack + profils | Équipe |
 
 ## Démarrage
 
-**Recommandé** (réseau lent / BuildKit EOF / GPO PowerShell) :
+### Dev local (recommandé au quotidien)
+
+Docker uniquement pour **Postgres + Redis** ; AI / backend / frontend tournent en natif (beaucoup plus rapide qu’un `compose up --build` complet).
+
+Git Bash / WSL / macOS / Linux :
+
+**Windows (cmd.exe)** — double-clic ou :
 
 ```bat
-copy .env.example .env
-cmd /c scripts\docker-up-safe.cmd
+DEV-LOCAL.cmd
 ```
 
-Sous PowerShell (GPO AllSigned), n’utilise pas `npm` (appelle `npm.ps1`) — utilise :
+(sans argument = `nodocker` : H2 + AI stub, sans Docker)
+
+Pour un mode explicite :
 
 ```bat
-npm.cmd run typecheck
-npm.cmd run build
+DEV-LOCAL.cmd stub
+DEV-LOCAL.cmd all
 ```
 
-Évite `docker compose up --build` en parallèle : préfère **`scripts\docker-up-safe.cmd`**
-(pré-pull, builds **un service à la fois**, frontend via `npm.cmd` hôte + `Dockerfile.prebuilt`).
-
-Variante simple (peut échouer sur réseau lent) :
+**Git Bash / WSL / Linux** :
 
 ```bash
-cp .env.example .env
-docker compose up --build
+chmod +x scripts/*.sh   # une fois
+./scripts/dev-local.sh nodocker   # SANS Docker (H2 + AI stub) — recommandé
+./scripts/dev-local.sh            # postgres/redis Docker + services natifs
+./scripts/dev-local.sh stub       # comme ci-dessus, AI sans GGUF
+./scripts/dev-local.sh ai         # ou backend | frontend | infra
 ```
+
+Puis ouvre http://localhost:5173 — **Connexion** (`demo` / `demo`) → tableau de bord.
+
+**Tests sans Docker :**
+
+```bash
+SKIP_DOCKER=1 ./scripts/validate.sh
+```
+
+```bat
+REM depuis cmd, si Git Bash installé :
+"C:\Program Files\Git\bin\bash.exe" -lc "cd /c/Users/surface/OneDrive/Desktop/edgeIA && SKIP_DOCKER=1 ./scripts/validate.sh"
+```
+
+Prérequis hôte : **Java 21**, **Maven**, **Python 3**, **Node.js**, **Git Bash** (pour les `.sh`). Docker seulement si tu n’utilises pas `nodocker`.
 
 | URL | Service |
 |-----|---------|
@@ -59,6 +81,17 @@ docker compose up --build
 | http://localhost:8000/docs | AI OpenAPI |
 | http://localhost:8088 | Gateway (profil `gateway`) |
 | http://localhost:8180 | Keycloak (profil `auth`) |
+
+### Stack Docker complète
+
+```bash
+cp .env.example .env   # si besoin
+./scripts/demo.sh              # core
+./scripts/demo.sh real         # GGUF + Qdrant (JWT off) — démo UI soutenance
+./scripts/demo.sh soutenance   # + auth, gateway, observability, qdrant
+# Windows cmd :
+DEMO-REAL.cmd
+```
 
 ### Profils Compose
 
@@ -76,7 +109,7 @@ SPRING_PROFILES_ACTIVE=prod VITE_AUTH_ENABLED=true \
 # Gateway reverse-proxy
 docker compose --profile gateway up -d
 
-# Stack « soutenance »
+# Stack « soutenance » (équivalent ./scripts/demo.sh soutenance)
 QDRANT_ENABLED=true SPRING_PROFILES_ACTIVE=prod VITE_AUTH_ENABLED=true \
   docker compose --profile auth --profile gateway --profile observability --profile qdrant up --build
 ```
@@ -84,50 +117,38 @@ QDRANT_ENABLED=true SPRING_PROFILES_ACTIVE=prod VITE_AUTH_ENABLED=true \
 **Auth** : `dev` = pas de JWT. `prod` + profil `auth` = Keycloak realm `loyaltyswitch`, user `demo` / `demo`.  
 Voir [docs/membre-b.md](docs/membre-b.md) · [docs/gateway.md](docs/gateway.md) · [docs/rag-qdrant.md](docs/rag-qdrant.md).
 
-## Dev local
-
-```bash
-docker compose up -d postgres redis
-
-cd ai-service && pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-
-cd backend-service
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
-
-cd frontend && npm install && npm run dev
-```
-
 ## Validation rapide
 
 ```bash
+./scripts/validate.sh
+# ou SKIP_VERIFY=1 ./scripts/validate.sh
+
 curl -s http://localhost:8080/actuator/health
 curl -s http://localhost:8000/health
-curl -s -X POST http://localhost:8000/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -d "{\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}],\"stream\":true}"
-# → text/event-stream + data: [DONE]
-
-cd backend-service && mvn -B verify          # JaCoCo ≥ 70 %
-cd frontend && npm test                     # Vitest smoke
-cd ai-service && pytest -q
 ```
 
-## Scripts Windows (double-clic)
+## Scripts
 
-| Script | Rôle |
-|--------|------|
-| `RELANCER-VALIDATE.cmd` | Tests seuls (npm / pytest / mvn) → `scripts\_pipeline-logs\` |
-| `DEMO-STACK.cmd` | `docker compose up -d --build` (core) |
-| `DEMO-SOUTENANCE.cmd` | + profils auth, gateway, observability, qdrant |
-| `scripts\download-gguf.cmd` | Télécharge le GGUF (~4–5 Go) |
-| `COMMIT-PUSH.cmd` | Commit + push (aide si remote 404) |
+Un besoin = une commande. La logique vit dans `scripts/*.sh` ; les `.cmd` racine sont des lanceurs Windows (double-clic / GPO).
+
+| Besoin | Commande |
+|--------|----------|
+| **Tester au quotidien** (sans Docker) | `DEV-LOCAL.cmd` ou `./scripts/dev-local.sh nodocker` |
+| Dev hybride (Postgres/Redis Docker) | `DEV-LOCAL.cmd all` ou `./scripts/dev-local.sh` |
+| Démo GGUF + Qdrant | `DEMO-REAL.cmd` ou `./scripts/demo.sh real` |
+| Télécharger le modèle seul | `DOWNLOAD-GGUF.cmd` ou `./scripts/download-gguf.sh` |
+| Soutenance tout-en-un | `SUITE.cmd` (build + DEMO-REAL + health + commit) |
+| Cahiers Word (livrables) | `GENERATE-LIVRABLES.cmd` |
+| Tests | `./scripts/validate.sh` (`SKIP_DOCKER=1` pour unitaires) |
+| Commit assisté | `COMMIT.cmd` |
+| Pointer LoRA GGUF | `./scripts/use-lora-gguf.sh` |
+
+Stack Docker complète (Git Bash) : `./scripts/demo.sh` · `real` · `soutenance`.
 
 Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
 
 ## Documentation
 
-- [Rôles](docs/roles.md) · [A](docs/membre-a.md) · [B](docs/membre-b.md) · [C](docs/membre-c.md)
-- [**Sprints**](docs/sprints.md) · [Checklist](docs/CHECKLIST.md) · [Scénario démo](docs/scenario-demo.md)
-- [Runbook démo](docs/demo-runbook.md) · [Brouillon rapport](docs/rapport-pfe-draft.md) · [Notes orateur](docs/soutenance-speaker-notes.md)
-- [Mesures CPU](docs/checklist-mesures-cpu.md) · [JaCoCo](docs/jacoco.md) · [Shell Windows](docs/shell-windows.md)
+- [Rôles](docs/roles.md) · [**Sprints**](docs/sprints.md) · [Checklist](docs/CHECKLIST.md)
+- [Runbook démo](docs/demo-runbook.md) · [Validate / démo](docs/validate-demo-guide.md) · [Mesures CPU](docs/checklist-mesures-cpu.md)
+- [RAG Qdrant](docs/rag-qdrant.md) · [Training LoRA](ai-service/training/README.md) · [Export GGUF](ai-service/training/export_gguf.md)

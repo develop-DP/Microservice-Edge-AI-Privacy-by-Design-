@@ -45,6 +45,20 @@ dist/
 ai-service/models/*
 !ai-service/models/README.md
 
+# ── Training LoRA artefacts ─────────────────────────────────
+ai-service/training/adapters/
+ai-service/training/export/
+ai-service/training/.venv-train/
+
+# ── Module d'import : sources brutes + artefacts générés ────
+# Binaires déposés (peuvent contenir des PII brutes) : jamais versionnés.
+ai-service/imports/incoming/*
+!ai-service/imports/incoming/.gitkeep
+!ai-service/imports/incoming/README.md
+# Artefacts scrubés générés par l'importeur (volumineux / dérivés).
+ai-service/imports/outputs/*
+!ai-service/imports/outputs/.gitkeep
+
 # ── Backend Java ────────────────────────────────────────────
 # Toute feature Java va dans backend-service/ uniquement.
 
@@ -54,3 +68,4 @@ debug-*.log
 
 # ── Docs de travail interne (brouillons / notes / debug) ────
 # (fichiers supprimés — règles conservées pour éviter leur réapparition)
+docs/

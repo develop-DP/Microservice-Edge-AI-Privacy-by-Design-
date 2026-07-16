@@ -1,6 +1,7 @@
 import pytest
 
 from app.services.guardrails import validate
+from app.services.language_style import contains_vulgarity, guideline_for
 
 FALLBACK = (
     "[CIVILITE], vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]. Profitez-en!"
@@ -46,6 +47,14 @@ def test_forbidden_medical_terms_blocked(term):
     assert blocked
 
 
+def test_vulgar_tone_blocked():
+    t = "[CIVILITE], go niass with [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    result, blocked = validate(t)
+    assert result == FALLBACK
+    assert blocked
+    assert contains_vulgarity(t)
+
+
 def test_empty_template_returns_fallback():
     result, blocked = validate("")
     assert result == FALLBACK
@@ -65,3 +74,9 @@ def test_template_without_variables_gets_injected():
     assert "[SOLDE_POINTS]" in result
     assert "[NOM_SECTEUR]" in result
     assert blocked
+
+
+def test_camfranglais_guideline_mentions_markers():
+    g = guideline_for("camfranglais")
+    assert "go" in g
+    assert "pidgin" in g.lower()

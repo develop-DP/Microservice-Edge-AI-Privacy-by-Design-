@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 class GenerateRequest(BaseModel):
     prompt: str
-    max_tokens: int = 200
+    max_tokens: int = 100
     temperature: float = 0.2
 
 
@@ -34,6 +34,8 @@ class HealthResponse(BaseModel):
     stub_mode: bool
     qdrant_connected: bool
     rag_backend: str
+    n_threads: int = 0
+    warmup_inference_ms: Optional[int] = None
 
 
 class ChatMessage(BaseModel):
@@ -44,7 +46,7 @@ class ChatMessage(BaseModel):
 class ChatCompletionRequest(BaseModel):
     model: Optional[str] = None
     messages: list[ChatMessage]
-    max_tokens: int = 200
+    max_tokens: int = 100
     temperature: float = 0.2
     stream: bool = False
     # Enrichissement RAG optionnel (hors contrat OpenAI strict)
@@ -52,6 +54,8 @@ class ChatCompletionRequest(BaseModel):
     language_code: Optional[str] = "fr"
     use_rag: bool = True
     apply_guardrails: bool = True
+    # Signaux utilisateur dérivés Zero-PII (étiquettes: segment, solde, récence, ...)
+    user_profile: Optional[str] = None
 
 
 class ChatChoiceMessage(BaseModel):

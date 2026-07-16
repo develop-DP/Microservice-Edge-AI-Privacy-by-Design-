@@ -18,23 +18,37 @@ copy .env.example .env
 
 ## 2. Lancer la stack
 
+### Démo réelle GGUF + Qdrant (recommandé jury UI)
+
+JWT **off** — le jury teste Incitation / Chat / RAG sans Keycloak.
+
+```bat
+DOWNLOAD-GGUF.cmd
+DEMO-REAL.cmd
+REM ou Git Bash : ./scripts/download-gguf.sh && ./scripts/demo.sh real
+```
+
+Attendu health : `stub_mode:false`, `model_loaded:true`, `qdrant_connected:true`, `rag_backend:qdrant`.
+
 ### Stack de base (démo rapide)
 
 ```bat
 docker compose up --build
+REM ou ./scripts/demo.sh
 ```
 
-Services démarrés : `postgres` · `redis` · `ai-service` (stub) · `backend` · `frontend`
+Services : `postgres` · `redis` · `ai-service` · `backend` · `frontend`
 
-### Stack complète (soutenance)
+### Stack complète (soutenance auth + observabilité)
 
 ```bat
-docker compose --profile auth --profile observability --profile gateway up --build
+./scripts/demo.sh soutenance
+REM équivalent : profils auth + gateway + observability + qdrant
 ```
 
-Ajoute : `keycloak` · `prometheus` · `grafana` · `otel-collector` · `gateway`
+GGUF par défaut si le fichier `.gguf` est présent (sinon stub + avertissement).
 
-> Premier lancement : téléchargement des images (~1–2 Go). Les suivants utilisent le cache Docker.
+> Premier lancement : images Docker + éventuel GGUF (~4–5 Go).
 
 ---
 
@@ -89,32 +103,81 @@ Attendu : `piiLeakCount = 0`.
 
 ---
 
-## 5. Scénario UI (10 min)
+## 5. Scénario UI (12–15 min)
 
-1. http://localhost:5173 → page **Incitation** → générer avec UUID auto
-2. Page **Chat AI** → envoyer un prompt → voir le template généré
-3. Page **Benchmark** → n=50, concurrence=5 → vérifier `piiLeakCount = 0` et latence avg < 200 ms
+Prérequis : stack up (`./scripts/demo.sh real` / `DEMO-REAL.cmd`). Vérifier **Système** (`/status`) : GGUF / Qdrant.
 
----
+### Parcours jury (plan démo réelle)
 
-## 6. Avec le modèle GGUF réel (optionnel)
+1. **Incitation** — SMS + Push → Générer → score, ton, livraisons  
+2. **Chat AI** — réponse non-stub + `inference_ms`  
+3. **RAG** — chunks (`retrieved_count` &gt; 0, backend Qdrant)  
+4. **Benchmark** — n=50, c=5 → `piiLeakCount = 0`  
+5. **Système** — pastilles GGUF vert + Qdrant connecté  
 
-```bat
-scripts\download-gguf.cmd
-```
+### Console complète (8 modules)
 
-Télécharge ~4–5 Go dans `ai-service/models/`. Ensuite :
-
-```bat
-set AI_BUILD_TARGET=gguf
-docker compose up --build ai-service
-```
-
-Vérifier : `curl -s http://localhost:8000/health` → `stub_mode: false`
+0. Connexion (`demo` / `demo`) → **Vue d’ensemble**  
+1. **Règles** → presets → Incitation  
+2. **Guardrails** — test PII  
+3. **Contexte culturel** — CRUD  
+4. **Journaux** — audit session  
 
 ---
 
-## 7. Tests
+## 6. Avec le modèle GGUF réel + Qdrant
+
+Le `.env.example` met `AI_BUILD_TARGET=gguf` et `QDRANT_ENABLED=true`. Fichier attendu :
+
+`ai-service\models\Qwen2.5-7B-Instruct-Q4_K_M.gguf` (~4–5 Go, gitignoré).
+
+Si absent :
+
+```bat
+DOWNLOAD-GGUF.cmd
+DEMO-REAL.cmd
+REM Git Bash : ./scripts/download-gguf.sh && ./scripts/demo.sh real
+```
+
+Stack complète auth + observability :
+
+```bat
+./scripts/demo.sh soutenance
+```
+
+Vérifier :
+
+```bat
+curl -s http://localhost:8000/health
+```
+
+Attendu : `"stub_mode": false`, `"model_loaded": true`, `"qdrant_connected": true`, `"rag_backend": "qdrant"`, éventuellement `"warmup_inference_ms"`.
+
+Après fine-tune LoRA (voir `ai-service/training/`) :
+
+```bat
+set MODEL_PATH=/models/loyalty-lora-Q4_K_M.gguf
+set MODEL_NAME=loyalty-lora-gguf
+docker compose --profile qdrant up -d --build ai-service
+```
+
+**Latence Pilier A (&lt;200 ms)** : validée en tests avec SLM mocké. Avec vrai 7B CPU, noter la mesure réelle dans `docs/checklist-mesures-cpu.md` (souvent &gt;200 ms) — ce n’est pas un échec Zero-PII.
+
+---
+
+## 7. Critères de validation soutenance
+
+| Check | Attendu |
+|-------|---------|
+| `/status` (UI) ou `GET /health` | GGUF vert, Qdrant connecté, `rag_backend: qdrant` |
+| Incitation multi-canaux | Template + livraisons (`SENT` / `SKIPPED`) |
+| Chat | Réponse non-stub (`stub_mode` false dans méta), `inference_ms` |
+| RAG | Chunks via similarité Qdrant (`retrieved_count` &gt; 0) |
+| Benchmark n=50 c=5 | `piiLeakCount = 0` (latence GGUF CPU peut dépasser 200 ms — documenter) |
+
+---
+
+## 8. Tests
 
 ```bat
 REM Frontend
@@ -137,17 +200,19 @@ Ou tout d'un coup :
 
 ```bat
 cd /d C:\Users\surface\OneDrive\Desktop\edgeIA
-scripts\validate-all.cmd
+./scripts/validate.sh
 ```
 
 ---
 
-## 8. Dépannage
+## 9. Dépannage
 
 | Symptôme | Action |
 |----------|--------|
 | Port déjà utilisé | `docker compose down` puis relancer |
-| `ai-service stub_mode: true` | Normal sans GGUF — lancer `scripts\download-gguf.cmd` pour le modèle réel |
+| `ai-service stub_mode: true` | Pas de `.gguf` ou `AI_BUILD_TARGET=stub` — `DOWNLOAD-GGUF.cmd` + `DEMO-REAL.cmd` |
+| Health `model_loaded: false` avec fichier présent | Image encore `stub` (pas de llama-cpp) — rebuild `AI_BUILD_TARGET=gguf` |
+| `qdrant_connected: false` | Profil `qdrant` non démarré ou `QDRANT_ENABLED=false` — `./scripts/demo.sh real` |
 | Backend `unhealthy` au démarrage | Normal — attendre ~90 s (`start_period`) ; vérifier avec `docker logs loyalty_backend` |
 | Auth 401 sur `/api/v1/incentive` | Vérifier `SPRING_PROFILES_ACTIVE=dev` dans `.env` |
 | Docker daemon crashé (EOF) | Redémarrer Docker Desktop (icône systray → Restart) |

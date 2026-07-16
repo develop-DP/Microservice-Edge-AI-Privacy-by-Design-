@@ -1,29 +1,247 @@
 {
   "greetings": {
-    "formal_fr": "Bonjour",
-    "camfranglais": "Weh, comment tu go?",
+    "fr": "Bonjour",
+    "en": "Hello",
+    "camfranglais": "Yo, ça dit quoi?",
     "pidgin": "How you dey?"
+  },
+  "style_guidelines": {
+    "fr": "Français poli, SMS court, Zero-PII.",
+    "en": "Polite English, short SMS, Zero-PII.",
+    "camfranglais": "Mboa/camfranglais: FR+EN+pidgin. Marqueurs: go, dey, weh, fit, soft, wack, bro, afta, nkap, bolot. Jamais vulgaire. Distinct du pidgin.",
+    "pidgin": "Cameroon Pidgin (base EN): dey, abeg, fit, soft, don, am. Pas de vulgarité. Distinct du camfranglais."
   },
   "sectors": {
     "RETAIL": {
-      "incentive_phrases": [
+      "fr": [
+        "Vos points fidélité sont prêts pour votre prochain achat.",
+        "Profitez de vos avantages boutique dès aujourd'hui.",
+        "Votre solde points peut réduire le montant du panier.",
+        "Passez en magasin : vos points attendent sur votre carte.",
+        "Échangez vos points contre une remise sur votre panier.",
+        "Petit rappel : votre solde boutique peut alléger la note.",
+        "Vos récompenses magasin sont disponibles maintenant."
+      ],
+      "en": [
+        "Your loyalty points are ready for your next purchase.",
+        "Use your shop rewards today before they sit idle.",
+        "Your points balance can lower your basket total.",
+        "Stop by the store — your card points are waiting.",
+        "Swap points for a discount on your next basket.",
+        "Quick reminder: shop rewards can soften the bill.",
+        "Your store perks are available right now."
+      ],
+      "camfranglais": [
         "Ton panier te rapporte des points wack!",
-        "E don do — your points don grow!",
-        "How you dey? Your points don full for shop!"
+        "Go check ton solde — les points don ready for shop.",
+        "Weh, utilise tes points avant que ça expire for magasin!",
+        "Tes points boutique dey wait — go redeem for discount!",
+        "Comment tu go? Solde points fit soft ton panier today.",
+        "On dit quoi? Tes rewards shop don ready, no waste time!",
+        "Petit deal for toi : points magasin go reduce la facture.",
+        "Weh bro, check ton card — points dey grow for retail!",
+        "Go take ton avantage boutique before e expire wack.",
+        "Tes points fidélité fit help ton next achat for shop.",
+        "Yo combi, nkap points dey wait — go soft ton panier!",
+        "Afta tu forget: go redeem tes rewards boutique today."
+      ],
+      "pidgin": [
+        "E don do — your points don grow for shop!",
+        "How you dey? Your points don full for market.",
+        "Use your loyalty points make your basket soft today.",
+        "Your shop points dey wait — go use am for discount!",
+        "No forget: your card balance fit cut market bill.",
+        "Market dey open — redeem your points make e soft.",
+        "Your retail rewards don ready, no leave am idle!",
+        "Abeg check your points — dem dey grow for shop.",
+        "Make basket soft: use loyalty points for next buy.",
+        "Shop dey call you — your points fit help today."
       ]
     },
     "HEALTH": {
-      "incentive_phrases": [
-        "Ta santé, c'est notre priorité — utilise tes points pour ta consultation.",
+      "fr": [
+        "Ta santé compte : utilise tes points pour ta prochaine visite.",
+        "Vos avantages santé sont disponibles pour un suivi simple.",
+        "Pensez à votre bien-être — vos points peuvent aider.",
+        "Vos points bien-être sont prêts pour un prochain rendez-vous.",
+        "Prenez soin de vous : échangez vos points santé bientôt.",
+        "Un petit rappel bien-être — votre solde points peut servir.",
+        "Vos récompenses santé attendent votre prochaine visite."
+      ],
+      "en": [
+        "Your health rewards are ready for your next visit.",
+        "Use your points for a simple wellness check.",
+        "Your well-being matters — redeem points when ready.",
+        "Wellness points are waiting for your next appointment.",
+        "Take care of yourself: redeem health rewards soon.",
+        "A gentle wellness nudge — your points balance can help.",
+        "Your health perks await your next visit."
+      ],
+      "camfranglais": [
+        "Ta santé, c'est le top — go use tes points for check-up.",
+        "Body fine? Tes points dey wait for la clinique.",
+        "Weh, utilise tes points santé avant que tu forget!",
+        "Go take soin de toi — points wellness dey ready for toi.",
+        "Comment body? Tes rewards santé fit help next visite.",
+        "Petit reminder : solde points santé don wait for clinic.",
+        "Weh, ta santé no joke — redeem tes points for follow-up.",
+        "Body dey? Go check tes points bien-être for la visite.",
+        "Tes points santé fit soft ton next rendez-vous wack.",
+        "On dit quoi? Wellness points ready — no leave am idle!",
+        "Yo bro, go take care — points santé dey ready for toi.",
+        "Maata body? Go redeem tes points wellness hisir."
+      ],
+      "pidgin": [
         "Your health points dey wait for you for clinic.",
-        "How body? Use your points for check-up today!"
+        "How body? Use your points for check-up today!",
+        "Make body fine — your loyalty points fit help.",
+        "Wellness rewards don ready — go redeem for visit.",
+        "Abeg take care: your health points dey wait for you.",
+        "Body matter — use loyalty points for next clinic day.",
+        "Your wellness balance fit help make visit soft.",
+        "No forget your health perks — dem dey wait for clinic.",
+        "How you dey? Redeem points make body follow-up easy.",
+        "Clinic dey open — your points fit cover small care."
       ]
     },
     "TRANSPORT": {
-      "incentive_phrases": [
-        "Voyage avec Men Travel — tes points couvrent ton billet!",
-        "United Express dey go — use your loyalty points.",
-        "Bus dey go — your points fit pay your ticket!"
+      "fr": [
+        "Vos points peuvent couvrir une partie du prochain trajet.",
+        "Voyagez plus loin grâce à vos avantages transport.",
+        "Utilisez vos points pour votre prochain billet.",
+        "Votre solde transport peut alléger le coût du voyage.",
+        "Pensez à échanger vos points avant le prochain départ.",
+        "Un rappel trajet : vos points mobilité sont disponibles.",
+        "Vos récompenses voyage attendent votre prochain ticket."
+      ],
+      "en": [
+        "Your points can cover part of your next trip.",
+        "Travel farther with your transport rewards.",
+        "Redeem points toward your next ticket.",
+        "Your transit balance can soften the fare.",
+        "Think of redeeming points before your next departure.",
+        "Trip reminder: mobility rewards are available now.",
+        "Your travel perks await your next ticket."
+      ],
+      "camfranglais": [
+        "Voyage avec tes points — le billet go soft!",
+        "Bus dey go — utilise tes points for ticket today.",
+        "Weh, tes points transport fit cover ton trajet!",
+        "Go redeem ton solde — ride go cheap for toi wack.",
+        "Comment tu go? Points mobilité dey wait for billet.",
+        "Petit tip : tes rewards transport fit soft le fare.",
+        "Weh, no miss departure — use tes points for ticket!",
+        "Trajet ready? Tes points bus fit help ton next ride.",
+        "On dit quoi? Loyalty transport don ready for voyage.",
+        "Go check ton solde — billet go soft with tes points.",
+        "Tomo dey wait — go soft le fare with tes points!",
+        "Waka easy: redeem tes rewards transport afta."
+      ],
+      "pidgin": [
+        "Bus dey go — your points fit pay your ticket!",
+        "Make journey soft — your points fit cover ride.",
+        "Your transport points dey wait for next trip.",
+        "How you dey? Redeem points make fare soft today.",
+        "Ride dey call — loyalty points fit cover small ticket.",
+        "No waste time: your travel balance don ready.",
+        "Abeg use your points — bus fare go soft for you.",
+        "Journey time — your mobility rewards dey wait.",
+        "Make trip easy: loyalty points fit help your ride.",
+        "Ticket dey wait — go redeem points before you move."
+      ]
+    },
+    "BANKING": {
+      "fr": [
+        "Vos points banque peuvent alléger vos frais de service.",
+        "Échangez votre solde fidélité contre un avantage compte.",
+        "Petit rappel : vos points financiers sont disponibles.",
+        "Vos récompenses bancaires attendent votre prochaine opération."
+      ],
+      "en": [
+        "Your bank rewards can soften service fees.",
+        "Redeem loyalty points toward an account perk.",
+        "Reminder: your financial points balance is ready.",
+        "Banking rewards await your next transaction."
+      ],
+      "camfranglais": [
+        "Tes points banque fit soft tes frais wack!",
+        "Go redeem ton solde — banking perk dey ready for toi.",
+        "Weh, check ton account rewards before e expire.",
+        "Yo bro, nkap points banque dey wait — go soft les frais."
+      ],
+      "pidgin": [
+        "Your bank points fit soft small fees today.",
+        "Redeem loyalty make account perk ready.",
+        "Abeg check banking rewards — dem dey wait."
+      ]
+    },
+    "TELCO": {
+      "fr": [
+        "Vos points opérateur peuvent booster votre forfait data.",
+        "Échangez vos avantages télécom dès aujourd'hui.",
+        "Votre solde mobilité peut alléger le prochain rechargement."
+      ],
+      "en": [
+        "Your telco points can boost your data plan.",
+        "Redeem telecom rewards today.",
+        "Your mobility balance can soften the next top-up."
+      ],
+      "camfranglais": [
+        "Tes points telco fit add data for toi wack!",
+        "Go recharge soft — loyalty telco dey wait.",
+        "Weh, utilise tes rewards réseau before expire.",
+        "Comot data stress — go redeem tes points réseau today."
+      ],
+      "pidgin": [
+        "Your telco points fit add data today.",
+        "Make recharge soft — redeem telecom rewards.",
+        "Network perk dey wait — no leave am idle."
+      ]
+    },
+    "EDUCATION": {
+      "fr": [
+        "Vos points formation peuvent soutenir la prochaine inscription.",
+        "Échangez vos avantages éducation pour un module utile.",
+        "Petit rappel apprentissage : votre solde points est prêt."
+      ],
+      "en": [
+        "Your learning points can support the next enrollment.",
+        "Redeem education rewards for a useful module.",
+        "Learning reminder: your points balance is ready."
+      ],
+      "camfranglais": [
+        "Tes points école fit help ton inscription wack!",
+        "Go redeem education perk — module dey wait for toi.",
+        "Weh, learn soft with tes loyalty points.",
+        "School dey call — go use tes points formation afta."
+      ],
+      "pidgin": [
+        "Your school points fit help next registration.",
+        "Redeem education perk make lesson soft.",
+        "Learn dey call — loyalty points dey wait."
+      ]
+    },
+    "HOSPITALITY": {
+      "fr": [
+        "Vos points séjour peuvent alléger la prochaine réservation.",
+        "Échangez vos avantages hospitalité pour un meilleur accueil.",
+        "Petit rappel voyage : vos récompenses hôtel sont disponibles."
+      ],
+      "en": [
+        "Your stay points can soften the next booking.",
+        "Redeem hospitality rewards for a warmer welcome.",
+        "Travel reminder: hotel perks are available now."
+      ],
+      "camfranglais": [
+        "Tes points hotel fit soft ton booking wack!",
+        "Go redeem hospitality perk — welcome dey better.",
+        "Weh, check tes rewards séjour before e expire.",
+        "Piol ready? Go soft ton booking with tes points."
+      ],
+      "pidgin": [
+        "Your hotel points fit soft next booking.",
+        "Redeem hospitality make welcome sweet.",
+        "Stay dey call — loyalty perks dey wait."
       ]
     }
   },

@@ -39,6 +39,37 @@ def test_generate_stub_without_model():
     assert "[NOM_SECTEUR]" in data["text"]
 
 
+def test_generate_stub_pidgin():
+    response = client.post(
+        "/generate",
+        json={
+            "prompt": "Langue: pidgin\nSecteur cible: RETAIL\nloyalty incentive",
+            "max_tokens": 50,
+            "temperature": 0.2,
+        },
+    )
+    assert response.status_code == 200
+    text = response.json()["text"]
+    assert "[CIVILITE]" in text
+    assert "[SOLDE_POINTS]" in text
+    assert "dey wait" in text or "Make e soft" in text
+
+
+def test_generate_stub_camfranglais_health():
+    response = client.post(
+        "/generate",
+        json={
+            "prompt": "Langue: camfranglais\nSecteur cible: HEALTH\nsanté points",
+            "max_tokens": 50,
+            "temperature": 0.2,
+        },
+    )
+    assert response.status_code == 200
+    text = response.json()["text"]
+    assert "[NOM_SECTEUR]" in text
+    assert "body fine" in text.lower() or "dey ready" in text.lower()
+
+
 def test_rag_query_returns_chunks():
     response = client.post(
         "/rag/query",
@@ -53,6 +84,28 @@ def test_rag_query_returns_chunks():
     data = response.json()
     assert data["retrieved_count"] >= 1
     assert len(data["context_chunks"]) >= 1
+    # Pas de mélange fr/en : chunks camfranglais du lexique
+    joined = " ".join(data["context_chunks"]).lower()
+    assert "wack" in joined or "go check" in joined or "weh" in joined
+
+
+def test_rag_query_pidgin_filters_language():
+    response = client.post(
+        "/rag/query",
+        json={
+            "query": "loyalty points shop",
+            "sector": "RETAIL",
+            "language_code": "pidgin",
+            "top_k": 3,
+        },
+    )
+    assert response.status_code == 200
+    chunks = response.json()["context_chunks"]
+    assert len(chunks) >= 1
+    joined = " ".join(chunks).lower()
+    assert "don" in joined or "dey" in joined or "fit" in joined
+    # Phrases FR typiques absentes du panier pidgin
+    assert "vos points fidélité" not in joined
 
 
 def test_health_endpoint():
@@ -63,3 +116,60 @@ def test_health_endpoint():
     assert "model_loaded" in data
     assert "stub_mode" in data
     assert "rag_backend" in data
+    assert "n_threads" in data
+    assert isinstance(data["n_threads"], int)
+
+
+def test_build_chat_prompt_chatml():
+    from app.services.inference import build_chat_prompt
+
+    prompt = build_chat_prompt(
+        [{"role": "user", "content": "SMS retail"}],
+        rag_context="- exemple points",
+        language_code="pidgin",
+    )
+    assert "<|im_start|>system" in prompt
+    assert "<|im_start|>user" in prompt
+    assert "<|im_start|>assistant" in prompt
+    assert "Langue: pidgin" in prompt
+    assert "[CIVILITE]" in prompt
+
+
+def test_build_chat_prompt_includes_user_profile():
+    from app.services.inference import build_chat_prompt
+
+    prompt = build_chat_prompt(
+        [{"role": "user", "content": "SMS retail"}],
+        language_code="fr",
+        user_profile="segment=AT_RISK, solde=HIGH, recence=LAPSED",
+    )
+    assert "Profil (Zero-PII): segment=AT_RISK" in prompt
+    assert "solde=HIGH" in prompt
+    assert "Adapte le ton" in prompt
+
+
+def test_build_chat_prompt_omits_profile_when_blank():
+    from app.services.inference import build_chat_prompt
+
+    prompt = build_chat_prompt(
+        [{"role": "user", "content": "SMS retail"}],
+        language_code="fr",
+        user_profile="   ",
+    )
+    assert "Profil (Zero-PII)" not in prompt
+
+
+def test_chat_completion_accepts_user_profile():
+    response = client.post(
+        "/v1/chat/completions",
+        json={
+            "messages": [{"role": "user", "content": "retail loyalty incentive"}],
+            "sector": "RETAIL",
+            "language_code": "fr",
+            "user_profile": "segment=VIP, solde=HIGH",
+            "stream": False,
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["choices"][0]["message"]["content"]

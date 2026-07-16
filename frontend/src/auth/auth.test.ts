@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { getAuthConfig, authHeaders, clearTokens } from '@/auth/auth'
+import {
+  getAuthConfig,
+  authHeaders,
+  clearTokens,
+  isAuthenticated,
+  loginWithPassword,
+} from '@/auth/auth'
 
 describe('smoke — auth helpers', () => {
   it('expose une config Keycloak par défaut', () => {
@@ -12,5 +18,14 @@ describe('smoke — auth helpers', () => {
   it('authHeaders vide sans token', () => {
     clearTokens()
     expect(authHeaders()).toEqual({})
+  })
+
+  it('session démo locale quand auth désactivée', async () => {
+    clearTokens()
+    if (getAuthConfig().enabled) return
+    await loginWithPassword('demo', 'demo')
+    expect(isAuthenticated()).toBe(true)
+    clearTokens()
+    expect(isAuthenticated()).toBe(false)
   })
 })

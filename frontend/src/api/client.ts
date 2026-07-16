@@ -12,6 +12,11 @@ import type {
   BackendHealthResponse,
   RagQueryRequest,
   RagQueryResponse,
+  CulturalContextRequest,
+  CulturalContextResponse,
+  ScoringConfigResponse,
+  GuardrailConfigResponse,
+  GuardrailCheckResponse,
 } from '@/types/api'
 
 const API_BASE = '/api/v1'
@@ -42,7 +47,7 @@ export function formatApiError(status: number, body: string): string {
   }
 
   if (status === 401) {
-    return 'Authentification requise — connectez-vous via la barre JWT (profil prod / soutenance).'
+    return 'Authentification requise — reconnectez-vous via /login (Keycloak ou session démo).'
   }
   if (status === 403) {
     return 'Accès refusé — jeton invalide ou droits insuffisants.'
@@ -102,6 +107,73 @@ export async function runBenchmark(
 export async function fetchBackendHealth(): Promise<BackendHealthResponse> {
   const res = await fetch('/actuator/health', { headers: authHeaders() })
   return handleResponse<BackendHealthResponse>(res)
+}
+
+export async function listCulturalEvents(opts?: {
+  activeOnly?: boolean
+  region?: string
+}): Promise<CulturalContextResponse[]> {
+  const params = new URLSearchParams()
+  if (opts?.activeOnly) params.set('activeOnly', 'true')
+  if (opts?.region) params.set('region', opts.region)
+  const qs = params.toString()
+  const res = await fetch(`${API_BASE}/cultural-events${qs ? `?${qs}` : ''}`, {
+    headers: authHeaders(),
+  })
+  return handleResponse<CulturalContextResponse[]>(res)
+}
+
+export async function createCulturalEvent(
+  payload: CulturalContextRequest,
+): Promise<CulturalContextResponse> {
+  const res = await fetch(`${API_BASE}/cultural-events`, {
+    method: 'POST',
+    headers: jsonHeaders(),
+    body: JSON.stringify(payload),
+  })
+  return handleResponse<CulturalContextResponse>(res)
+}
+
+export async function updateCulturalEvent(
+  id: number,
+  payload: CulturalContextRequest,
+): Promise<CulturalContextResponse> {
+  const res = await fetch(`${API_BASE}/cultural-events/${id}`, {
+    method: 'PUT',
+    headers: jsonHeaders(),
+    body: JSON.stringify(payload),
+  })
+  return handleResponse<CulturalContextResponse>(res)
+}
+
+export async function deleteCulturalEvent(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/cultural-events/${id}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  })
+  if (!res.ok) {
+    const text = await res.text().catch(() => res.statusText)
+    throw new Error(formatApiError(res.status, text || res.statusText))
+  }
+}
+
+export async function fetchScoringConfig(): Promise<ScoringConfigResponse> {
+  const res = await fetch(`${API_BASE}/config/scoring`, { headers: authHeaders() })
+  return handleResponse<ScoringConfigResponse>(res)
+}
+
+export async function fetchGuardrailConfig(): Promise<GuardrailConfigResponse> {
+  const res = await fetch(`${API_BASE}/guardrails/config`, { headers: authHeaders() })
+  return handleResponse<GuardrailConfigResponse>(res)
+}
+
+export async function checkGuardrail(text: string): Promise<GuardrailCheckResponse> {
+  const res = await fetch(`${API_BASE}/guardrails/check`, {
+    method: 'POST',
+    headers: jsonHeaders(),
+    body: JSON.stringify({ text }),
+  })
+  return handleResponse<GuardrailCheckResponse>(res)
 }
 
 // ── AI Service (Membre C) ──────────────────────────────────────────────────

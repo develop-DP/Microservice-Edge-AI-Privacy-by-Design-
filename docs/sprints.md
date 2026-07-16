@@ -17,10 +17,10 @@
 |----|----------|--------|-------------------|
 | **S0** | Monorepo A/B/C + Compose + docs | **FAIT** | `README.md`, `docker-compose.yml`, `docs/` |
 | **S1** | Backend B — Zero-PII, pipeline, Postgres/Flyway/Redis | **FAIT** | `backend-service/` + tests Pilier B/C/D |
-| **S2** | AI C — GGUF/stub, RAG, guardrails, `/generate` `/rag` `/v1/chat` | **PARTIEL** | Code OK ; **fichier `.gguf` absent** |
+| **S2** | AI C — GGUF/stub, RAG, guardrails, `/generate` `/rag` `/v1/chat` | **PARTIEL** | Code + optimisations OK ; **preuve** health GGUF sur machine utilisateur |
 | **S3** | Frontend A — Incitation / Chat / Benchmark + auth UI | **FAIT** | `frontend/src/pages/*`, `auth/` |
 | **S4** | Intégration — observabilité, gateway, Keycloak, Qdrant | **FAIT** | profils Compose `auth` `gateway` `observability` `qdrant` |
-| **S5** | Qualité — CI, JaCoCo ≥70 %, Vitest, pytest, SSE bout-en-bout UI | **PARTIEL** | Correctifs PII/Testcontainers dans le code ; **re-run `RELANCER-VALIDATE.cmd`** (GPO agent) |
+| **S5** | Qualité — CI, JaCoCo ≥70 %, Vitest, pytest, SSE bout-en-bout UI | **PARTIEL** | Correctifs PII/Testcontainers dans le code ; **re-run `./scripts/validate.sh`** (GPO agent) |
 | **S6** | Soutenance — scénario, mesures CPU, rapport/slides | **PARTIEL** | Runbook + brouillon rapport + notes orateur OK ; **mesures + GGUF + Docker manuel** |
 
 ---
@@ -34,7 +34,7 @@
 | `frontend/` React Vite | FAIT | `frontend/package.json` |
 | `docker-compose.yml` + `.env.example` | FAIT | racine |
 | Lexique culturel unique | FAIT | `ai-service/data/cultural_lexicon.json` |
-| Cleanup miroirs `edgeAI/` / `backend/` | FAIT (script) | `scripts/cleanup-legacy.cmd` (REM, plus de `#`) ; lancer si résidu |
+| Cleanup miroirs `edgeAI/` / `backend/` | FAIT | dossiers legacy retirés |
 
 ## S1 — Membre B (backend)
 
@@ -58,7 +58,9 @@
 | Streaming SSE `stream=true` + `edgeia.meta` | FAIT | `chat.py`, `test_chat.py` |
 | RAG lexique + Qdrant optionnel | FAIT | `rag.py`, `docs/rag-qdrant.md` |
 | Docker targets `stub` / `gguf` | FAIT | `ai-service/Dockerfile` |
-| Fichier `.gguf` local | **BLOQUÉ** | téléchargement HF ~5 Go — utilisateur |
+| Optimisation inference (ChatML, warm-up, threads auto) | FAIT | `inference.py`, `/health` |
+| Pipeline LoRA (dataset + train + export doc) | FAIT | `ai-service/training/` |
+| Fichier `.gguf` local + health `stub_mode:false` | **PARTIEL** | utilisateur (gitignoré) ; défaut compose = `gguf` |
 
 ## S3 — Membre A (frontend)
 
@@ -84,10 +86,10 @@
 | Livrable | Statut | Preuve |
 |----------|--------|--------|
 | CI GitHub Actions (mvn / pytest / vitest) | FAIT | `.github/workflows/ci.yml` |
-| `scripts/validate-all.cmd` | FAIT | `scripts/` |
-| Exécution locale `mvn verify` / `npm test` / `pytest` | **BLOQUÉ** | Shell agent = GPO ; utilisateur → `RELANCER-VALIDATE.cmd` |
+| `scripts/validate.sh` | FAIT | `scripts/` |
+| Exécution locale `mvn verify` / `npm test` / `pytest` | **BLOQUÉ** | Shell agent = GPO ; utilisateur → `./scripts/validate.sh` |
 | Correctifs validate (PII +237, Testcontainers public) | FAIT (code) | `guardrails.py` + `application.properties` + `TestcontainersConfiguration` |
-| Pipeline Docker démarré | **BLOQUÉ** | `DEMO-STACK.cmd` / `LANCER-PIPELINE.cmd` (Docker Desktop requis) |
+| Pipeline Docker démarré | **BLOQUÉ** | `./scripts/demo.sh` (Docker Desktop requis) |
 
 ## S6 — Livrables académiques & démo
 
@@ -99,9 +101,10 @@
 | Brouillon rapport (contenu) | FAIT (draft) | `docs/rapport-pfe-draft.md` |
 | Outline slides soutenance | FAIT | `docs/soutenance-slides-outline.md` |
 | Notes orateur slide-by-slide | FAIT | `docs/soutenance-speaker-notes.md` |
-| Checklist mesures CPU | PARTIEL | `docs/checklist-mesures-cpu.md` **structure OK, chiffres vides** |
-| Script download GGUF | FAIT (script) | `scripts/download-gguf.cmd` — **fichier modèle BLOQUÉ utilisateur** |
-| Captures / preuves latence GGUF | **BLOQUÉ** | nécessite stack + modèle |
+| Checklist mesures CPU | PARTIEL | `docs/checklist-mesures-cpu.md` **template OK, chiffres à remplir** |
+| Script download GGUF | FAIT | `scripts/download-gguf.sh` |
+| Guide validate / démo | FAIT | `docs/validate-demo-guide.md` |
+| Captures / preuves latence GGUF | **BLOQUÉ** | nécessite stack + modèle sur machine |
 
 ---
 
@@ -110,4 +113,4 @@
 **Code S0–S4 + docs/scripts S6 enrichis.**  
 Reste **hors agent** : validate vert prouvé, Docker Desktop, GGUF, mesures CPU, remote GitHub pushable.
 
-Ordre double-clic : `RELANCER-VALIDATE.cmd` → `DEMO-STACK.cmd` → (`download-gguf` / `DEMO-SOUTENANCE`) → `COMMIT-PUSH.cmd`.
+Ordre : `./scripts/validate.sh` → `./scripts/demo.sh` → (`download-gguf` / `demo.sh soutenance`) → commit/push.

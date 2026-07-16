@@ -10,11 +10,19 @@ import re
 from pathlib import Path
 
 from app.config import settings
+from app.services.language_style import glossary_rag_chunks, normalize_lang
 
 logger = logging.getLogger(__name__)
 
 _chunks: list[dict] | None = None
 _EMBED_DIM = 64
+
+# Codes CDC alignés (frontend + backend IncentiveRequest)
+_KNOWN_LANGS = frozenset({"fr", "en", "camfranglais", "pidgin"})
+
+
+def _normalize_lang(language_code: str | None) -> str:
+    return normalize_lang(language_code)
 
 
 def _load_lexicon_chunks() -> list[dict]:
@@ -37,20 +45,55 @@ def _load_lexicon_chunks() -> list[dict]:
         return _chunks
 
     for sector, payload in (data.get("sectors") or {}).items():
-        for phrase in payload.get("incentive_phrases") or []:
-            chunks.append(
-                {
-                    "text": phrase,
-                    "sector": sector.upper(),
-                    "kind": "incentive",
-                }
-            )
+        if not isinstance(payload, dict):
+            continue
+        # Nouveau format: sectors.RETAIL.fr / .en / .camfranglais / .pidgin → listes
+        # Ancien format (compat): sectors.RETAIL.incentive_phrases → liste mixte
+        if "incentive_phrases" in payload and isinstance(payload["incentive_phrases"], list):
+            for phrase in payload["incentive_phrases"]:
+                chunks.append(
+                    {
+                        "text": phrase,
+                        "sector": sector.upper(),
+                        "kind": "incentive",
+                        "language": "*",
+                    }
+                )
+        else:
+            for lang, phrases in payload.items():
+                if not isinstance(phrases, list):
+                    continue
+                lang_key = lang.strip().lower()
+                for phrase in phrases:
+                    chunks.append(
+                        {
+                            "text": phrase,
+                            "sector": sector.upper(),
+                            "kind": "incentive",
+                            "language": lang_key,
+                        }
+                    )
 
     for tone, phrase in (data.get("tones") or {}).items():
-        chunks.append({"text": f"[{tone}] {phrase}", "sector": "*", "kind": "tone"})
+        chunks.append(
+            {
+                "text": f"[{tone}] {phrase}",
+                "sector": "*",
+                "kind": "tone",
+                "language": "*",
+            }
+        )
 
     for key, phrase in (data.get("greetings") or {}).items():
-        chunks.append({"text": f"{key}: {phrase}", "sector": "*", "kind": "greeting"})
+        lang = key.strip().lower() if key.strip().lower() in _KNOWN_LANGS else "*"
+        chunks.append(
+            {
+                "text": phrase if lang != "*" else f"{key}: {phrase}",
+                "sector": "*",
+                "kind": "greeting",
+                "language": lang,
+            }
+        )
 
     for event, meta in (data.get("calendar_modifiers") or {}).items():
         chunks.append(
@@ -59,18 +102,49 @@ def _load_lexicon_chunks() -> list[dict]:
                 f"boost={meta.get('liquidity_boost')}",
                 "sector": "*",
                 "kind": "calendar",
+                "language": "*",
             }
         )
+
+    for lang, guide in (data.get("style_guidelines") or {}).items():
+        lang_key = lang.strip().lower()
+        if lang_key not in _KNOWN_LANGS:
+            continue
+        chunks.append(
+            {
+                "text": f"Style {lang_key}: {guide}",
+                "sector": "*",
+                "kind": "style",
+                "language": lang_key,
+            }
+        )
+
+    chunks.extend(glossary_rag_chunks())
 
     _chunks = chunks
     logger.info("RAG lexique chargé: %d chunks", len(chunks))
     return _chunks
 
 
+def _lang_match(chunk: dict, language_code: str) -> bool:
+    """True si le chunk est utilisable pour la langue demandée (pas de mélange fort)."""
+    lang = _normalize_lang(language_code)
+    chunk_lang = (chunk.get("language") or "*").lower()
+    if chunk_lang == "*":
+        return True
+    return chunk_lang == lang
+
+
 def _score(chunk: dict, query: str, sector: str, language_code: str) -> float:
+    if not _lang_match(chunk, language_code):
+        return -1.0
+
     text = chunk["text"].lower()
     q = query.lower()
     score = 0.0
+    lang = _normalize_lang(language_code)
+    chunk_lang = (chunk.get("language") or "*").lower()
+
     for token in re.findall(r"[a-zA-Zàâäéèêëïîôùûüç0-9_]+", q):
         if len(token) < 3:
             continue
@@ -78,10 +152,15 @@ def _score(chunk: dict, query: str, sector: str, language_code: str) -> float:
             score += 1.0
     if chunk["sector"] == sector.upper():
         score += 2.5
-    if language_code and language_code.lower() in text:
-        score += 1.5
+    # Priorité forte à la langue demandée (chunks tagués, pas substring dans le texte)
+    if chunk_lang == lang:
+        score += 5.0
+    elif chunk_lang == "*":
+        score += 0.25
     if chunk["kind"] == "incentive" and sector.upper() == chunk["sector"]:
         score += 1.0
+    if chunk["kind"] == "incentive" and chunk_lang == lang:
+        score += 1.5
     return score
 
 
@@ -89,14 +168,32 @@ def query_local(text: str, sector: str, language_code: str, top_k: int = 3) -> l
     chunks = _load_lexicon_chunks()
     if not chunks:
         return []
+    lang = _normalize_lang(language_code)
     ranked = sorted(
         chunks,
-        key=lambda c: _score(c, text, sector, language_code),
+        key=lambda c: _score(c, text, sector, lang),
         reverse=True,
     )
-    selected = [c["text"] for c in ranked[: max(1, top_k)] if _score(c, text, sector, language_code) > 0]
+    selected = [
+        c["text"]
+        for c in ranked[: max(1, top_k)]
+        if _score(c, text, sector, lang) > 0
+    ]
     if not selected:
-        selected = [c["text"] for c in chunks if c["sector"] == sector.upper()][:top_k]
+        # Fallback: incentives du secteur + langue exacte uniquement
+        selected = [
+            c["text"]
+            for c in chunks
+            if c["sector"] == sector.upper()
+            and c.get("kind") == "incentive"
+            and (c.get("language") or "").lower() == lang
+        ][:top_k]
+    if not selected:
+        selected = [
+            c["text"]
+            for c in chunks
+            if c["sector"] == sector.upper() and _lang_match(c, lang)
+        ][:top_k]
     return selected[:top_k]
 
 
@@ -124,13 +221,22 @@ def _qdrant_client():
     return QdrantClient(host=settings.qdrant_host, port=settings.qdrant_port)
 
 
+def qdrant_wanted() -> bool:
+    """True si Qdrant doit être utilisé (activé et hors stub/nodocker forcé)."""
+    return bool(settings.qdrant_enabled) and not settings.stub_mode_force
+
+
 def ensure_qdrant_index() -> int:
     """
     Crée la collection et indexe le lexique culturel (embeddings hash).
-    Appelé au démarrage si QDRANT_ENABLED=true.
-    Retourne le nombre de points upsertés (0 si désactivé / erreur).
+    Appelé au démarrage si QDRANT_ENABLED=true (sauf STUB_MODE_FORCE).
+    Retourne le nombre de points upsertés (0 si désactivé / stub / erreur).
     """
-    if not settings.qdrant_enabled:
+    if not qdrant_wanted():
+        if settings.stub_mode_force and settings.qdrant_enabled:
+            logger.info(
+                "Qdrant ignoré (STUB_MODE_FORCE) — RAG lexicon-local intentionnel"
+            )
         return 0
     try:
         from qdrant_client.http import models as qm
@@ -158,12 +264,14 @@ def ensure_qdrant_index() -> int:
 
         points = []
         for i, chunk in enumerate(chunks):
+            lang = chunk.get("language") or "*"
             payload = {
                 "text": chunk["text"],
                 "sector": chunk["sector"],
                 "kind": chunk["kind"],
+                "language": lang,
             }
-            enriched = f"sector:{chunk['sector']} {chunk['text']}"
+            enriched = f"sector:{chunk['sector']} language:{lang} {chunk['text']}"
             points.append(
                 qm.PointStruct(
                     id=i,
@@ -180,21 +288,32 @@ def ensure_qdrant_index() -> int:
 
 
 def query_qdrant(text: str, sector: str, language_code: str, top_k: int = 3) -> list[str]:
-    if not settings.qdrant_enabled:
+    if not qdrant_wanted():
         return []
 
+    lang = _normalize_lang(language_code)
+
     # Chemin LlamaIndex + HuggingFace (image gguf / requirements-full) si dispo
-    llama_hits = _query_qdrant_llamaindex(text, sector, language_code, top_k)
+    llama_hits = _query_qdrant_llamaindex(text, sector, lang, top_k)
     if llama_hits:
         return llama_hits
 
     # Chemin embeddings hash (toujours si qdrant-client présent)
     try:
+        from qdrant_client.http import models as qm
+
         client = _qdrant_client()
-        enriched = f"sector:{sector} language:{language_code} {text}"
+        enriched = f"sector:{sector} language:{lang} {text}"
+        # Filtre dur langue: exact match OU language=* (tones/calendar)
         hits = client.search(
             collection_name=settings.qdrant_collection,
             query_vector=embed_text(enriched),
+            query_filter=qm.Filter(
+                should=[
+                    qm.FieldCondition(key="language", match=qm.MatchValue(value=lang)),
+                    qm.FieldCondition(key="language", match=qm.MatchValue(value="*")),
+                ]
+            ),
             limit=max(1, top_k),
             with_payload=True,
         )
@@ -255,7 +374,7 @@ def _query_qdrant_llamaindex(
 
 
 def query(text: str, sector: str, language_code: str, top_k: int = 3) -> list[str]:
-    if settings.qdrant_enabled:
+    if qdrant_wanted():
         remote = query_qdrant(text, sector, language_code, top_k)
         if remote:
             return remote
@@ -263,7 +382,7 @@ def query(text: str, sector: str, language_code: str, top_k: int = 3) -> list[st
 
 
 def is_connected() -> bool:
-    if not settings.qdrant_enabled:
+    if not qdrant_wanted():
         return bool(_load_lexicon_chunks())
     try:
         _qdrant_client().get_collections()
@@ -273,6 +392,6 @@ def is_connected() -> bool:
 
 
 def backend_name() -> str:
-    if settings.qdrant_enabled and is_connected():
+    if qdrant_wanted() and is_connected():
         return "qdrant"
     return "lexicon-local"

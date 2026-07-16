@@ -1,0 +1,9 @@
+# docker-compose override — frontend prebuilt seulement
+# Utilisé par START.cmd quand dist/ est présent mais pas le JAR Maven.
+
+services:
+
+  frontend:
+    build:
+      dockerfile: Dockerfile.prebuilt
+    image: edgeia-frontend:prebuilt
