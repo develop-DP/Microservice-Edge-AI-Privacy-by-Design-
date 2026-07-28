@@ -1,12 +1,19 @@
 package com.loyaltyswitch.edgeAI.service;
 
 import com.loyaltyswitch.edgeAI.api.dto.IncentiveRequest;
+import com.loyaltyswitch.edgeAI.domain.model.AvailabilityWindow;
+import com.loyaltyswitch.edgeAI.domain.model.AvgBasketTier;
 import com.loyaltyswitch.edgeAI.domain.model.BalanceTier;
 import com.loyaltyswitch.edgeAI.domain.model.Channel;
+import com.loyaltyswitch.edgeAI.domain.model.DeviceType;
 import com.loyaltyswitch.edgeAI.domain.model.Engagement;
 import com.loyaltyswitch.edgeAI.domain.model.LifecycleSegment;
+import com.loyaltyswitch.edgeAI.domain.model.PastPurchasesBucket;
+import com.loyaltyswitch.edgeAI.domain.model.Persona;
 import com.loyaltyswitch.edgeAI.domain.model.Recency;
+import com.loyaltyswitch.edgeAI.domain.model.RewardTypePreference;
 import com.loyaltyswitch.edgeAI.domain.model.Sector;
+import com.loyaltyswitch.edgeAI.domain.model.TimeOfDayBucket;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,6 +66,44 @@ class UserProfileDescriptorTest {
         // Jamais l'UUID ni la valeur brute des points
         assertThat(profile).doesNotContain("550e8400", "1234");
         assertThat(profile).contains("segment=DORMANT", "solde=HIGH");
+    }
+
+    @Test
+    void describe_includesExtendedZeroPiiTags() {
+        IncentiveRequest request = base();
+        request.setAvailablePoints(0);
+        request.setPersona(Persona.COMMERCANT);
+        request.setPastPurchasesBucket(PastPurchasesBucket.MID_4_10);
+        request.setAvgBasketTier(AvgBasketTier.LOW);
+        request.setTimeOfDayBucket(TimeOfDayBucket.EVENING);
+        request.setRewardTypePreference(RewardTypePreference.CASHBACK);
+        request.setAvailabilityWindow(AvailabilityWindow.BUSINESS_HOURS);
+        request.setDeviceType(DeviceType.SMARTPHONE);
+        request.setDaysSinceLastRedeem(42);
+
+        String profile = UserProfileDescriptor.describe(request);
+        assertThat(profile).contains(
+                "persona=COMMERCANT",
+                "achats=MID_4_10",
+                "panier=LOW",
+                "horaire=EVENING",
+                "reward=CASHBACK",
+                "dispo=BUSINESS_HOURS",
+                "device=SMARTPHONE",
+                "redeem_j=42"
+        );
+        assertThat(profile).doesNotContain("550e8400");
+    }
+
+    @Test
+    void describe_skipsNaPersonaAndNaReward() {
+        IncentiveRequest request = base();
+        request.setAvailablePoints(0);
+        request.setPersona(Persona.NA);
+        request.setRewardTypePreference(RewardTypePreference.NA);
+        request.setDeviceType(DeviceType.NA);
+
+        assertThat(UserProfileDescriptor.describe(request)).isEmpty();
     }
 
     @Test

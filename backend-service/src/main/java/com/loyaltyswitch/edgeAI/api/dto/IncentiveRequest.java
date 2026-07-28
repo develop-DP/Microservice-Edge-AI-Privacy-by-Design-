@@ -1,13 +1,22 @@
 package com.loyaltyswitch.edgeAI.api.dto;
 
 import com.loyaltyswitch.edgeAI.domain.model.AgeBucket;
+import com.loyaltyswitch.edgeAI.domain.model.AvailabilityWindow;
+import com.loyaltyswitch.edgeAI.domain.model.AvgBasketTier;
 import com.loyaltyswitch.edgeAI.domain.model.BalanceTier;
 import com.loyaltyswitch.edgeAI.domain.model.Channel;
+import com.loyaltyswitch.edgeAI.domain.model.DeviceType;
 import com.loyaltyswitch.edgeAI.domain.model.Engagement;
 import com.loyaltyswitch.edgeAI.domain.model.LifecycleSegment;
+import com.loyaltyswitch.edgeAI.domain.model.PastPurchasesBucket;
+import com.loyaltyswitch.edgeAI.domain.model.Persona;
 import com.loyaltyswitch.edgeAI.domain.model.Recency;
+import com.loyaltyswitch.edgeAI.domain.model.RewardTypePreference;
 import com.loyaltyswitch.edgeAI.domain.model.Sector;
 import com.loyaltyswitch.edgeAI.domain.model.Sex;
+import com.loyaltyswitch.edgeAI.domain.model.TimeOfDayBucket;
+import com.loyaltyswitch.edgeAI.domain.model.TontineFreq;
+import com.loyaltyswitch.edgeAI.domain.model.TontinePhase;
 import jakarta.validation.constraints.*;
 import lombok.Data;
 
@@ -77,4 +86,43 @@ public class IncentiveRequest {
 
     /** Tranche d'âge en bucket : AGE_18_25, AGE_26_35, AGE_36_50, AGE_50_PLUS ou NA. */
     private AgeBucket ageBucket = AgeBucket.NA;
+
+    // ── Tontine Zero-PII (optionnel) — jamais de nom / quartier ───────────────
+
+    /** Membre d'une tontine (njangi). */
+    private Boolean tontineMember;
+
+    /** Jour de cotisation 0=lundi … 6=dimanche. */
+    @Min(0) @Max(6)
+    private Integer tontineDow;
+
+    /** Jours jusqu'à la prochaine cotisation (0–14). */
+    @Min(0) @Max(14)
+    private Integer daysToNextTontine;
+
+    /** Phase : COTISATION | NEUTRE | POST_PAYOUT. */
+    private TontinePhase tontinePhase;
+
+    /** Fréquence : HEBDO | MENSUEL. */
+    private TontineFreq tontineFreq;
+
+    // ── Signaux étendus Zero-PII (Privacy-by-Design MD) ───────────────────────
+
+    private Persona persona = Persona.NA;
+
+    private PastPurchasesBucket pastPurchasesBucket;
+
+    private AvgBasketTier avgBasketTier;
+
+    private TimeOfDayBucket timeOfDayBucket;
+
+    private RewardTypePreference rewardTypePreference = RewardTypePreference.NA;
+
+    private AvailabilityWindow availabilityWindow;
+
+    private DeviceType deviceType = DeviceType.NA;
+
+    /** Jours depuis dernière redemption (0–365), null = inconnu. */
+    @Min(0) @Max(365)
+    private Integer daysSinceLastRedeem;
 }

@@ -1,13 +1,22 @@
 import type {
   AgeBucket,
+  AvailabilityWindow,
+  AvgBasketTier,
   BalanceTier,
   Channel,
+  DeviceType,
   Engagement,
   LanguageCode,
   LifecycleSegment,
+  PastPurchasesBucket,
+  Persona,
   Recency,
+  RewardTypePreference,
   Sector,
   Sex,
+  TimeOfDayBucket,
+  TontineFreq,
+  TontinePhase,
 } from '@/types/api'
 
 export const SECTORS: Sector[] = [
@@ -48,9 +57,23 @@ export const DELIVERY_STATUS_LABELS: Record<string, string> = {
 
 export const EVENT_LABELS: Record<string, string> = {
   PAYDAY: 'Jour de paie',
-  TONTINE: 'Tontine',
+  FESTIVAL: 'Fête (Noël, Tabaski…)',
   MARKET_DAY: 'Jour de marché',
+  TONTINE: 'Tontine (cotisation)',
   FUNERAL: 'Deuil / funérailles',
+}
+
+export const TONTINE_PHASES: TontinePhase[] = ['COTISATION', 'NEUTRE', 'POST_PAYOUT']
+export const TONTINE_PHASE_LABELS: Record<TontinePhase, string> = {
+  COTISATION: 'Cotisation (liquidité ↓)',
+  NEUTRE: 'Neutre',
+  POST_PAYOUT: 'Post-payout',
+}
+
+export const TONTINE_FREQS: TontineFreq[] = ['HEBDO', 'MENSUEL']
+export const TONTINE_FREQ_LABELS: Record<TontineFreq, string> = {
+  HEBDO: 'Hebdomadaire',
+  MENSUEL: 'Mensuelle',
 }
 
 export const LANGUAGES: { code: LanguageCode; label: string }[] = [
@@ -131,6 +154,96 @@ export const AGE_BUCKET_LABELS: Record<AgeBucket, string> = {
   AGE_26_35: '26-35 ans',
   AGE_36_50: '36-50 ans',
   AGE_50_PLUS: '50 ans et +',
+}
+
+// ── Signaux étendus Zero-PII (Privacy-by-Design) ────────────────────────────
+
+export const PERSONAS: Persona[] = [
+  'NA',
+  'JEUNE_URBAIN',
+  'MERE_FAMILLE',
+  'COMMERCANT',
+  'SALARIE',
+]
+
+export const PERSONA_LABELS: Record<Persona, string> = {
+  NA: 'Non précisé',
+  JEUNE_URBAIN: 'Jeune urbain',
+  MERE_FAMILLE: 'Mère de famille',
+  COMMERCANT: 'Commerçant',
+  SALARIE: 'Salarié',
+}
+
+export const PAST_PURCHASES_BUCKETS: PastPurchasesBucket[] = [
+  'NONE',
+  'LOW_1_3',
+  'MID_4_10',
+  'HIGH_11_PLUS',
+]
+
+export const PAST_PURCHASES_LABELS: Record<PastPurchasesBucket, string> = {
+  NONE: 'Aucun',
+  LOW_1_3: '1–3',
+  MID_4_10: '4–10',
+  HIGH_11_PLUS: '11+',
+}
+
+export const AVG_BASKET_TIERS: AvgBasketTier[] = ['LOW', 'MEDIUM', 'HIGH']
+
+export const AVG_BASKET_LABELS: Record<AvgBasketTier, string> = {
+  LOW: 'Faible',
+  MEDIUM: 'Moyen',
+  HIGH: 'Élevé',
+}
+
+export const TIME_OF_DAY_BUCKETS: TimeOfDayBucket[] = [
+  'MORNING',
+  'AFTERNOON',
+  'EVENING',
+  'NIGHT',
+]
+
+export const TIME_OF_DAY_LABELS: Record<TimeOfDayBucket, string> = {
+  MORNING: 'Matin',
+  AFTERNOON: 'Après-midi',
+  EVENING: 'Soir',
+  NIGHT: 'Nuit',
+}
+
+export const REWARD_TYPE_PREFERENCES: RewardTypePreference[] = [
+  'NA',
+  'DISCOUNT',
+  'CASHBACK',
+  'POINTS',
+  'VOUCHER',
+]
+
+export const REWARD_TYPE_LABELS: Record<RewardTypePreference, string> = {
+  NA: 'Non précisé',
+  DISCOUNT: 'Remise',
+  CASHBACK: 'Cashback',
+  POINTS: 'Points',
+  VOUCHER: 'Bon / voucher',
+}
+
+export const AVAILABILITY_WINDOWS: AvailabilityWindow[] = [
+  'ANY',
+  'BUSINESS_HOURS',
+  'EVENING_ONLY',
+]
+
+export const AVAILABILITY_LABELS: Record<AvailabilityWindow, string> = {
+  ANY: 'N’importe quand',
+  BUSINESS_HOURS: 'Heures ouvrées',
+  EVENING_ONLY: 'Soir uniquement',
+}
+
+export const DEVICE_TYPES: DeviceType[] = ['NA', 'FEATURE_PHONE', 'SMARTPHONE']
+
+export const DEVICE_TYPE_LABELS: Record<DeviceType, string> = {
+  NA: 'Non précisé',
+  FEATURE_PHONE: 'Feature phone',
+  SMARTPHONE: 'Smartphone',
 }
 
 export function lifecycleSegmentLabel(v: LifecycleSegment): string {

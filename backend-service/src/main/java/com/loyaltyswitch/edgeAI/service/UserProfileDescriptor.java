@@ -3,6 +3,9 @@ package com.loyaltyswitch.edgeAI.service;
 import com.loyaltyswitch.edgeAI.api.dto.IncentiveRequest;
 import com.loyaltyswitch.edgeAI.domain.model.AgeBucket;
 import com.loyaltyswitch.edgeAI.domain.model.BalanceTier;
+import com.loyaltyswitch.edgeAI.domain.model.DeviceType;
+import com.loyaltyswitch.edgeAI.domain.model.Persona;
+import com.loyaltyswitch.edgeAI.domain.model.RewardTypePreference;
 import com.loyaltyswitch.edgeAI.domain.model.Sex;
 
 import java.util.ArrayList;
@@ -61,6 +64,47 @@ public final class UserProfileDescriptor {
         }
         if (request.getPreferredChannel() != null) {
             parts.add("canal=" + request.getPreferredChannel().name());
+        }
+
+        if (Boolean.TRUE.equals(request.getTontineMember())) {
+            StringBuilder t = new StringBuilder("tontine=1");
+            if (request.getTontinePhase() != null) {
+                t.append(",phase=").append(request.getTontinePhase().name());
+            }
+            if (request.getDaysToNextTontine() != null) {
+                t.append(",j=").append(request.getDaysToNextTontine());
+            }
+            if (request.getTontineFreq() != null) {
+                t.append(",freq=").append(request.getTontineFreq().name());
+            }
+            parts.add(t.toString());
+        }
+
+        // Signaux étendus Zero-PII (Privacy-by-Design)
+        if (request.getPersona() != null && request.getPersona() != Persona.NA) {
+            parts.add("persona=" + request.getPersona().name());
+        }
+        if (request.getPastPurchasesBucket() != null) {
+            parts.add("achats=" + request.getPastPurchasesBucket().name());
+        }
+        if (request.getAvgBasketTier() != null) {
+            parts.add("panier=" + request.getAvgBasketTier().name());
+        }
+        if (request.getTimeOfDayBucket() != null) {
+            parts.add("horaire=" + request.getTimeOfDayBucket().name());
+        }
+        if (request.getRewardTypePreference() != null
+                && request.getRewardTypePreference() != RewardTypePreference.NA) {
+            parts.add("reward=" + request.getRewardTypePreference().name());
+        }
+        if (request.getAvailabilityWindow() != null) {
+            parts.add("dispo=" + request.getAvailabilityWindow().name());
+        }
+        if (request.getDeviceType() != null && request.getDeviceType() != DeviceType.NA) {
+            parts.add("device=" + request.getDeviceType().name());
+        }
+        if (request.getDaysSinceLastRedeem() != null) {
+            parts.add("redeem_j=" + request.getDaysSinceLastRedeem());
         }
 
         return String.join(", ", parts);

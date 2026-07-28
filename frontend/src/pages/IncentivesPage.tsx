@@ -8,11 +8,29 @@ import {
 } from '@/api/client'
 import {
   AGE_BUCKETS,
+  AVAILABILITY_WINDOWS,
+  AVAILABILITY_LABELS,
+  AVG_BASKET_TIERS,
+  AVG_BASKET_LABELS,
   CHANNELS,
+  DEVICE_TYPES,
+  DEVICE_TYPE_LABELS,
   EVENT_LABELS,
   LANGUAGES,
+  PAST_PURCHASES_BUCKETS,
+  PAST_PURCHASES_LABELS,
+  PERSONAS,
+  PERSONA_LABELS,
+  REWARD_TYPE_PREFERENCES,
+  REWARD_TYPE_LABELS,
   SECTORS,
   SEXES,
+  TIME_OF_DAY_BUCKETS,
+  TIME_OF_DAY_LABELS,
+  TONTINE_FREQS,
+  TONTINE_FREQ_LABELS,
+  TONTINE_PHASES,
+  TONTINE_PHASE_LABELS,
   ageBucketLabel,
   channelLabel,
   civilityFor,
@@ -33,19 +51,29 @@ import { appendAudit } from '@/utils/auditLog'
 import ToneBadge from '@/components/ToneBadge'
 import ScoreGauge from '@/components/ScoreGauge'
 import Pagination from '@/components/Pagination'
+import WorkflowSteps from '@/components/WorkflowSteps'
 import { usePagination } from '@/hooks/usePagination'
 import { useToast } from '@/components/Toast'
 import type {
   AgeBucket,
+  AvailabilityWindow,
+  AvgBasketTier,
   Channel,
   CulturalContextResponse,
+  DeviceType,
   GuardrailCheckResponse,
   IncentiveRequest,
   IncentiveResponse,
   LanguageCode,
+  PastPurchasesBucket,
+  Persona,
+  RewardTypePreference,
   ScoringConfigResponse,
   Sector,
   Sex,
+  TimeOfDayBucket,
+  TontineFreq,
+  TontinePhase,
 } from '@/types/api'
 
 type TabId = 'rules' | 'generate'
@@ -156,15 +184,17 @@ const SECTOR_RULES: { sector: Sector; channels: Channel[]; tip: string }[] = [
 
 const CALENDAR_DEFAULT: Record<string, number> = {
   PAYDAY: 1,
-  TONTINE: 0.9,
-  MARKET_DAY: 0.7,
+  FESTIVAL: 0.95,
+  MARKET_DAY: 0.75,
+  TONTINE: 0.45,
   FUNERAL: 0.1,
   NONE: 0.5,
 }
 const LIQUIDITY_DEFAULT: Record<string, number> = {
   PAYDAY: 1,
-  TONTINE: 0.85,
-  MARKET_DAY: 0.65,
+  FESTIVAL: 0.9,
+  MARKET_DAY: 0.7,
+  TONTINE: 0.4,
   FUNERAL: 0.2,
   NONE: 0.5,
 }
@@ -355,6 +385,20 @@ export default function IncentivesPage() {
   const failed = deliveries.filter(d => d.status === 'FAILED').length
 
   const historyPager = usePagination(history, { pageSize: 6, resetKey: history[0]?.id })
+
+  const workflowCurrent = useMemo(() => {
+    if (guard) return 4
+    if (result) return 3
+    if ((form.channels?.length ?? 0) > 0 && form.availablePoints >= 0) return 2
+    if (form.userUuid) return 1
+    return 0
+  }, [form.channels, form.availablePoints, form.userUuid, result, guard])
+
+  const workflowDone = useMemo(() => {
+    if (guard) return 4
+    if (result) return 2
+    return Math.max(0, workflowCurrent - 1)
+  }, [guard, result, workflowCurrent])
 
   return (
     <div className="page page-enter page-console">
@@ -710,6 +754,24 @@ export default function IncentivesPage() {
 
       {tab === 'generate' && (
         <div className="page-body" role="tabpanel">
+          <section className="panel form-card dash-panel" style={{ gridColumn: '1 / -1' }}>
+            <div className="dash-panel-head">
+              <h2 className="dash-panel-title">Pipeline opérateur</h2>
+              <span className="dash-panel-meta">Profil → Contexte → Canaux → Génération → Contrôle</span>
+            </div>
+            <WorkflowSteps
+              current={workflowCurrent}
+              completedThrough={workflowDone}
+              steps={[
+                { id: 'profil', label: 'Profil', hint: 'UUID Zero-PII' },
+                { id: 'contexte', label: 'Contexte', hint: 'Secteur / langue' },
+                { id: 'canaux', label: 'Canaux', hint: 'SMS · WA · Push' },
+                { id: 'gen', label: 'Génération', hint: 'SI(t) + message' },
+                { id: 'ctrl', label: 'Contrôle', hint: 'Guardrails' },
+              ]}
+            />
+          </section>
+
           <section className="panel form-card dash-panel">
             <div className="dash-panel-head">
               <h2 className="dash-panel-title">Parcours de génération</h2>
@@ -807,6 +869,231 @@ export default function IncentivesPage() {
                   Buckets Zero-PII — pilotent la civilité ([CIVILITE]) et le registre, et modulent le
                   score SI(t). « Non précisé » = neutre.
                 </span>
+                <div className="field" style={{ marginTop: '0.75rem' }}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!form.tontineMember}
+                      onChange={e =>
+                        setForm(f => ({
+                          ...f,
+                          tontineMember: e.target.checked,
+                          tontinePhase: e.target.checked ? (f.tontinePhase ?? 'COTISATION') : undefined,
+                          tontineFreq: e.target.checked ? (f.tontineFreq ?? 'HEBDO') : undefined,
+                        }))
+                      }
+                    />
+                    {' '}Membre tontine (Zero-PII)
+                  </label>
+                </div>
+                {form.tontineMember && (
+                  <div className="field-row gap-md">
+                    <div className="field flex-1">
+                      <label htmlFor="tontinePhase">Phase</label>
+                      <select
+                        id="tontinePhase"
+                        className="input"
+                        value={form.tontinePhase ?? 'NEUTRE'}
+                        onChange={e =>
+                          setForm(f => ({ ...f, tontinePhase: e.target.value as TontinePhase }))
+                        }
+                      >
+                        {TONTINE_PHASES.map(p => (
+                          <option key={p} value={p}>{TONTINE_PHASE_LABELS[p]}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field flex-1">
+                      <label htmlFor="tontineFreq">Fréquence</label>
+                      <select
+                        id="tontineFreq"
+                        className="input"
+                        value={form.tontineFreq ?? 'HEBDO'}
+                        onChange={e =>
+                          setForm(f => ({ ...f, tontineFreq: e.target.value as TontineFreq }))
+                        }
+                      >
+                        {TONTINE_FREQS.map(p => (
+                          <option key={p} value={p}>{TONTINE_FREQ_LABELS[p]}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field flex-1">
+                      <label htmlFor="daysToNextTontine">Jours → cotisation</label>
+                      <input
+                        id="daysToNextTontine"
+                        type="number"
+                        className="input"
+                        min={0}
+                        max={14}
+                        value={form.daysToNextTontine ?? 0}
+                        onChange={e =>
+                          setForm(f => ({ ...f, daysToNextTontine: +e.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+                )}
+                <div className="field" style={{ marginTop: '1rem' }}>
+                  <span className="field-hint" style={{ display: 'block', marginBottom: '0.5rem' }}>
+                    Signaux étendus (Zero-PII) — buckets, jamais de montants FCFA ni compteurs exacts obligatoires.
+                  </span>
+                  <div className="field-row gap-md">
+                    <div className="field flex-1">
+                      <label htmlFor="persona">Persona</label>
+                      <select
+                        id="persona"
+                        className="input"
+                        value={form.persona ?? 'NA'}
+                        onChange={e =>
+                          setForm(f => ({ ...f, persona: e.target.value as Persona }))
+                        }
+                      >
+                        {PERSONAS.map(p => (
+                          <option key={p} value={p}>{PERSONA_LABELS[p]}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field flex-1">
+                      <label htmlFor="pastPurchasesBucket">Achats passés</label>
+                      <select
+                        id="pastPurchasesBucket"
+                        className="input"
+                        value={form.pastPurchasesBucket ?? ''}
+                        onChange={e =>
+                          setForm(f => ({
+                            ...f,
+                            pastPurchasesBucket: (e.target.value || undefined) as
+                              | PastPurchasesBucket
+                              | undefined,
+                          }))
+                        }
+                      >
+                        <option value="">—</option>
+                        {PAST_PURCHASES_BUCKETS.map(b => (
+                          <option key={b} value={b}>{PAST_PURCHASES_LABELS[b]}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field flex-1">
+                      <label htmlFor="avgBasketTier">Panier moyen</label>
+                      <select
+                        id="avgBasketTier"
+                        className="input"
+                        value={form.avgBasketTier ?? ''}
+                        onChange={e =>
+                          setForm(f => ({
+                            ...f,
+                            avgBasketTier: (e.target.value || undefined) as AvgBasketTier | undefined,
+                          }))
+                        }
+                      >
+                        <option value="">—</option>
+                        {AVG_BASKET_TIERS.map(t => (
+                          <option key={t} value={t}>{AVG_BASKET_LABELS[t]}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="field-row gap-md" style={{ marginTop: '0.5rem' }}>
+                    <div className="field flex-1">
+                      <label htmlFor="timeOfDayBucket">Moment de la journée</label>
+                      <select
+                        id="timeOfDayBucket"
+                        className="input"
+                        value={form.timeOfDayBucket ?? ''}
+                        onChange={e =>
+                          setForm(f => ({
+                            ...f,
+                            timeOfDayBucket: (e.target.value || undefined) as
+                              | TimeOfDayBucket
+                              | undefined,
+                          }))
+                        }
+                      >
+                        <option value="">—</option>
+                        {TIME_OF_DAY_BUCKETS.map(t => (
+                          <option key={t} value={t}>{TIME_OF_DAY_LABELS[t]}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field flex-1">
+                      <label htmlFor="rewardTypePreference">Préf. récompense</label>
+                      <select
+                        id="rewardTypePreference"
+                        className="input"
+                        value={form.rewardTypePreference ?? 'NA'}
+                        onChange={e =>
+                          setForm(f => ({
+                            ...f,
+                            rewardTypePreference: e.target.value as RewardTypePreference,
+                          }))
+                        }
+                      >
+                        {REWARD_TYPE_PREFERENCES.map(r => (
+                          <option key={r} value={r}>{REWARD_TYPE_LABELS[r]}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field flex-1">
+                      <label htmlFor="availabilityWindow">Disponibilité</label>
+                      <select
+                        id="availabilityWindow"
+                        className="input"
+                        value={form.availabilityWindow ?? ''}
+                        onChange={e =>
+                          setForm(f => ({
+                            ...f,
+                            availabilityWindow: (e.target.value || undefined) as
+                              | AvailabilityWindow
+                              | undefined,
+                          }))
+                        }
+                      >
+                        <option value="">—</option>
+                        {AVAILABILITY_WINDOWS.map(a => (
+                          <option key={a} value={a}>{AVAILABILITY_LABELS[a]}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="field-row gap-md" style={{ marginTop: '0.5rem' }}>
+                    <div className="field flex-1">
+                      <label htmlFor="deviceType">Appareil</label>
+                      <select
+                        id="deviceType"
+                        className="input"
+                        value={form.deviceType ?? 'NA'}
+                        onChange={e =>
+                          setForm(f => ({ ...f, deviceType: e.target.value as DeviceType }))
+                        }
+                      >
+                        {DEVICE_TYPES.map(d => (
+                          <option key={d} value={d}>{DEVICE_TYPE_LABELS[d]}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field flex-1">
+                      <label htmlFor="daysSinceLastRedeem">Jours depuis dernière redemption</label>
+                      <input
+                        id="daysSinceLastRedeem"
+                        type="number"
+                        className="input"
+                        min={0}
+                        max={365}
+                        placeholder="optionnel"
+                        value={form.daysSinceLastRedeem ?? ''}
+                        onChange={e =>
+                          setForm(f => ({
+                            ...f,
+                            daysSinceLastRedeem:
+                              e.target.value === '' ? null : Math.min(365, Math.max(0, +e.target.value)),
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div className="step-block">
@@ -978,6 +1265,18 @@ export default function IncentivesPage() {
                     <span>Score SI(t)</span>
                     <strong>{result.incentiveScore.toFixed(2)}</strong>
                   </div>
+                  {result.ruleScore != null && (
+                    <div className="result-kpi">
+                      <span>Règles</span>
+                      <strong>{result.ruleScore.toFixed(2)}</strong>
+                    </div>
+                  )}
+                  {result.mlScore != null && (
+                    <div className="result-kpi">
+                      <span>ML</span>
+                      <strong>{result.mlScore.toFixed(2)}</strong>
+                    </div>
+                  )}
                   <div className="result-kpi">
                     <span>Latence</span>
                     <strong className={result.processingTimeMs < 200 ? 'text-success' : 'text-warning'}>
@@ -996,6 +1295,12 @@ export default function IncentivesPage() {
                     </strong>
                   </div>
                 </div>
+                {result.propensityModel && (
+                  <p className="field-hint">
+                    Modèle propension&nbsp;: {result.propensityModel}
+                    {result.blendAlpha != null ? ` · α=${result.blendAlpha}` : ''}
+                  </p>
+                )}
 
                 <div className="result-template">
                   <div className="result-template-label">

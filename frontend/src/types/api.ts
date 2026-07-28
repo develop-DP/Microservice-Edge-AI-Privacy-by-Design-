@@ -23,6 +23,19 @@ export type Engagement = 'HIGH_OPENER' | 'LOW_OPENER'
 export type Sex = 'H' | 'F' | 'NA'
 export type AgeBucket = 'AGE_18_25' | 'AGE_26_35' | 'AGE_36_50' | 'AGE_50_PLUS' | 'NA'
 
+export type TontinePhase = 'COTISATION' | 'NEUTRE' | 'POST_PAYOUT'
+export type TontineFreq = 'HEBDO' | 'MENSUEL'
+export type OutcomeLabel = 'OPENED' | 'REDEEMED' | 'IGNORED' | 'OPTED_OUT'
+
+// Signaux étendus Zero-PII (Privacy-by-Design)
+export type Persona = 'JEUNE_URBAIN' | 'MERE_FAMILLE' | 'COMMERCANT' | 'SALARIE' | 'NA'
+export type PastPurchasesBucket = 'NONE' | 'LOW_1_3' | 'MID_4_10' | 'HIGH_11_PLUS'
+export type AvgBasketTier = 'LOW' | 'MEDIUM' | 'HIGH'
+export type TimeOfDayBucket = 'MORNING' | 'AFTERNOON' | 'EVENING' | 'NIGHT'
+export type RewardTypePreference = 'DISCOUNT' | 'CASHBACK' | 'POINTS' | 'VOUCHER' | 'NA'
+export type AvailabilityWindow = 'ANY' | 'BUSINESS_HOURS' | 'EVENING_ONLY'
+export type DeviceType = 'FEATURE_PHONE' | 'SMARTPHONE' | 'NA'
+
 // ── Incentive (backend) ────────────────────────────────────────────────────
 
 export interface IncentiveRequest {
@@ -43,6 +56,21 @@ export interface IncentiveRequest {
   // et modulent le score SI(t). Absent / 'NA' → aucun effet.
   sex?: Sex
   ageBucket?: AgeBucket
+  // Tontine Zero-PII
+  tontineMember?: boolean
+  tontineDow?: number
+  daysToNextTontine?: number
+  tontinePhase?: TontinePhase
+  tontineFreq?: TontineFreq
+  // Signaux étendus Zero-PII
+  persona?: Persona
+  pastPurchasesBucket?: PastPurchasesBucket
+  avgBasketTier?: AvgBasketTier
+  timeOfDayBucket?: TimeOfDayBucket
+  rewardTypePreference?: RewardTypePreference
+  availabilityWindow?: AvailabilityWindow
+  deviceType?: DeviceType
+  daysSinceLastRedeem?: number | null
 }
 
 export interface ChannelDeliveryResult {
@@ -56,6 +84,10 @@ export interface ChannelDeliveryResult {
 export interface IncentiveResponse {
   messageTemplate: string
   incentiveScore: number
+  ruleScore?: number
+  mlScore?: number
+  blendAlpha?: number
+  propensityModel?: string
   detectedTone: 'EMPATHETIC' | 'FESTIVE' | 'NEUTRAL' | 'URGENT'
   activeEventType: string | null
   processingTimeMs: number
@@ -210,6 +242,7 @@ export interface ScoringConfigResponse {
   liquidityFactors: Record<string, number>
   ageModifiers?: Record<string, number>
   sexModifiers?: Record<string, number>
+  blendAlpha?: number
   formula: string
 }
 
