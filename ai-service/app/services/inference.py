@@ -1,4 +1,4 @@
-"""Inférence GGUF (llama-cpp) avec fallback stub Zero-PII si modèle absent."""
+"""Inférence GGUF (llama-cpp) ; stub Zero-PII seulement si autorisé / forcé."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 
 from app.config import settings
 from app.services.language_style import guideline_for
+from app.services import fewshot as fewshot_svc
 
 logger = logging.getLogger(__name__)
 
@@ -249,21 +250,30 @@ def get_llm():
     _effective_n_threads = resolve_n_threads()
 
     if not model_file_exists():
-        logger.warning(
-            "GGUF introuvable à %s — mode stub Zero-PII actif. "
-            "Placez un fichier .gguf et redémarrez (voir README).",
-            settings.model_path,
+        msg = (
+            f"GGUF introuvable à {settings.model_path}. "
+            "Téléchargez via DOWNLOAD-GGUF.cmd puis redémarrez."
         )
+        if settings.allow_stub_fallback or settings.stub_mode_force:
+            logger.warning("%s — mode stub Zero-PII actif.", msg)
+            _stub_mode = True
+            return None
+        logger.error("%s — ALLOW_STUB_FALLBACK=false : SLM intégré requis.", msg)
         _stub_mode = True
         return None
 
     try:
         from llama_cpp import Llama  # type: ignore
     except ImportError:
-        logger.warning(
-            "llama-cpp-python non installé — mode stub. "
-            "pip install llama-cpp-python pour activer le GGUF."
+        msg = (
+            "llama-cpp-python non installé. "
+            "Build Docker AI_BUILD_TARGET=gguf ou : pip install llama-cpp-python"
         )
+        if settings.allow_stub_fallback or settings.stub_mode_force:
+            logger.warning("%s — mode stub.", msg)
+            _stub_mode = True
+            return None
+        logger.error("%s — ALLOW_STUB_FALLBACK=false : SLM intégré requis.", msg)
         _stub_mode = True
         return None
 
@@ -290,7 +300,14 @@ def get_llm():
         logger.info("Modèle chargé avec succès")
         return _llm
     except Exception as exc:  # noqa: BLE001
-        logger.error("Échec chargement GGUF: %s — mode stub", exc)
+        if settings.allow_stub_fallback or settings.stub_mode_force:
+            logger.error("Échec chargement GGUF: %s — mode stub", exc)
+            _stub_mode = True
+            return None
+        logger.error(
+            "Échec chargement GGUF: %s — ALLOW_STUB_FALLBACK=false",
+            exc,
+        )
         _stub_mode = True
         return None
 
@@ -353,6 +370,11 @@ def _ensure_chatml(prompt: str) -> str:
 def generate(prompt: str, max_tokens: int = 120, temperature: float = 0.2) -> dict:
     llm = get_llm()
     if llm is None:
+        if not (settings.stub_mode_force or settings.allow_stub_fallback):
+            raise RuntimeError(
+                "SLM GGUF requis (stub désactivé). "
+                "Vérifiez MODEL_PATH, AI_BUILD_TARGET=gguf et DOWNLOAD-GGUF.cmd."
+            )
         result = _stub_generate(prompt)
         return {
             "text": result["text"],
@@ -380,6 +402,8 @@ def build_chat_prompt(
     rag_context: str = "",
     language_code: str = "fr",
     user_profile: str = "",
+    sector: str = "RETAIL",
+    event_type: str | None = None,
 ) -> str:
     """Prompt ChatML Qwen2.5 (<|im_start|>/<|im_end|>) + Langue pour le stub.
 
@@ -399,6 +423,9 @@ def build_chat_prompt(
         f"Langue: {lang}",
         f"Style: {guideline_for(lang)}",
     ]
+    few_block = fewshot_svc.format_block(sector, lang, event_type)
+    if few_block:
+        system_parts.append(few_block.strip())
     if user_profile and user_profile.strip():
         system_parts.append(
             "Profil (Zero-PII): "

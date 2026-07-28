@@ -39,7 +39,9 @@ class RagContextServiceTest {
         RestClient restClient = RestClient.builder()
                 .baseUrl("http://localhost:" + wireMock.port())
                 .build();
-        ragContextService = new RagContextService(restClient);
+        FewShotLibrary library = new FewShotLibrary(new com.fasterxml.jackson.databind.ObjectMapper());
+        library.load();
+        ragContextService = new RagContextService(restClient, library);
     }
 
     @Test
@@ -105,7 +107,7 @@ class RagContextServiceTest {
         String prompt = ragContextService.buildEnrichedPrompt(
                 Sector.RETAIL, "fr", List.of(), 0.5, List.of("lexique-tontine"), "");
         assertThat(prompt).contains("lexique-tontine");
-        assertThat(prompt).contains("Contexte culturel:");
+        assertThat(prompt).contains("Contexte culturel / ethno:");
     }
 
     @Test
@@ -113,9 +115,10 @@ class RagContextServiceTest {
         String prompt = ragContextService.buildEnrichedPrompt(
                 Sector.RETAIL, "pidgin", List.of(), 0.5,
                 List.of("How you dey? Points don full.", "Bus dey go — use points."), "");
-        assertThat(prompt).contains("Exemples:");
+        assertThat(prompt).contains("Contexte lexique:");
         assertThat(prompt).contains("How you dey?");
         assertThat(prompt).contains("Langue: pidgin");
+        assertThat(prompt).contains("few-shot");
     }
 
     @Test
@@ -123,8 +126,9 @@ class RagContextServiceTest {
         String prompt = ragContextService.buildEnrichedPrompt(
                 Sector.HEALTH, "camfranglais", List.of(), 0.6,
                 List.of("Weh, tes points dey ready.", "Body fine? Go check."), "");
-        assertThat(prompt).contains("Exemples:");
+        assertThat(prompt).contains("Contexte lexique:");
         assertThat(prompt).contains("Weh, tes points");
+        assertThat(prompt).contains("few-shot");
     }
 
     @Test

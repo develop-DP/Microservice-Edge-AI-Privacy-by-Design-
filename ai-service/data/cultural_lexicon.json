@@ -252,9 +252,41 @@
     "URGENT": "Offre limitée! Agis maintenant —"
   },
   "calendar_modifiers": {
-    "TONTINE": { "liquidity_boost": 1.4, "preferred_tone": "FESTIVE" },
-    "FUNERAL": { "liquidity_boost": 0.3, "preferred_tone": "EMPATHETIC" },
-    "MARKET_DAY": { "liquidity_boost": 1.2, "preferred_tone": "NEUTRAL" },
-    "PAYDAY": { "liquidity_boost": 1.5, "preferred_tone": "URGENT" }
+    "PAYDAY": {
+      "liquidity_boost": 1.5,
+      "si_calendar": 1.0,
+      "si_liquidity": 1.0,
+      "preferred_tone": "URGENT",
+      "note": "Fin de mois / post-salaire — liquidité élevée"
+    },
+    "FESTIVAL": {
+      "liquidity_boost": 1.45,
+      "si_calendar": 0.95,
+      "si_liquidity": 0.9,
+      "preferred_tone": "FESTIVE",
+      "note": "Noël, Tabaski, fêtes — ton festif"
+    },
+    "MARKET_DAY": {
+      "liquidity_boost": 1.2,
+      "si_calendar": 0.75,
+      "si_liquidity": 0.7,
+      "preferred_tone": "NEUTRAL",
+      "note": "Jour de marché — consommation retail"
+    },
+    "TONTINE": {
+      "liquidity_boost": 0.55,
+      "si_calendar": 0.45,
+      "si_liquidity": 0.4,
+      "preferred_tone": "NEUTRAL",
+      "note": "Jour de cotisation (pas payout) — liquidité contrainte, ton discret"
+    },
+    "FUNERAL": {
+      "liquidity_boost": 0.3,
+      "si_calendar": 0.1,
+      "si_liquidity": 0.2,
+      "preferred_tone": "EMPATHETIC",
+      "note": "Deuil — score très bas / silence promo"
+    }
   }
 }
+

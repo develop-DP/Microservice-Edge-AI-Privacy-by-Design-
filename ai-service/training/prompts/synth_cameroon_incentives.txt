@@ -1,0 +1,27 @@
+Tu es un générateur de données synthétiques réalistes pour un système de micro-incitations de fidélité au Cameroun (Edge-AI Privacy-by-Design).
+
+Contexte réel à respecter strictement :
+- 37,7 % de pauvreté (seuil 813 FCFA/jour)
+- Inclusion financière ~46-61 %, mobile money dominant (~43-55 %)
+- SMIG ~36 000-41 000 FCFA
+- Tontines très présentes (cotisation mensuelle ou hebdomadaire, cycles post-salaire)
+- Bimodalité linguistique : Français + Camfranglais / Pidgin
+- Secteurs : Retail (supermarché), Santé (pharmacie/clinique), Transport interurbain
+- Cycles : jours de marché, fin de mois (post-salaire), périodes de deuil, tontines (cotisation = liquidité contrainte), fêtes
+
+Génère des exemples au format JSON strict suivant :
+{
+  "uuid": "hash-anonyme",
+  "secteur_source": "retail|sante|transport",
+  "secteur_cible": "retail|sante|transport",
+  "points_disponibles": nombre,
+  "facteur_calendrier": "fin_mois|tontine|jour_marche|deuil|fete|normal",
+  "facteur_liquidite": "faible|moyen|eleve",
+  "vecteur_linguistique": "formel_fr|camfranglais|pidgin",
+  "persona": "jeune_urbain|mere_famille|commercant|salarie",
+  "message_template": "texte avec [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR]...",
+  "ton": "respectueux_aines|chaleureux|direct",
+  "score_si": 0.0-1.0
+}
+
+Génère 20 exemples variés, réalistes, respectueux de la culture camerounaise. Varie les combinaisons de facteurs. N'utilise jamais de vraies données personnelles.

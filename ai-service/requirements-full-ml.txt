@@ -1,0 +1,9 @@
+# Optionnel — RAG BGE-M3 via HuggingFace (hors Docker edge, lourd : torch + LlamaIndex)
+# Usage local uniquement si besoin d'embeddings neuronaux dans Qdrant :
+#   pip install -r requirements-full-ml.txt
+-r requirements-full.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.2.0,<3
+llama-index-core==0.12.0
+llama-index-vector-stores-qdrant==0.4.0
+llama-index-embeddings-huggingface==0.4.0

@@ -29,6 +29,7 @@ from app.services.language_style import (  # noqa: E402
 _DEFAULT_LEXICON = _AI_ROOT / "data" / "cultural_lexicon.json"
 _DEFAULT_GLOSSARY = _AI_ROOT / "data" / "camfranglais_glossary.json"
 _DEFAULT_PARQUET = _AI_ROOT / "langues" / "train-00000-of-00001.parquet"
+_DEFAULT_SYNTH = _ROOT / "dataset" / "synthetic_cameroon_incentives.jsonl"
 _DEFAULT_OUT = _ROOT / "dataset" / "loyalty_sms_zeropii.jsonl"
 
 _SECTORS = (
@@ -42,6 +43,30 @@ _SECTORS = (
 )
 _LANGS = ("fr", "en", "camfranglais", "pidgin")
 _TONES = ("NEUTRAL", "FESTIVE", "URGENT", "EMPATHETIC")
+
+_SECTOR_MAP = {
+    "retail": "RETAIL",
+    "sante": "HEALTH",
+    "santé": "HEALTH",
+    "health": "HEALTH",
+    "transport": "TRANSPORT",
+}
+_LANG_MAP = {
+    "formel_fr": "fr",
+    "fr": "fr",
+    "en": "en",
+    "camfranglais": "camfranglais",
+    "pidgin": "pidgin",
+}
+_TONE_MAP = {
+    "respectueux_aines": "EMPATHETIC",
+    "chaleureux": "FESTIVE",
+    "direct": "NEUTRAL",
+    "NEUTRAL": "NEUTRAL",
+    "FESTIVE": "FESTIVE",
+    "URGENT": "URGENT",
+    "EMPATHETIC": "EMPATHETIC",
+}
 
 _TEXT_COLUMN_CANDIDATES = (
     "text",
@@ -322,12 +347,72 @@ def examples_from_glossary(glossary: dict, rng: random.Random) -> list[dict]:
     return examples
 
 
+def examples_from_synth_jsonl(path: Path) -> list[dict]:
+    """Fusionne le seed synthétique camerounais (Zero-PII) en ChatML."""
+    if not path.is_file():
+        return []
+    examples: list[dict] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        tmpl = str(row.get("message_template") or "").strip()
+        if not tmpl:
+            continue
+        if contains_vulgarity(tmpl):
+            continue
+        if not all(v in tmpl for v in ("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]")):
+            tmpl = _wrap_phrase_as_sms(tmpl)
+        sector = str(row.get("sector") or "").upper()
+        if sector not in _SECTORS:
+            sector = _SECTOR_MAP.get(
+                str(row.get("secteur_cible") or "").lower().strip(), "RETAIL"
+            )
+        lang = str(row.get("language") or "").lower()
+        if lang not in _LANGS:
+            lang = _LANG_MAP.get(
+                str(row.get("vecteur_linguistique") or "").lower().strip(), "fr"
+            )
+        tone_raw = str(row.get("ton") or row.get("tone") or "NEUTRAL")
+        tone = _TONE_MAP.get(tone_raw, "NEUTRAL")
+        try:
+            score = float(row.get("score_si", 0.5))
+        except (TypeError, ValueError):
+            score = 0.5
+        event = str(row.get("event_type") or row.get("facteur_calendrier") or "")
+        user = _user_prompt(sector, lang, tone, score)
+        if event:
+            user += f"\nÉvénement calendaire: {event}"
+        examples.append(
+            {
+                "messages": [
+                    {"role": "system", "content": _system_for(lang)},
+                    {"role": "user", "content": user},
+                    {"role": "assistant", "content": tmpl},
+                ],
+                "meta": {
+                    "sector": sector,
+                    "language": lang,
+                    "tone": tone,
+                    "event_type": event,
+                    "source": "synth_cameroon",
+                },
+            }
+        )
+    return examples
+
+
 def build_examples(
     lexicon: dict,
     seed: int = 42,
     parquet_path: Path | None = None,
     glossary: dict | None = None,
     parquet_max: int = 400,
+    synth_path: Path | None = None,
 ) -> list[dict]:
     rng = random.Random(seed)
     examples: list[dict] = []
@@ -384,6 +469,9 @@ def build_examples(
     if parquet_path:
         examples.extend(examples_from_parquet(parquet_path, rng, max_rows=parquet_max))
 
+    if synth_path:
+        examples.extend(examples_from_synth_jsonl(synth_path))
+
     # Augmentations : mêmes réponses avec scores / tons différents
     base = list(examples)
     for _ in range(2):
@@ -433,6 +521,8 @@ def main() -> None:
     parser.add_argument("--glossary", type=Path, default=_DEFAULT_GLOSSARY)
     parser.add_argument("--parquet", type=Path, default=_DEFAULT_PARQUET)
     parser.add_argument("--no-parquet", action="store_true")
+    parser.add_argument("--synth", type=Path, default=_DEFAULT_SYNTH)
+    parser.add_argument("--no-synth", action="store_true")
     parser.add_argument("--parquet-max", type=int, default=400)
     parser.add_argument("--out", type=Path, default=_DEFAULT_OUT)
     parser.add_argument("--seed", type=int, default=42)
@@ -444,12 +534,14 @@ def main() -> None:
         glossary = json.loads(args.glossary.read_text(encoding="utf-8"))
 
     parquet_path = None if args.no_parquet else args.parquet
+    synth_path = None if args.no_synth else args.synth
     examples = build_examples(
         lexicon,
         seed=args.seed,
         parquet_path=parquet_path,
         glossary=glossary,
         parquet_max=args.parquet_max,
+        synth_path=synth_path,
     )
     n_train, n_val = write_jsonl(examples, args.out)
     print(f"OK — train={n_train} val={n_val} → {args.out}")

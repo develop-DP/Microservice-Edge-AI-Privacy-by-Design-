@@ -1,9 +1,11 @@
 package com.loyaltyswitch.edgeAI.api;
 
 import com.loyaltyswitch.edgeAI.api.dto.ScoringConfigResponse;
+import com.loyaltyswitch.edgeAI.config.PropensityProperties;
 import com.loyaltyswitch.edgeAI.service.ScoreEngine;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,8 +15,11 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/config")
+@RequiredArgsConstructor
 @Tag(name = "Config", description = "Paramètres de scoring exposés en lecture")
 public class ScoringConfigController {
+
+    private final PropensityProperties propensityProperties;
 
     @GetMapping("/scoring")
     @Operation(summary = "Formule SI(t) et poids (lecture seule)")
@@ -30,21 +35,24 @@ public class ScoringConfigController {
                 List.of("camfranglais", "pidgin"),
                 Map.of(
                         "PAYDAY", 1.0,
-                        "TONTINE", 0.9,
-                        "MARKET_DAY", 0.7,
+                        "FESTIVAL", 0.95,
+                        "MARKET_DAY", 0.75,
+                        "TONTINE", 0.45,
                         "FUNERAL", 0.1,
                         "DEFAULT", 0.5
                 ),
                 Map.of(
                         "PAYDAY", 1.0,
-                        "TONTINE", 0.85,
-                        "MARKET_DAY", 0.65,
+                        "FESTIVAL", 0.9,
+                        "MARKET_DAY", 0.7,
+                        "TONTINE", 0.4,
                         "FUNERAL", 0.2,
                         "DEFAULT", 0.5
                 ),
                 ScoreEngine.AGE_MODIFIERS,
                 ScoreEngine.SEX_MODIFIERS,
-                "SI(t) = min(1, (0.4·points + 0.3·calendrier + 0.3·liquidité) × boost_vernaculaire × mod_âge × mod_sexe)"
+                propensityProperties.getBlendAlpha(),
+                "SI = (1−α)·règles_ethno + α·propension_ML ; règles = min(1, (0.4·points + 0.3·calendrier + 0.3·liquidité) × boost × mod_âge × mod_sexe)"
         );
     }
 }

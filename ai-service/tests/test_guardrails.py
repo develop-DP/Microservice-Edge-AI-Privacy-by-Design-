@@ -38,7 +38,17 @@ def test_pii_email_blocked():
 
 @pytest.mark.parametrize(
     "term",
-    ["diagnostic", "prescription", "posologie", "traitement", "pathologie"],
+    [
+        "diagnostic",
+        "prescription",
+        "posologie",
+        "traitement",
+        "pathologie",
+        "cancer",
+        "diabète",
+        "vih",
+        "médicament",
+    ],
 )
 def test_forbidden_medical_terms_blocked(term):
     t = f"Votre {term} est prêt. [CIVILITE] [SOLDE_POINTS] [NOM_SECTEUR]"
@@ -67,12 +77,17 @@ def test_none_template_returns_fallback():
     assert blocked
 
 
-def test_template_without_variables_gets_injected():
+def test_template_without_variables_gets_fallback():
     t = "Profitez de nos offres spéciales!"
     result, blocked = validate(t)
-    assert "[CIVILITE]" in result
-    assert "[SOLDE_POINTS]" in result
-    assert "[NOM_SECTEUR]" in result
+    assert result == FALLBACK
+    assert blocked
+
+
+def test_template_missing_one_variable_gets_fallback():
+    t = "[CIVILITE], vos points chez [NOM_SECTEUR]!"
+    result, blocked = validate(t)
+    assert result == FALLBACK
     assert blocked
 
 

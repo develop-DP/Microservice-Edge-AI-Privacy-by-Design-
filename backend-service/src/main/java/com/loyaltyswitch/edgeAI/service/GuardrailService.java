@@ -82,11 +82,10 @@ public class GuardrailService {
                 return new CheckResult(true, "FORBIDDEN_MEDICAL:" + term, buildFallback());
             }
         }
-        boolean hasVariables = REQUIRED_VARIABLES.stream().anyMatch(template::contains);
-        if (!hasVariables) {
+        boolean hasAllVariables = REQUIRED_VARIABLES.stream().allMatch(template::contains);
+        if (!hasAllVariables) {
             guardrailTriggerCounter.increment();
-            String patched = template + " [CIVILITE], utilisez vos [SOLDE_POINTS] points chez [NOM_SECTEUR].";
-            return new CheckResult(true, "MISSING_TEMPLATE_VARS", patched);
+            return new CheckResult(true, "MISSING_TEMPLATE_VARS", buildFallback());
         }
         return new CheckResult(false, null, template);
     }

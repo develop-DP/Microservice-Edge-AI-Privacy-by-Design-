@@ -47,3 +47,16 @@ def test_glossary_style_examples_included():
     examples = build_examples(lexicon, seed=2, glossary=glossary, parquet_path=None)
     sources = {ex["meta"]["source"] for ex in examples}
     assert any(s.startswith("glossary_style") for s in sources)
+
+
+def test_synth_cameroon_examples_merged():
+    lexicon = json.loads(_LEXICON.read_text(encoding="utf-8"))
+    synth = Path(__file__).resolve().parent.parent / "training" / "dataset" / "synthetic_cameroon_incentives.jsonl"
+    examples = build_examples(
+        lexicon, seed=3, parquet_path=None, synth_path=synth
+    )
+    synth_ex = [ex for ex in examples if ex["meta"].get("source") == "synth_cameroon"]
+    assert len(synth_ex) >= 20
+    for ex in synth_ex[:5]:
+        assert "[CIVILITE]" in ex["messages"][-1]["content"]
+        assert "[NOM_SECTEUR]" in ex["messages"][-1]["content"]

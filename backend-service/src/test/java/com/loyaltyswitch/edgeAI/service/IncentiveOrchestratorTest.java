@@ -13,6 +13,7 @@ import com.loyaltyswitch.edgeAI.domain.model.Sector;
 import com.loyaltyswitch.edgeAI.domain.model.Sex;
 import com.loyaltyswitch.edgeAI.domain.repository.CulturalContextRepository;
 import com.loyaltyswitch.edgeAI.service.channel.ChannelDispatchService;
+import com.loyaltyswitch.edgeAI.service.propensity.HybridScore;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +40,7 @@ class IncentiveOrchestratorTest {
     @Mock private SlmInferenceService slmInferenceService;
     @Mock private GuardrailService guardrailService;
     @Mock private ChannelDispatchService channelDispatchService;
+    @Mock private OutcomeService outcomeService;
 
     private IncentiveOrchestrator orchestrator;
 
@@ -52,7 +54,12 @@ class IncentiveOrchestratorTest {
                 slmInferenceService,
                 guardrailService,
                 channelDispatchService,
+                outcomeService,
                 counter);
+    }
+
+    private static HybridScore hybrid(double score) {
+        return new HybridScore(score, score, score, 0.3, "logreg-test");
     }
 
     @Test
@@ -64,7 +71,8 @@ class IncentiveOrchestratorTest {
 
         when(culturalContextRepository.findActiveEvents(any(LocalDate.class), eq("CM")))
                 .thenReturn(List.of(event));
-        when(scoreEngine.compute(eq(250), anyList(), eq("fr"), any(), any())).thenReturn(0.85);
+        when(scoreEngine.computeHybrid(eq(250), anyList(), eq("fr"), any(), any(), any()))
+                .thenReturn(hybrid(0.85));
         when(ragContextService.retrieveContext(eq(Sector.RETAIL), eq("fr")))
                 .thenReturn(List.of("chunk-rag"));
         when(ragContextService.buildEnrichedPrompt(
@@ -87,19 +95,24 @@ class IncentiveOrchestratorTest {
 
         assertThat(response.getMessageTemplate()).contains("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");
         assertThat(response.getIncentiveScore()).isEqualTo(0.85);
+        assertThat(response.getRuleScore()).isEqualTo(0.85);
+        assertThat(response.getPropensityModel()).isEqualTo("logreg-test");
         assertThat(response.getDetectedTone()).isEqualTo("URGENT");
         assertThat(response.getActiveEventType()).isEqualTo("PAYDAY");
         assertThat(response.getProcessingTimeMs()).isGreaterThanOrEqualTo(0);
         assertThat(response.getChannelDeliveries()).hasSize(1);
         verify(guardrailService).validate(anyString());
         verify(channelDispatchService).dispatchAll(any(), anyString(), anyString());
+        verify(outcomeService).upsertTontineFromRequest(any());
+        verify(outcomeService).recordImpression(any(), any(), anyDouble(), anyDouble(), anyDouble());
     }
 
     @Test
     void process_setsNullEvent_whenNoActiveEvents() {
         when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
                 .thenReturn(List.of());
-        when(scoreEngine.compute(anyInt(), anyList(), anyString(), any(), any())).thenReturn(0.4);
+        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any()))
+                .thenReturn(hybrid(0.4));
         when(ragContextService.retrieveContext(any(), anyString())).thenReturn(List.of());
         when(ragContextService.buildEnrichedPrompt(any(), anyString(), anyList(), anyDouble(), anyList(), anyString()))
                 .thenReturn("prompt");
@@ -123,7 +136,8 @@ class IncentiveOrchestratorTest {
 
         when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
                 .thenReturn(List.of());
-        when(scoreEngine.compute(anyInt(), anyList(), anyString(), any(), any())).thenReturn(0.5);
+        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any()))
+                .thenReturn(hybrid(0.5));
         when(ragContextService.retrieveContext(any(), anyString())).thenReturn(List.of());
         when(ragContextService.buildEnrichedPrompt(any(), anyString(), anyList(), anyDouble(), anyList(), anyString()))
                 .thenReturn("prompt");
@@ -138,7 +152,6 @@ class IncentiveOrchestratorTest {
         verify(ragContextService).buildEnrichedPrompt(
                 any(), anyString(), anyList(), anyDouble(), anyList(), profileCaptor.capture());
         String profile = profileCaptor.getValue();
-        // availablePoints=250 → solde dérivé MEDIUM ; signaux explicites présents
         assertThat(profile).contains("segment=AT_RISK", "solde=MEDIUM", "recence=LAPSED", "engagement=LOW_OPENER");
     }
 
@@ -150,7 +163,8 @@ class IncentiveOrchestratorTest {
 
         when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
                 .thenReturn(List.of());
-        when(scoreEngine.compute(anyInt(), anyList(), anyString(), any(), any())).thenReturn(0.6);
+        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any()))
+                .thenReturn(hybrid(0.6));
         when(ragContextService.retrieveContext(any(), anyString())).thenReturn(List.of());
         when(ragContextService.buildEnrichedPrompt(any(), anyString(), anyList(), anyDouble(), anyList(), anyString()))
                 .thenReturn("prompt");
@@ -161,9 +175,7 @@ class IncentiveOrchestratorTest {
 
         orchestrator.process(request);
 
-        // Le sexe et l'âge sont transmis au ScoreEngine…
-        verify(scoreEngine).compute(eq(250), anyList(), eq("fr"), eq(Sex.F), eq(AgeBucket.AGE_26_35));
-        // …et injectés dans le profil Zero-PII du prompt (buckets, jamais de valeur brute).
+        verify(scoreEngine).computeHybrid(eq(250), anyList(), eq("fr"), eq(Sex.F), eq(AgeBucket.AGE_26_35), any());
         ArgumentCaptor<String> profileCaptor = ArgumentCaptor.forClass(String.class);
         verify(ragContextService).buildEnrichedPrompt(
                 any(), anyString(), anyList(), anyDouble(), anyList(), profileCaptor.capture());

@@ -21,7 +21,7 @@ class GuardrailServiceTest {
         ReflectionTestUtils.setField(guardrailService, "piiPatternStr",
                 "(\\b\\d{9}\\b|\\b[A-Z][a-z]+\\s[A-Z][a-z]+\\b|\\+237\\d{9}\\b|\\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}\\b)");
         ReflectionTestUtils.setField(guardrailService, "forbiddenTermsStr",
-                "diagnostic,prescription,posologie,traitement,pathologie");
+                "diagnostic,prescription,posologie,traitement,pathologie,cancer,diabète,diabete,vih,prescri,médicament,medicament");
     }
 
     @Test
@@ -59,7 +59,8 @@ class GuardrailServiceTest {
     @Test
     void allForbiddenMedicalTerms_areBlocked() {
         // Pilier D CDC : tous les termes médicaux interdits
-        for (String term : new String[]{"diagnostic", "prescription", "posologie", "traitement", "pathologie"}) {
+        for (String term : new String[]{"diagnostic", "prescription", "posologie", "traitement", "pathologie",
+                "cancer", "diabète", "vih", "médicament"}) {
             String input = "Votre " + term + " [CIVILITE] [SOLDE_POINTS] [NOM_SECTEUR]";
             assertThat(guardrailService.validate(input))
                     .as("Term '%s' should be blocked", term)
@@ -74,10 +75,15 @@ class GuardrailServiceTest {
     }
 
     @Test
-    void templateWithoutVariables_getsVariablesInjected() {
+    void templateWithoutAllVariables_returnsFallback() {
         String input = "Profitez de nos offres spéciales aujourd'hui!";
-        String result = guardrailService.validate(input);
-        assertThat(result).contains("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");
+        assertThat(guardrailService.validate(input)).isEqualTo(FALLBACK);
+    }
+
+    @Test
+    void templateMissingOneVariable_returnsFallback() {
+        String input = "[CIVILITE], vos points chez [NOM_SECTEUR]!";
+        assertThat(guardrailService.validate(input)).isEqualTo(FALLBACK);
     }
 
     @Test

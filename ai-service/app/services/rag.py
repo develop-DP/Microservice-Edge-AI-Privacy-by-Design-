@@ -96,10 +96,13 @@ def _load_lexicon_chunks() -> list[dict]:
         )
 
     for event, meta in (data.get("calendar_modifiers") or {}).items():
+        note = meta.get("note") or ""
         chunks.append(
             {
                 "text": f"Événement {event}: tone={meta.get('preferred_tone')} "
-                f"boost={meta.get('liquidity_boost')}",
+                f"boost={meta.get('liquidity_boost')} "
+                f"si_cal={meta.get('si_calendar')} si_liq={meta.get('si_liquidity')} "
+                f"{note}".strip(),
                 "sector": "*",
                 "kind": "calendar",
                 "language": "*",
@@ -120,10 +123,88 @@ def _load_lexicon_chunks() -> list[dict]:
         )
 
     chunks.extend(glossary_rag_chunks())
+    chunks.extend(_load_stats_chunks())
+    chunks.extend(_load_ethno_chunks())
 
     _chunks = chunks
     logger.info("RAG lexique chargé: %d chunks", len(chunks))
     return _chunks
+
+
+def _load_json_file(path: Path) -> dict | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Lecture JSON RAG échouée (%s): %s", path, exc)
+        return None
+
+
+def _load_stats_chunks() -> list[dict]:
+    """Chunks ethno-économiques depuis cameroon_stats.json."""
+    data = _load_json_file(Path(settings.cameroon_stats_path))
+    if not data:
+        return []
+    out: list[dict] = []
+    for key in ("poverty", "financial_inclusion", "wages", "loyalty_market", "tontines"):
+        section = data.get(key)
+        if not isinstance(section, dict):
+            continue
+        text = section.get("rag_text") or section.get("description")
+        if not text:
+            continue
+        out.append(
+            {
+                "text": str(text),
+                "sector": "*",
+                "kind": "stats",
+                "language": "*",
+            }
+        )
+    return out
+
+
+def _load_ethno_chunks() -> list[dict]:
+    """Chunks calendrier ethno depuis ethno_calendar.json."""
+    data = _load_json_file(Path(settings.ethno_calendar_path))
+    if not data:
+        return []
+    out: list[dict] = []
+    for event in data.get("events") or []:
+        if not isinstance(event, dict):
+            continue
+        event_type = event.get("event_type") or "NORMAL"
+        desc = event.get("description") or ""
+        hint = event.get("prompt_hint") or ""
+        base = f"[{event_type}] {desc} {hint}".strip()
+        out.append(
+            {
+                "text": base,
+                "sector": "*",
+                "kind": "ethno",
+                "language": "*",
+            }
+        )
+        snippets = event.get("lexicon_snippets") or {}
+        if isinstance(snippets, dict):
+            for lang, words in snippets.items():
+                lang_key = str(lang).strip().lower()
+                if lang_key not in _KNOWN_LANGS or not isinstance(words, list):
+                    continue
+                joined = ", ".join(str(w) for w in words if w)
+                if not joined:
+                    continue
+                out.append(
+                    {
+                        "text": f"Lexique {event_type} ({lang_key}): {joined}",
+                        "sector": "*",
+                        "kind": "ethno",
+                        "language": lang_key,
+                    }
+                )
+    return out
 
 
 def _lang_match(chunk: dict, language_code: str) -> bool:
@@ -161,6 +242,14 @@ def _score(chunk: dict, query: str, sector: str, language_code: str) -> float:
         score += 1.0
     if chunk["kind"] == "incentive" and chunk_lang == lang:
         score += 1.5
+    # Boost léger pour contexte ethno/stats quand la requête évoque calendrier / liquidité
+    if chunk["kind"] in ("ethno", "stats", "calendar"):
+        ethno_tokens = (
+            "tontine", "njangi", "paie", "payday", "marché", "market", "deuil",
+            "funeral", "fête", "festival", "pauvreté", "mobile", "liquidit",
+        )
+        if any(t in q for t in ethno_tokens):
+            score += 2.0
     return score
 
 

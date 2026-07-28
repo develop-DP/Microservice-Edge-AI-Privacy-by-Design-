@@ -16,5 +16,6 @@ public record ScoringConfigResponse(
         Map<String, Double> liquidityFactors,
         Map<String, Double> ageModifiers,
         Map<String, Double> sexModifiers,
+        double blendAlpha,
         String formula
 ) {}

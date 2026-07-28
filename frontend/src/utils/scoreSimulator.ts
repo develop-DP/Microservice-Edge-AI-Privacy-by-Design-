@@ -1,6 +1,6 @@
 import type { AgeBucket, LanguageCode, ScoringConfigResponse, Sex } from '@/types/api'
 
-export type SimEventType = 'NONE' | 'PAYDAY' | 'TONTINE' | 'MARKET_DAY' | 'FUNERAL'
+export type SimEventType = 'NONE' | 'PAYDAY' | 'FESTIVAL' | 'TONTINE' | 'MARKET_DAY' | 'FUNERAL'
 
 export type ScoreBreakdown = {
   pointsFactor: number
@@ -22,15 +22,17 @@ const DEFAULT_WEIGHTS = {
   vernacularLanguages: ['camfranglais', 'pidgin'] as string[],
   calendarFactors: {
     PAYDAY: 1.0,
-    TONTINE: 0.9,
-    MARKET_DAY: 0.7,
+    FESTIVAL: 0.95,
+    MARKET_DAY: 0.75,
+    TONTINE: 0.45,
     FUNERAL: 0.1,
     DEFAULT: 0.5,
   },
   liquidityFactors: {
     PAYDAY: 1.0,
-    TONTINE: 0.85,
-    MARKET_DAY: 0.65,
+    FESTIVAL: 0.9,
+    MARKET_DAY: 0.7,
+    TONTINE: 0.4,
     FUNERAL: 0.2,
     DEFAULT: 0.5,
   },

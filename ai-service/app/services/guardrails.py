@@ -27,6 +27,13 @@ _FORBIDDEN_MEDICAL = [
     "posologie",
     "traitement",
     "pathologie",
+    "cancer",
+    "diabète",
+    "diabete",
+    "vih",
+    "prescri",
+    "médicament",
+    "medicament",
 ]
 _REQUIRED_VARS = ["[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]"]
 _FALLBACK = (
@@ -56,12 +63,9 @@ def validate(template: str | None) -> tuple[str, bool]:
             logger.warning("Guardrail: forbidden medical term '%s' — blocked", term)
             return _FALLBACK, True
 
-    if not any(var in template for var in _REQUIRED_VARS):
-        logger.warning("Guardrail: no template variables — injecting")
-        return (
-            template
-            + " [CIVILITE], utilisez vos [SOLDE_POINTS] points chez [NOM_SECTEUR].",
-            True,
-        )
+    missing = [var for var in _REQUIRED_VARS if var not in template]
+    if missing:
+        logger.warning("Guardrail: missing template variables %s — fallback", missing)
+        return _FALLBACK, True
 
     return template, False

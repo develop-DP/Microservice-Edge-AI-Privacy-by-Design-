@@ -1,28 +1,27 @@
 package com.loyaltyswitch.edgeAI.service;
 
+import com.loyaltyswitch.edgeAI.config.PropensityProperties;
 import com.loyaltyswitch.edgeAI.domain.model.AgeBucket;
 import com.loyaltyswitch.edgeAI.domain.model.CulturalContext;
 import com.loyaltyswitch.edgeAI.domain.model.Sex;
+import com.loyaltyswitch.edgeAI.service.propensity.AiPropensityClient;
+import com.loyaltyswitch.edgeAI.service.propensity.HybridScore;
+import com.loyaltyswitch.edgeAI.service.propensity.LogisticPropensityScorer;
+import com.loyaltyswitch.edgeAI.service.propensity.PropensityFeatures;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
 
 @Service
+@RequiredArgsConstructor
 public class ScoreEngine {
 
-    private static final int POINTS_THRESHOLD_LOW  = 100;
     private static final int POINTS_THRESHOLD_HIGH = 500;
 
     /**
      * Modulateurs démographiques (multiplicatifs, neutres = 1.0).
-     * <p>
-     * L'âge module la propension au changement de secteur (les tranches jeunes,
-     * plus « digital-natives », sont plus réactives aux micro-incitations).
-     * Le sexe n'introduit AUCUN biais H↔F : renseigner le sexe (H ou F) donne un
-     * léger bonus de personnalisation (civilité adaptée → meilleure conversion
-     * attendue), identique pour H et F ; {@code NA} reste neutre.
-     * NA / null → 1.0 (le score est alors strictement identique à l'ancienne formule).
      */
     public static final Map<String, Double> AGE_MODIFIERS = Map.of(
             "AGE_18_25",   1.08,
@@ -38,22 +37,17 @@ public class ScoreEngine {
             "NA", 1.00
     );
 
+    private final LogisticPropensityScorer logisticPropensityScorer;
+    private final AiPropensityClient aiPropensityClient;
+    private final PropensityProperties propensityProperties;
+
     /**
-     * SI(t) = f(Points_Disponibles, Facteur_Calendrier, Facteur_Liquidité, Vecteur_Linguistique)
-     * Retourne un score normalisé ∈ [0.0, 1.0].
-     * <p>
-     * Surcharge sans démographie : équivaut à {@code sex=NA, ageBucket=NA} (aucun effet).
+     * SI(t) règles ethno uniquement (rétro-compat tests / α=0).
      */
     public double compute(int availablePoints, List<CulturalContext> activeEvents, String languageCode) {
         return compute(availablePoints, activeEvents, languageCode, Sex.NA, AgeBucket.NA);
     }
 
-    /**
-     * SI(t) enrichi des buckets démographiques (Zero-PII) :
-     * <pre>SI(t) = min(1, base × boost_vernaculaire × modulateur_âge × modulateur_sexe)</pre>
-     * où {@code base = 0.4·points + 0.3·calendrier + 0.3·liquidité}.
-     * {@code sex}/{@code ageBucket} {@code null} ou {@code NA} → modulateur 1.0.
-     */
     public double compute(int availablePoints, List<CulturalContext> activeEvents, String languageCode,
                           Sex sex, AgeBucket ageBucket) {
         double pointsFactor    = normalizePoints(availablePoints);
@@ -66,13 +60,40 @@ public class ScoreEngine {
         return Math.min(1.0, raw * linguisticBoost * demographicModifier);
     }
 
-    /** Modulateur multiplicatif de la tranche d'âge (1.0 si null / NA). */
+    /**
+     * SI hybride : (1−α)·règles + α·ML (logreg local, XGB via AI si dispo).
+     */
+    public HybridScore computeHybrid(int availablePoints,
+                                     List<CulturalContext> activeEvents,
+                                     String languageCode,
+                                     Sex sex,
+                                     AgeBucket ageBucket,
+                                     PropensityFeatures features) {
+        double rule = compute(availablePoints, activeEvents, languageCode, sex, ageBucket);
+        double alpha = propensityProperties.getBlendAlpha();
+
+        String modelId = logisticPropensityScorer.getModelId();
+        double ml = logisticPropensityScorer.score(features);
+
+        var remote = aiPropensityClient.score(features);
+        if (remote.isPresent()) {
+            ml = remote.get().score();
+            modelId = remote.get().modelId();
+        }
+
+        if (!logisticPropensityScorer.isReady() && remote.isEmpty()) {
+            return new HybridScore(rule, rule, rule, 0.0, "rules-only");
+        }
+
+        double blended = Math.min(1.0, Math.max(0.0, (1.0 - alpha) * rule + alpha * ml));
+        return new HybridScore(blended, rule, ml, alpha, modelId);
+    }
+
     public double ageModifier(AgeBucket ageBucket) {
         if (ageBucket == null) return 1.0;
         return AGE_MODIFIERS.getOrDefault(ageBucket.name(), 1.0);
     }
 
-    /** Modulateur multiplicatif du sexe (1.0 si null / NA, identique pour H et F). */
     public double sexModifier(Sex sex) {
         if (sex == null) return 1.0;
         return SEX_MODIFIERS.getOrDefault(sex.name(), 1.0);
@@ -88,8 +109,9 @@ public class ScoreEngine {
         if (events.isEmpty()) return 0.5;
         return switch (events.get(0).getEventType()) {
             case "PAYDAY"     -> 1.0;
-            case "TONTINE"    -> 0.9;
-            case "MARKET_DAY" -> 0.7;
+            case "FESTIVAL"   -> 0.95;
+            case "MARKET_DAY" -> 0.75;
+            case "TONTINE"    -> 0.45;
             case "FUNERAL"    -> 0.1;
             default           -> 0.5;
         };
@@ -99,8 +121,9 @@ public class ScoreEngine {
         if (events.isEmpty()) return 0.5;
         return switch (events.get(0).getEventType()) {
             case "PAYDAY"     -> 1.0;
-            case "TONTINE"    -> 0.85;
-            case "MARKET_DAY" -> 0.65;
+            case "FESTIVAL"   -> 0.9;
+            case "MARKET_DAY" -> 0.7;
+            case "TONTINE"    -> 0.4;
             case "FUNERAL"    -> 0.2;
             default           -> 0.5;
         };

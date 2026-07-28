@@ -14,7 +14,11 @@ def health() -> HealthResponse:
     stub = inference.is_stub_mode()
     model_ok = inference.is_model_loaded()
     rag_ok = rag.is_connected()
-    status = "ok" if (model_ok or stub) and rag_ok else "degraded"
+    # SLM intégré obligatoire : stub sans fallback autorisé → degraded
+    if stub and not settings.stub_mode_force and not settings.allow_stub_fallback:
+        status = "degraded"
+    else:
+        status = "ok" if (model_ok or stub) and rag_ok else "degraded"
     return HealthResponse(
         status=status,
         model_loaded=model_ok,

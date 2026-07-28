@@ -2,14 +2,11 @@
 #
 # Targets:
 #   stub (défaut) — image légère, mode stub Zero-PII si pas de .gguf / pas de llama-cpp
-#   gguf          — installe requirements-full (llama-cpp-python + RAG Qdrant)
+#   gguf          — Debian + llama-cpp compilé (glibc) + qdrant-client (sans torch)
 #
 # Build:
 #   docker build -t loyalty-ai --target stub .
 #   docker build -t loyalty-ai --target gguf .
-# Compose:
-#   docker compose up --build                          # target stub
-#   AI_BUILD_TARGET=gguf docker compose up --build     # target gguf (+ monter .gguf sur /models)
 
 FROM python:3.12-slim AS base
 
@@ -21,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY app/ app/
 COPY data/ data/
+COPY models/propensity_logreg.json models/propensity_logreg.json
 
 RUN mkdir -p /models \
     && addgroup --system loyalty \
@@ -36,22 +34,31 @@ EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 --start-period=20s \
   CMD curl -fsS http://localhost:8000/health || exit 1
 
-# ── gguf : llama-cpp-python + stack RAG optionnelle ──────────────────────────
+# ── gguf : Debian + compilation llama-cpp (glibc native) — SANS torch ────────
+# Les wheels GitHub "linux_x86_64" sont musl (Alpine) → incompatibles Debian.
+# On compile llama-cpp-python (~15-25 min au 1er build, fiable sur glibc).
 FROM base AS gguf
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    cmake \
-    git \
-    && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt requirements-full.txt ./
 
-COPY requirements.txt .
-COPY requirements-full.txt .
-# CPU-only llama-cpp ; le .gguf reste monté sur /models (non embarqué)
-ENV CMAKE_ARGS="-DGGML_NATIVE=OFF"
-RUN pip install --no-cache-dir -r requirements-full.txt \
-    && apt-get purge -y --auto-remove build-essential cmake git \
-    && rm -rf /var/lib/apt/lists/*
+ENV CMAKE_ARGS="-DGGML_NATIVE=OFF -DCMAKE_BUILD_TYPE=Release" \
+    PIP_DEFAULT_TIMEOUT=600 \
+    PIP_RETRIES=10
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        cmake \
+        git \
+        libgomp1 \
+    && pip install --no-cache-dir --default-timeout=600 --retries=10 \
+        -r requirements-full.txt \
+    && pip install --no-cache-dir --default-timeout=600 --retries=10 \
+        --no-binary=llama-cpp-python \
+        "llama-cpp-python==0.3.19" \
+    && python -c "from llama_cpp import Llama; print('llama-cpp OK')" \
+    && apt-get purge -y build-essential cmake git \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/* /root/.cache
 
 USER loyalty
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

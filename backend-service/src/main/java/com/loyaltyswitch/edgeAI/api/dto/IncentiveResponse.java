@@ -10,7 +10,15 @@ import java.util.List;
 public class IncentiveResponse {
 
     private String messageTemplate;   // ex: "Bonjour [CIVILITE], vos [SOLDE_POINTS] points..."
-    private double incentiveScore;    // SI(t) ∈ [0, 1]
+    private double incentiveScore;    // SI(t) hybride ∈ [0, 1]
+    /** Score formule ethno seule. */
+    private Double ruleScore;
+    /** Score modèle de propension (logreg / XGB). */
+    private Double mlScore;
+    /** Poids du modèle dans le blend. */
+    private Double blendAlpha;
+    /** Identifiant modèle (ex. logreg-v1, xgb-v1). */
+    private String propensityModel;
     private String detectedTone;      // EMPATHETIC | FESTIVE | NEUTRAL | URGENT
     private String activeEventType;   // événement calendaire détecté (peut être null)
     private long processingTimeMs;

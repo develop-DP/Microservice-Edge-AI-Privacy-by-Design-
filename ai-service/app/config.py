@@ -26,6 +26,12 @@ class Settings(BaseSettings):
 
     # RAG — lexique embarqué + Qdrant optionnel
     lexicon_path: str = str(Path(__file__).resolve().parent.parent / "data" / "cultural_lexicon.json")
+    cameroon_stats_path: str = str(
+        Path(__file__).resolve().parent.parent / "data" / "cameroon_stats.json"
+    )
+    ethno_calendar_path: str = str(
+        Path(__file__).resolve().parent.parent / "data" / "ethno_calendar.json"
+    )
     qdrant_host: str = "localhost"
     qdrant_port: int = 6333
     qdrant_collection: str = "cultural_lexicon"
@@ -33,7 +39,9 @@ class Settings(BaseSettings):
 
     embedding_model: str = "BAAI/bge-m3"
     log_level: str = "INFO"
-    stub_mode_force: bool = False  # nodocker: ignore Qdrant même si qdrant_enabled
+    stub_mode_force: bool = False  # nodocker/CI: templates Zero-PII + ignore Qdrant
+    # false = SLM GGUF uniquement (pas de repli stub silencieux)
+    allow_stub_fallback: bool = True
     cors_origins: str = "*"
 
 

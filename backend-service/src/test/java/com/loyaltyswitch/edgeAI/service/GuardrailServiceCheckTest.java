@@ -37,9 +37,9 @@ class GuardrailServiceCheckTest {
     }
 
     @Test
-    void check_blocksMedical() {
-        var r = guardrailService.check("Votre diagnostic [CIVILITE]");
+    void check_blocksMissingVars() {
+        var r = guardrailService.check("Offre spéciale sans placeholders");
         assertThat(r.blocked()).isTrue();
-        assertThat(r.reason()).startsWith("FORBIDDEN_MEDICAL");
+        assertThat(r.reason()).isEqualTo("MISSING_TEMPLATE_VARS");
     }
 }

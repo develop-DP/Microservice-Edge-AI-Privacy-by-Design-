@@ -1,0 +1,87 @@
+{
+  "meta": {
+    "purpose": "Feature store ethno-calendaire pour RAG + alignement SI(t)",
+    "tontine_semantics": "TONTINE = jour de cotisation (sortie de cash pour la majorité). Un futur payout peut réutiliser PAYDAY ou un type dédié.",
+    "si_order": "PAYDAY ≈ FESTIVAL > MARKET_DAY > TONTINE > FUNERAL"
+  },
+  "events": [
+    {
+      "event_type": "PAYDAY",
+      "si_calendar": 1.0,
+      "si_liquidity": 1.0,
+      "preferred_tone": "URGENT",
+      "prompt_hint": "Fin de mois / post-salaire: liquidité élevée, proposer une opportunité chaleureuse sans pression agressive.",
+      "description": "Période post-salaire: liquidité élevée → score SI(t) élevé. Ton chaleureux, opportunité.",
+      "lexicon_snippets": {
+        "fr": ["fin de mois", "après la paie", "c'est le moment", "profitez de vos points"],
+        "camfranglais": ["mon frère", "on est là", "après salary", "ton solde dey"],
+        "pidgin": ["salary don enter", "we dey here", "use your points now"]
+      }
+    },
+    {
+      "event_type": "MARKET_DAY",
+      "si_calendar": 0.75,
+      "si_liquidity": 0.7,
+      "preferred_tone": "NEUTRAL",
+      "prompt_hint": "Jour de marché: consommation retail en hausse. Ton direct, pratique, camfranglais OK.",
+      "description": "Jour de marché: propension retail ↑. Message court, concret, orienté magasin / panier.",
+      "lexicon_snippets": {
+        "fr": ["jour de marché", "au magasin", "panier", "points utilisables aujourd'hui"],
+        "camfranglais": ["marché day", "go shop", "ton panier", "points go marcher"],
+        "pidgin": ["market day", "go buy", "points fit for shop"]
+      }
+    },
+    {
+      "event_type": "TONTINE",
+      "si_calendar": 0.45,
+      "si_liquidity": 0.4,
+      "preferred_tone": "NEUTRAL",
+      "prompt_hint": "Jour de cotisation tontine: liquidité contrainte. Ton respectueux, discret — pas d'urgence commerciale.",
+      "description": "Jour de tontine (cotisation): liquidité contrainte pour la majorité des membres. Score SI(t) modéré-bas. Lexique: on gère, on se débrouille.",
+      "lexicon_snippets": {
+        "fr": ["on gère", "on se débrouille", "quand vous serez prêt", "sans pression"],
+        "camfranglais": ["on gère", "njangi day", "on se débrouille", "soft message"],
+        "pidgin": ["we dey manage", "tontine day", "no rush", "when you ready"]
+      }
+    },
+    {
+      "event_type": "FUNERAL",
+      "si_calendar": 0.1,
+      "si_liquidity": 0.2,
+      "preferred_tone": "EMPATHETIC",
+      "prompt_hint": "Période de deuil: score très bas / silence promo. Formules de condoléances, aucune offre pushy.",
+      "description": "Période de deuil: SI(t) très bas. Ton empathique, formules respectueuses, différer la promotion.",
+      "lexicon_snippets": {
+        "fr": ["nous pensons à vous", "quand vous serez prêt", "condoléances", "sans déranger"],
+        "camfranglais": ["on est avec vous", "courage", "quand tu ready", "pas de pressure"],
+        "pidgin": ["we dey with you", "courage", "when you ready", "no wahala offer"]
+      }
+    },
+    {
+      "event_type": "FESTIVAL",
+      "si_calendar": 0.95,
+      "si_liquidity": 0.9,
+      "preferred_tone": "FESTIVE",
+      "prompt_hint": "Fêtes (Noël, Tabaski, etc.): score élevé, ton festif, mixte fr/vernaculaire.",
+      "description": "Fêtes religieuses ou nationales: liquidité et propension à consommer élevées. Ton festif, mixte.",
+      "lexicon_snippets": {
+        "fr": ["bonne fête", "célébrons", "profitez de vos avantages", "saison festive"],
+        "camfranglais": ["bonne fête", "on celebrate", "ton points fit", "saison sweet"],
+        "pidgin": ["happy feast", "we celebrate", "points dey ready", "enjoy season"]
+      }
+    },
+    {
+      "event_type": "NORMAL",
+      "si_calendar": 0.5,
+      "si_liquidity": 0.5,
+      "preferred_tone": "NEUTRAL",
+      "prompt_hint": "Jour normal: baseline neutre-formel en français standard.",
+      "description": "Baseline: score neutre, français standard, proposition calme.",
+      "lexicon_snippets": {
+        "fr": ["opportunité", "vos points", "sans urgence", "à votre convenance"],
+        "camfranglais": ["ton solde", "quand tu veux", "soft"],
+        "pidgin": ["your points", "when you want", "soft offer"]
+      }
+    }
+  ]
+}

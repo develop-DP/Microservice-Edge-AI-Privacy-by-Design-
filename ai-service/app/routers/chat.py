@@ -40,18 +40,23 @@ def _prepare_completion(request: ChatCompletionRequest) -> tuple[str, list[str],
         rag_chunks = rag.query(last_user, sector, lang, top_k=3)
 
     rag_context = "\n".join(f"- {c}" for c in rag_chunks)
+    sector = request.sector or "RETAIL"
     prompt = inference.build_chat_prompt(
         [m.model_dump() for m in request.messages],
         rag_context=rag_context,
         language_code=lang,
         user_profile=request.user_profile or "",
+        sector=sector,
     )
 
-    result = inference.generate(
-        prompt=prompt,
-        max_tokens=request.max_tokens,
-        temperature=request.temperature,
-    )
+    try:
+        result = inference.generate(
+            prompt=prompt,
+            max_tokens=request.max_tokens,
+            temperature=request.temperature,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     text = result["text"]
     blocked = False

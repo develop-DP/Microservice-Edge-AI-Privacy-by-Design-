@@ -7,9 +7,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import chat, health, inference, rag
+from app.routers import chat, health, inference, propensity, rag
 from app.services import inference as inference_svc
 from app.services import rag as rag_svc
+from app.services import propensity as propensity_svc
 
 logging.basicConfig(level=settings.log_level)
 logger = logging.getLogger("ai-service")
@@ -23,13 +24,14 @@ async def lifespan(_app: FastAPI):
     rag_backend = rag_svc.backend_name()
     mode = "STUB (pas de GGUF)" if inference_svc.is_stub_mode() else "GGUF"
     logger.info(
-        "AI service prêt — mode=%s model_path=%s n_threads=%s warmup_ms=%s rag=%s qdrant_indexed=%d",
+        "AI service prêt — mode=%s model_path=%s n_threads=%s warmup_ms=%s rag=%s qdrant_indexed=%d propensity=%s",
         mode,
         settings.model_path,
         warm.get("n_threads"),
         warm.get("warmup_inference_ms"),
         rag_backend,
         indexed,
+        propensity_svc.health(),
     )
     yield
 
@@ -66,3 +68,4 @@ app.include_router(inference.router)
 app.include_router(rag.router)
 app.include_router(health.router)
 app.include_router(chat.router)
+app.include_router(propensity.router)

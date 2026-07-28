@@ -1,0 +1,92 @@
+{
+  "meta": {
+    "purpose": "Few-shot Zero-PII pour prompts runtime (sector × langue × événement)",
+    "max_inject": 10
+  },
+  "examples": [
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], après la paie vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], mon frère — [SOLDE_POINTS] points dey ready chez [NOM_SECTEUR], on est là!"
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], pensez à la famille : [SOLDE_POINTS] points bien-être chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], salary don enter — [SOLDE_POINTS] points fit soft your ride with [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], marché day — go use [SOLDE_POINTS] points for panier chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], jour de marché : [SOLDE_POINTS] points utilisables chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], on gère — quand vous serez prêt, [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], njangi day — on se débrouille ; [SOLDE_POINTS] points soft chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine day — we dey manage; [SOLDE_POINTS] points wait for [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], nous pensons à vous. Quand vous serez prêt : [SOLDE_POINTS] pts chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], bonne fête ! Profitez de [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "camfranglais",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], saison sweet — [SOLDE_POINTS] points fit trajet chez [NOM_SECTEUR]!"
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], vos [SOLDE_POINTS] points bien-être sont prêts chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "fr",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], allégez le billet : [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    }
+  ]
+}
