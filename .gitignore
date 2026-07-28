@@ -44,6 +44,7 @@ dist/
 **/*.gguf
 ai-service/models/*
 !ai-service/models/README.md
+!ai-service/models/propensity_logreg.json
 
 # ── Training LoRA artefacts ─────────────────────────────────
 ai-service/training/adapters/
@@ -67,5 +68,7 @@ scripts/_pipeline-logs/
 debug-*.log
 
 # ── Docs de travail interne (brouillons / notes / debug) ────
-# (fichiers supprimés — règles conservées pour éviter leur réapparition)
-docs/
+# Ignorer docs/ sauf livrables research PbD versionnés
+docs/*
+!docs/research/
+!docs/research/**
