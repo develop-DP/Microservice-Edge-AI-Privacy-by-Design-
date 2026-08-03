@@ -20,7 +20,7 @@ class PropensityFeaturesTest {
         IncentiveRequest req = base();
         double[] v = PropensityFeatures.from(req, List.of()).toVector();
         assertThat(v).hasSize(PropensityFeatures.FEATURE_ORDER.size());
-        assertThat(PropensityFeatures.FEATURE_ORDER).hasSize(50);
+        assertThat(PropensityFeatures.FEATURE_ORDER).hasSize(55);
     }
 
     @Test
@@ -42,6 +42,21 @@ class PropensityFeaturesTest {
         assertThat(v[base + 14]).isEqualTo(1.0); // tod_night
         assertThat(v[base + 22]).isEqualTo(1.0); // device_feature
         assertThat(v[base + 24]).isEqualTo(1.0); // days_since_redeem_norm
+    }
+
+    @Test
+    void interactionDims_areAppendOnlyEncoded() {
+        IncentiveRequest req = base();
+        req.setSex(com.loyaltyswitch.edgeAI.domain.model.Sex.F);
+        req.setAgeBucket(com.loyaltyswitch.edgeAI.domain.model.AgeBucket.AGE_26_35);
+        req.setPersona(Persona.MERE_FAMILLE);
+        req.setTontineMember(true);
+
+        double[] v = PropensityFeatures.from(req, List.of()).toVector();
+        int ix = 50; // first interaction dim
+        assertThat(v[ix]).isEqualTo(1.0);     // sex_female_x_tontine
+        assertThat(v[ix + 1]).isEqualTo(1.0); // sex_female_x_mere_famille
+        assertThat(v[ix + 2]).isEqualTo(1.0); // age_26_35_x_mere_famille
     }
 
     @Test

@@ -22,44 +22,64 @@ Monorepo production-ready : micro-incitations de fidélité multicanales via SLM
 | **`backend-service/`** | Spring Boot Java 21 — API, pipeline, Zero-PII | **B** |
 | **`ai-service/`** | FastAPI — GGUF, RAG, guardrails, SSE chat | **C** |
 | **`frontend/`** | React — console 8 modules (Auth → Audit), JWT / session démo | **A** |
+| `frontend/Front-End/` | **Hors scope jury** — app RegTech séparée (ne pas ouvrir) | — |
 | `infra/` | Keycloak realm, gateway nginx, OTEL collector | Équipe |
 | `docs/` | Guides, checklist, livrables académiques | Équipe |
 | `docker-compose.yml` | Stack + profils | Équipe |
 
+> **Jury :** démarrer uniquement `frontend/` (`DEMO-REAL.cmd` / `DEV-HOST.cmd`).  
+> Ne **pas** ouvrir `frontend/Front-End` (RegTech) — voir [`frontend/Front-End/README-JURY.md`](frontend/Front-End/README-JURY.md).
+
 ## Démarrage
 
-### Dev local (recommandé au quotidien)
+### Stack Docker (SLM intégré)
 
-Docker uniquement pour **Postgres + Redis** ; AI / backend / frontend tournent en natif (beaucoup plus rapide qu’un `compose up --build` complet).
-
-Git Bash / WSL / macOS / Linux :
+Copier `.env.example` vers `.env` puis ajuster les secrets avant tout usage hors local.
+En production-like, **ne pas** laisser `CORS_ORIGINS=*`, et forcer `SPRING_PROFILES_ACTIVE=prod` + `VITE_AUTH_ENABLED=true`.
 
 **Windows (cmd.exe)** — double-clic ou :
 
 ```bat
-DEV-LOCAL.cmd
+DOWNLOAD-GGUF.cmd
+DEMO-REAL.cmd
 ```
 
-(sans argument = `nodocker` : H2 + AI stub, sans Docker)
-
-Pour un mode explicite :
+**Hybride (recommandé si Docker = Postgres/Redis seulement, GGUF sur l’hôte, sans stub) :**
 
 ```bat
-DEV-LOCAL.cmd stub
-DEV-LOCAL.cmd all
+DOWNLOAD-GGUF.cmd
+DEV-HOST.cmd
+REM optionnel RAG vectoriel :
+DEV-HOST.cmd qdrant
+REM arret :
+STOP-HOST.cmd
 ```
+
+Ouvre 3 fenêtres : AI `:8000` (llama-cpp + GGUF), backend `:8080`, frontend `:5173`.  
+Health attendu : `stub_mode=false`, `model_loaded=true`.  
+Helpers : `scripts\dev-host-ai.cmd`, `dev-host-backend.cmd`, `dev-host-frontend.cmd`.
 
 **Git Bash / WSL / Linux** :
 
 ```bash
-chmod +x scripts/*.sh   # une fois
-./scripts/dev-local.sh nodocker   # SANS Docker (H2 + AI stub) — recommandé
-./scripts/dev-local.sh            # postgres/redis Docker + services natifs
-./scripts/dev-local.sh stub       # comme ci-dessus, AI sans GGUF
-./scripts/dev-local.sh ai         # ou backend | frontend | infra
+cp .env.example .env   # si besoin
+./scripts/download-gguf.sh
+./scripts/demo.sh real         # GGUF + Qdrant (JWT off)
+./scripts/demo.sh soutenance   # + auth, gateway, observability, qdrant
 ```
 
 Puis ouvre http://localhost:5173 — **Connexion** (`demo` / `demo`) → tableau de bord.
+
+### Build images (par défaut)
+
+`docker-compose.yml` utilise les Dockerfiles multi-stage (`backend-service/Dockerfile`, `frontend/Dockerfile`) pour fonctionner sur un clone neuf sans build manuel préalable.
+
+Les Dockerfiles `*.prebuilt` restent disponibles pour les contextes réseau contraints. Si vous les utilisez volontairement :
+
+```bash
+cd backend-service && mvn -DskipTests package
+cd ../frontend && npm ci && npm run build
+```
 
 **Tests sans Docker :**
 
@@ -67,12 +87,7 @@ Puis ouvre http://localhost:5173 — **Connexion** (`demo` / `demo`) → tableau
 SKIP_DOCKER=1 ./scripts/validate.sh
 ```
 
-```bat
-REM depuis cmd, si Git Bash installé :
-"C:\Program Files\Git\bin\bash.exe" -lc "cd /c/Users/surface/OneDrive/Desktop/edgeIA && SKIP_DOCKER=1 ./scripts/validate.sh"
-```
-
-Prérequis hôte : **Java 21**, **Maven**, **Python 3**, **Node.js**, **Git Bash** (pour les `.sh`). Docker seulement si tu n’utilises pas `nodocker`.
+Prérequis hôte : **Docker Desktop**, **Git Bash** (optionnel pour les `.sh`).
 
 | URL | Service |
 |-----|---------|
@@ -81,17 +96,6 @@ Prérequis hôte : **Java 21**, **Maven**, **Python 3**, **Node.js**, **Git Bash
 | http://localhost:8000/docs | AI OpenAPI |
 | http://localhost:8088 | Gateway (profil `gateway`) |
 | http://localhost:8180 | Keycloak (profil `auth`) |
-
-### Stack Docker complète
-
-```bash
-cp .env.example .env   # si besoin
-./scripts/demo.sh              # core
-./scripts/demo.sh real         # GGUF + Qdrant (JWT off) — démo UI soutenance
-./scripts/demo.sh soutenance   # + auth, gateway, observability, qdrant
-# Windows cmd :
-DEMO-REAL.cmd
-```
 
 ### Profils Compose
 
@@ -127,28 +131,96 @@ curl -s http://localhost:8080/actuator/health
 curl -s http://localhost:8000/health
 ```
 
+Tests d'intégration légers (dépendances externes) :
+
+```bash
+docker compose -f docker-compose.test.yml up -d
+```
+
 ## Scripts
+
+Les **lanceurs Windows** (`.cmd` à la racine : `DEMO-REAL.cmd`, `DEV-HOST.cmd`, `CAPTURE-MESURES.cmd`, etc.) sont **gitignorés** (machine-local). Ils restent sur le disque pour le double-clic ; la logique portable vit dans `scripts/*.sh` et le README.
+
+Si un clone n’a pas les `.cmd` : copier depuis un poste déjà configuré, ou suivre les commandes Bash ci-dessous / `scripts/demo.sh`.
+
+Pour retirer d’anciens `.cmd` déjà trackés de l’index (sans les supprimer du disque) :
+
+```bat
+scripts\untrack-ignored-launchers.cmd
+```
 
 Un besoin = une commande. La logique vit dans `scripts/*.sh` ; les `.cmd` racine sont des lanceurs Windows (double-clic / GPO).
 
-| Besoin | Commande |
-|--------|----------|
-| **Tester au quotidien** (sans Docker) | `DEV-LOCAL.cmd` ou `./scripts/dev-local.sh nodocker` |
-| Dev hybride (Postgres/Redis Docker) | `DEV-LOCAL.cmd all` ou `./scripts/dev-local.sh` |
-| Démo GGUF + Qdrant | `DEMO-REAL.cmd` ou `./scripts/demo.sh real` |
+| Besoin | Commande (local) |
+|--------|------------------|
+| **Stack GGUF + Qdrant** | `DEMO-REAL.cmd` ou `./scripts/demo.sh real` |
+| **Sans Docker du tout** | `SETUP-LLAMA-HOST.cmd` puis `DEV-NODOCKER.cmd` (H2, pas PG/Redis) |
+| **Hybride host GGUF** | `DEV-HOST.cmd` (Docker = PG+Redis only) |
+| **Mesures CPU réelles** | `CAPTURE-MESURES.cmd` → `docs/mesures-runtime.md` |
+| **Diag RAG (lexique vs Qdrant)** | `CHECK-RAG.cmd` |
+| **Webhook canaux démo** | `scripts\demo-channel-webhook.cmd` (+ `scripts/demo_channel_webhook.py` versionné) |
+| **Python 3.12 + llama-cpp** | `SETUP-PY312-GGUF.cmd` |
+| **Parcours P1→P3** | `RUN-P1-P3.cmd` |
+| **Soutenance auth+otel+qdrant** | `DEMO-SOUTENANCE.cmd` |
 | Télécharger le modèle seul | `DOWNLOAD-GGUF.cmd` ou `./scripts/download-gguf.sh` |
-| Soutenance tout-en-un | `SUITE.cmd` (build + DEMO-REAL + health + commit) |
+| Arrêter la stack | `STOP.cmd` / hybride `STOP-HOST.cmd` |
+| Diagnostic backend | `DIAG-BACKEND.cmd` |
 | Cahiers Word (livrables) | `GENERATE-LIVRABLES.cmd` |
-| Tests | `./scripts/validate.sh` (`SKIP_DOCKER=1` pour unitaires) |
-| Commit assisté | `COMMIT.cmd` |
+| Tests | `./scripts/validate.sh` (`SKIP_DOCKER=1` pour unitaires) ou `RUN-UNIT-TESTS.cmd` |
+| Entraînement LoRA | `ai-service/training/README.md` |
 | Pointer LoRA GGUF | `./scripts/use-lora-gguf.sh` |
 
 Stack Docker complète (Git Bash) : `./scripts/demo.sh` · `real` · `soutenance`.
 
 Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
 
+### Scripts index (.cmd)
+
+| Script | Usage |
+|--------|-------|
+| `CAPTURE-MESURES.cmd` | Capture métriques runtime/CPU de soutenance |
+| `CHECK-RAG.cmd` | Diagnostic RAG (lexique local vs Qdrant) |
+| `DEMO-REAL.cmd` | Démo locale principale (GGUF réel) |
+| `DEMO-SOUTENANCE.cmd` | Démo complète auth + observabilité + qdrant |
+| `DEV-HOST.cmd` | Mode hybride (AI+backend+frontend host, DB/cache Docker) |
+| `DEV-NODOCKER.cmd` | Exécution locale sans Docker (profil dev) |
+| `DIAG-BACKEND.cmd` | Diagnostic backend |
+| `DOWNLOAD-GGUF.cmd` | Téléchargement du modèle GGUF de base |
+| `FEEDBACK-RETRAIN.cmd` | Export outcomes + retrain propensity |
+| `GENERATE-LIVRABLES.cmd` | Génération livrables documentaires |
+| `RUN-P1-P3.cmd` | Parcours démo P1 à P3 |
+| `RUN-UNIT-TESTS.cmd` | Lancement tests unitaires |
+| `SEED-OUTCOMES-FEEDBACK.cmd` | Seed des labels outcomes pour entraînement |
+| `SETUP-LLAMA-HOST.cmd` | Setup llama-cpp host |
+| `SETUP-PY312-GGUF.cmd` | Setup Python 3.12 + dépendances GGUF |
+| `SMOKE-PBD.cmd` | Smoke test Privacy-by-Design |
+| `STOP-HOST.cmd` | Arrêt mode hybride host |
+| `STOP.cmd` | Arrêt stack de démo |
+| `UNTRACK-LAUNCHERS.cmd` | Untrack scripts `.cmd` ignorés dans git |
+| `scripts/dev-host-ai.cmd` | Terminal AI host (helper `DEV-HOST.cmd`) |
+| `scripts/dev-host-backend.cmd` | Terminal backend host (helper `DEV-HOST.cmd`) |
+| `scripts/dev-host-frontend.cmd` | Terminal frontend host (helper `DEV-HOST.cmd`) |
+| `scripts/dev-nodocker-backend.cmd` | Backend helper pour mode no-docker |
+| `scripts/demo-channel-webhook.cmd` | Simulateur webhook multicanal local |
+| `scripts/untrack-ignored-launchers.cmd` | Variante helper untrack launchers |
+| `RUN-PROPENSITY-TRAIN.cmd` | Train logreg propensity (dossier training) |
+| `RUN-PROPENSITY-XGB.cmd` | Train XGBoost propensity (optionnel) |
+| `IMPORT-DATASETS.cmd` | Import datasets pour module import |
+| `IMPORT-DATASETS-INSPECT.cmd` | Inspection imports avant/pendant pipeline |
+| `RUN-PROPENSITY-TESTS.cmd` | Tests du module propensity AI |
+| `EXTRACT-REGTECH-FRAMES.cmd` | Outil annexe frontend RegTech (hors jury) |
+
+### Notes ML (sans entraînement obligatoire)
+
+- `MODEL_PATH` par défaut cible le modèle existant `Qwen2.5-7B-Instruct-Q4_K_M.gguf`.
+- Le chemin LoRA GGUF (`loyalty-lora-Q4_K_M.gguf`) est optionnel et seulement après export fine-tune.
+- Le modèle propensity synthétique est documenté dans `ai-service/training/README.md` et les artefacts versionnés (`ai-service/models/propensity_metrics.json`, `ai-service/models/propensity_xgb.joblib`).
+- Les répertoires `ai-service/imports/incoming` et `ai-service/imports/outputs` sont prévus pour des entrées/artefacts d'import (vides ou `.gitkeep` au repo).
+- `SEED-OUTCOMES-FEEDBACK.cmd` prépare des labels outcomes ; `FEEDBACK-RETRAIN.cmd` exporte puis relance l'entraînement propensity.
+
 ## Documentation
 
 - [Rôles](docs/roles.md) · [**Sprints**](docs/sprints.md) · [Checklist](docs/CHECKLIST.md)
-- [Runbook démo](docs/demo-runbook.md) · [Validate / démo](docs/validate-demo-guide.md) · [Mesures CPU](docs/checklist-mesures-cpu.md)
-- [RAG Qdrant](docs/rag-qdrant.md) · [Training LoRA](ai-service/training/README.md) · [Export GGUF](ai-service/training/export_gguf.md)
+- [Runbook démo](docs/demo-runbook.md) · [Validate / démo](docs/validate-demo-guide.md) · [Mesures CPU](docs/checklist-mesures-cpu.md) · [Mesures runtime](docs/mesures-runtime.md)
+- [Multicanal](docs/multichannel-sectors.md) · [RAG Qdrant](docs/rag-qdrant.md) · [Training LoRA](ai-service/training/README.md) · [Export GGUF](ai-service/training/export_gguf.md)
+- [API versioning policy](docs/api-versioning.md)

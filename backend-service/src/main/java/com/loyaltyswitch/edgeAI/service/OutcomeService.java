@@ -6,10 +6,13 @@ import com.loyaltyswitch.edgeAI.api.dto.IncentiveRequest;
 import com.loyaltyswitch.edgeAI.api.dto.OutcomeRequest;
 import com.loyaltyswitch.edgeAI.api.dto.OutcomeResponse;
 import com.loyaltyswitch.edgeAI.domain.model.IncentiveOutcome;
+import com.loyaltyswitch.edgeAI.domain.model.OutcomePersistenceDeadLetter;
 import com.loyaltyswitch.edgeAI.domain.model.TontineProfile;
 import com.loyaltyswitch.edgeAI.domain.repository.IncentiveOutcomeRepository;
+import com.loyaltyswitch.edgeAI.domain.repository.OutcomePersistenceDeadLetterRepository;
 import com.loyaltyswitch.edgeAI.domain.repository.TontineProfileRepository;
 import com.loyaltyswitch.edgeAI.service.propensity.PropensityFeatures;
+import io.micrometer.core.instrument.Counter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -21,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,8 +37,10 @@ import java.util.UUID;
 public class OutcomeService {
 
     private final IncentiveOutcomeRepository outcomeRepository;
+    private final OutcomePersistenceDeadLetterRepository deadLetterRepository;
     private final TontineProfileRepository tontineProfileRepository;
     private final ObjectMapper objectMapper;
+    private final Counter outcomePersistenceFailureCounter;
 
     @Transactional
     public void upsertTontineFromRequest(IncentiveRequest request) {
@@ -58,23 +64,69 @@ public class OutcomeService {
                                              double ruleScore,
                                              double mlScore,
                                              double finalScore) {
+        return recordImpression(request, features, ruleScore, mlScore, finalScore, null, null);
+    }
+
+    @Transactional
+    public IncentiveOutcome recordImpression(IncentiveRequest request,
+                                             PropensityFeatures features,
+                                             double ruleScore,
+                                             double mlScore,
+                                             double finalScore,
+                                             String detectedTone,
+                                             String activeEventType) {
         Instant now = Instant.now();
-        String featuresJson = toJson(features);
+        String featuresJson = toJsonWithMeta(features, detectedTone, activeEventType);
         IncentiveOutcome outcome = new IncentiveOutcome();
         outcome.setUserUuid(UUID.fromString(request.getUserUuid()));
         outcome.setFeaturesJson(featuresJson);
         outcome.setRuleScore(ruleScore);
         outcome.setMlScore(mlScore);
         outcome.setFinalScore(finalScore);
+        outcome.setDetectedTone(detectedTone);
+        outcome.setActiveEventType(activeEventType);
         outcome.setLabel(null);
         outcome.setCreatedAt(now);
         outcome.setAuditHash(computeAuditHash(request.getUserUuid(), finalScore, featuresJson, now));
         return outcomeRepository.save(outcome);
     }
 
-    /**
-     * SHA-256(userUuid | finalScore | featuresCanonicalJson | timestamp) — Zero-PII payload only.
-     */
+    @Transactional
+    public void recordImpressionResilient(IncentiveRequest request,
+                                          PropensityFeatures features,
+                                          double ruleScore,
+                                          double mlScore,
+                                          double finalScore) {
+        recordImpressionResilient(request, features, ruleScore, mlScore, finalScore, null, null);
+    }
+
+    @Transactional
+    public void recordImpressionResilient(IncentiveRequest request,
+                                          PropensityFeatures features,
+                                          double ruleScore,
+                                          double mlScore,
+                                          double finalScore,
+                                          String detectedTone,
+                                          String activeEventType) {
+        int maxAttempts = 3;
+        Exception last = null;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                recordImpression(request, features, ruleScore, mlScore, finalScore,
+                        detectedTone, activeEventType);
+                return;
+            } catch (Exception ex) {
+                last = ex;
+                outcomePersistenceFailureCounter.increment();
+                log.warn("Outcome persistence attempt {}/{} failed: {}", attempt, maxAttempts, ex.getMessage());
+                if (attempt < maxAttempts) {
+                    sleepQuietly(200L * attempt);
+                }
+            }
+        }
+        saveDeadLetter(request, features, ruleScore, mlScore, finalScore, maxAttempts, last);
+    }
+
     static String computeAuditHash(String userUuid, double finalScore, String featuresCanonicalJson, Instant timestamp) {
         String payload = userUuid
                 + "|"
@@ -129,6 +181,8 @@ public class OutcomeService {
             row.put("ml_score", o.getMlScore());
             row.put("final_score", o.getFinalScore());
             row.put("label", o.getLabel() == null ? null : o.getLabel().name());
+            row.put("detected_tone", o.getDetectedTone());
+            row.put("active_event_type", o.getActiveEventType());
             row.put("created_at", o.getCreatedAt() == null ? Instant.now().toString() : o.getCreatedAt().toString());
             row.put("audit_hash", o.getAuditHash());
             try {
@@ -140,11 +194,107 @@ public class OutcomeService {
         return sb.toString();
     }
 
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> toneCalibrationStats() {
+        List<IncentiveOutcome> rows = outcomeRepository.findTop5000ByOrderByCreatedAtDesc();
+        Map<String, long[]> agg = new LinkedHashMap<>();
+        for (IncentiveOutcome o : rows) {
+            String tone = o.getDetectedTone() == null || o.getDetectedTone().isBlank()
+                    ? "UNKNOWN" : o.getDetectedTone();
+            String event = o.getActiveEventType() == null || o.getActiveEventType().isBlank()
+                    ? "NONE" : o.getActiveEventType();
+            String key = tone + "|" + event;
+            long[] c = agg.computeIfAbsent(key, k -> new long[3]);
+            c[0]++;
+            if (o.getLabel() != null) {
+                c[2]++;
+                String lab = o.getLabel().name();
+                if ("OPENED".equals(lab) || "REDEEMED".equals(lab)) {
+                    c[1]++;
+                }
+            }
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map.Entry<String, long[]> e : agg.entrySet()) {
+            String[] parts = e.getKey().split("\\|", 2);
+            long[] c = e.getValue();
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("detected_tone", parts[0]);
+            row.put("active_event_type", parts.length > 1 ? parts[1] : "NONE");
+            row.put("impressions", c[0]);
+            row.put("labeled", c[2]);
+            row.put("positive", c[1]);
+            row.put("positive_rate", c[2] == 0 ? null : (double) c[1] / (double) c[2]);
+            out.add(row);
+        }
+        return out;
+    }
+
     private String toJson(PropensityFeatures features) {
         try {
             return objectMapper.writeValueAsString(features.toMap());
         } catch (JsonProcessingException e) {
             return "{}";
+        }
+    }
+
+    private String toJsonWithMeta(PropensityFeatures features, String tone, String eventType) {
+        try {
+            Map<String, Object> m = new LinkedHashMap<>(features == null
+                    ? Map.of()
+                    : features.toMap());
+            if (tone != null && !tone.isBlank()) {
+                m.put("detected_tone", tone);
+            }
+            if (eventType != null && !eventType.isBlank()) {
+                m.put("active_event_type", eventType);
+            }
+            return objectMapper.writeValueAsString(m);
+        } catch (JsonProcessingException e) {
+            return toJson(features);
+        }
+    }
+
+    private void saveDeadLetter(IncentiveRequest request,
+                                PropensityFeatures features,
+                                double ruleScore,
+                                double mlScore,
+                                double finalScore,
+                                int attempts,
+                                Exception failure) {
+        OutcomePersistenceDeadLetter deadLetter = new OutcomePersistenceDeadLetter();
+        deadLetter.setPayloadJson(buildDeadLetterPayload(request, features, ruleScore, mlScore, finalScore));
+        String error = failure == null ? "unknown persistence error" : failure.getMessage();
+        deadLetter.setErrorMessage(error == null || error.isBlank() ? "unknown persistence error" : error);
+        deadLetter.setAttemptCount(attempts);
+        deadLetter.setCreatedAt(Instant.now());
+        deadLetterRepository.save(deadLetter);
+        log.error("Outcome persistence moved to dead-letter after {} attempts", attempts, failure);
+    }
+
+    private String buildDeadLetterPayload(IncentiveRequest request,
+                                          PropensityFeatures features,
+                                          double ruleScore,
+                                          double mlScore,
+                                          double finalScore) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("user_uuid", request.getUserUuid());
+        payload.put("rule_score", ruleScore);
+        payload.put("ml_score", mlScore);
+        payload.put("final_score", finalScore);
+        payload.put("features_json", features == null ? "{}" : toJson(features));
+        try {
+            return objectMapper.writeValueAsString(payload);
+        } catch (JsonProcessingException e) {
+            return "{\"serialization\":\"failed\"}";
+        }
+    }
+
+    private void sleepQuietly(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

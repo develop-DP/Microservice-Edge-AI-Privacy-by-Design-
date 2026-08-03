@@ -54,8 +54,20 @@ public class IncentiveRequest {
     /**
      * Canaux de diffusion (SMS, WHATSAPP, EMAIL, PUSH).
      * Vide / null → PUSH uniquement. Jamais de numéro/email réel dans le payload.
+     * N'entraîne PAS plusieurs appels SLM — une seule génération, puis dispatch.
      */
     private List<Channel> channels = new ArrayList<>();
+
+    /**
+     * Skip l'appel {@code POST /rag/query} (prompt plus court → prefill GGUF plus rapide).
+     * Défaut démo côté UI : true. Absent / false → enrichissement RAG classique.
+     */
+    private Boolean skipRag;
+
+    /**
+     * Mode rapide démo : skip RAG + few-shots réduits + max_tokens SLM plus bas.
+     */
+    private Boolean fastMode;
 
     // ── Signaux utilisateur dérivés (Zero-PII) — optionnels ─────────────────
     // Étiquettes/catégories pré-calculées côté backend (RFM, churn, engagement).

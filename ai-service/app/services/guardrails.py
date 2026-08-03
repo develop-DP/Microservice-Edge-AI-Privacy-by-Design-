@@ -16,11 +16,15 @@ logger = logging.getLogger(__name__)
 _PII_PATTERN = re.compile(
     r"("
     r"\b\d{9}\b"
-    r"|\b[A-Z][a-z]+\s[A-Z][a-z]+\b"
     r"|\+237\d{9}\b"
     r"|\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b"
     r")"
 )
+_PII_NAME_PATTERN = re.compile(r"\b([A-Z][a-z]+)\s([A-Z][a-z]+)\b")
+_CIVILITY_TITLES = {
+    "monsieur", "madame", "mademoiselle", "mme", "mlle", "mr", "mrs", "sir", "dr", "docteur"
+}
+_GREETING_PREFIXES = {"bonjour", "bonsoir", "salut", "cher", "chere", "chère", "dear", "hello", "hi"}
 _FORBIDDEN_MEDICAL = [
     "diagnostic",
     "prescription",
@@ -51,6 +55,18 @@ def validate(template: str | None) -> tuple[str, bool]:
 
     if _PII_PATTERN.search(template):
         logger.warning("Guardrail: PII detected — blocked")
+        return _FALLBACK, True
+
+    for match in _PII_NAME_PATTERN.finditer(template):
+        first, second = match.group(1), match.group(2)
+        first_lower = first.lower()
+        second_lower = second.lower()
+        # Ex: "Bonjour Monsieur" / "Dear Madam" => civilité acceptable, pas un nom.
+        if (first_lower in _GREETING_PREFIXES and second_lower in _CIVILITY_TITLES) or (
+            first_lower in _CIVILITY_TITLES and second_lower in _CIVILITY_TITLES
+        ):
+            continue
+        logger.warning("Guardrail: possible full name detected '%s' — blocked", match.group(0))
         return _FALLBACK, True
 
     if contains_vulgarity(template):

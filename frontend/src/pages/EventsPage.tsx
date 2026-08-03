@@ -1,149 +1,71 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  createCulturalEvent,
-  deleteCulturalEvent,
-  listCulturalEvents,
-  updateCulturalEvent,
-} from '@/api/client'
 import { appendAudit } from '@/utils/auditLog'
 import { EVENT_LABELS } from '@/constants/options'
 import Modal from '@/components/Modal'
-import Pagination from '@/components/Pagination'
-import { usePagination } from '@/hooks/usePagination'
-import { Skeleton } from '@/components/Skeleton'
+import CalendarView from '@/components/CalendarView'
 import { useToast } from '@/components/Toast'
 import {
   IconCalendar,
-  IconDots,
-  IconEdit,
+  IconList,
   IconPlus,
-  IconSearch,
-  IconSort,
-  IconTrash,
 } from '@/components/icons'
+import { useCulturalEventsStore } from '@/store/culturalEventsStore'
 import type { CulturalContextRequest, CulturalContextResponse } from '@/types/api'
 
 const TONES = ['EMPATHETIC', 'FESTIVE', 'NEUTRAL', 'URGENT'] as const
-const TYPES = ['PAYDAY', 'TONTINE', 'MARKET_DAY', 'FUNERAL'] as const
+const TYPES = ['PAYDAY', 'FESTIVAL', 'MARKET_DAY', 'TONTINE', 'FUNERAL'] as const
 
-type StatusFilter = 'all' | 'active' | 'upcoming' | 'past'
-type SortKey = 'start-desc' | 'start-asc' | 'name'
+// Aires culturelles (remplace "Région" champ libre)
+const CULTURAL_AREAS = [
+  { code: 'CM',    label: 'Afrique centrale francophone (CM)' },
+  { code: 'CM-EN', label: 'Afrique équatoriale (CM-EN)' },
+  { code: 'SN',    label: 'Afrique de l\'ouest francophone (SN, CI…)' },
+  { code: 'NG',    label: 'Afrique anglophone (NG, GH…)' },
+  { code: 'NA',    label: 'Nationale / Transversal' },
+]
 
-const emptyForm = (): CulturalContextRequest => ({
+type ViewMode = 'calendar' | 'list'
+
+const emptyForm = (startDate?: string): CulturalContextRequest => ({
   eventType: 'PAYDAY',
   eventName: '',
-  startDate: new Date().toISOString().slice(0, 10),
-  endDate: new Date().toISOString().slice(0, 10),
+  startDate: startDate ?? new Date().toISOString().slice(0, 10),
+  endDate: startDate ?? new Date().toISOString().slice(0, 10),
   toneVector: 'NEUTRAL',
   region: 'CM',
 })
 
-function eventStatus(ev: CulturalContextResponse): StatusFilter {
-  if (ev.activeToday) return 'active'
-  const today = new Date().toISOString().slice(0, 10)
-  return ev.startDate > today ? 'upcoming' : 'past'
-}
-
-/** Progression temporelle de l'événement (0 % avant, 100 % après). */
-function eventProgress(ev: CulturalContextResponse): number {
-  const start = new Date(ev.startDate).getTime()
-  const end = new Date(ev.endDate).getTime() + 86_400_000
-  const now = Date.now()
-  if (now <= start) return 0
-  if (now >= end) return 100
-  return Math.round(((now - start) / Math.max(end - start, 1)) * 100)
-}
-
-const STATUS_BADGE: Record<StatusFilter, { label: string; tone: string }> = {
-  all: { label: '', tone: 'muted' },
-  active: { label: 'En cours', tone: 'green' },
-  upcoming: { label: 'À venir', tone: 'blue' },
-  past: { label: 'Terminé', tone: 'muted' },
-}
-
 export default function EventsPage() {
-  const [events, setEvents] = useState<CulturalContextResponse[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const events = useCulturalEventsStore(s => s.events)
+  const loading = useCulturalEventsStore(s => s.loading)
+  const storeError = useCulturalEventsStore(s => s.error)
+  const refreshStore = useCulturalEventsStore(s => s.refresh)
+  const createEvent = useCulturalEventsStore(s => s.create)
+  const updateEvent = useCulturalEventsStore(s => s.update)
+  const removeEvent = useCulturalEventsStore(s => s.remove)
+
+  const [localError, setLocalError] = useState<string | null>(null)
+  const error = localError ?? storeError
   const [editingId, setEditingId] = useState<number | null>(null)
-  const [form, setForm] = useState<CulturalContextRequest>(emptyForm)
+  const [form, setForm] = useState<CulturalContextRequest>(emptyForm())
   const [saving, setSaving] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
-
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
-  const [sortKey, setSortKey] = useState<SortKey>('start-desc')
-  const [menuId, setMenuId] = useState<number | null>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
+  const [viewMode, setViewMode] = useState<ViewMode>('calendar')
   const toast = useToast()
 
   const refresh = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const data = await listCulturalEvents()
-      setEvents(data)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur chargement')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+    setLocalError(null)
+    await refreshStore()
+  }, [refreshStore])
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
-  useEffect(() => {
-    function onClick(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuId(null)
-      }
-    }
-    document.addEventListener('mousedown', onClick)
-    return () => document.removeEventListener('mousedown', onClick)
-  }, [])
-
-  const counts = useMemo(() => {
-    const c: Record<StatusFilter, number> = { all: events.length, active: 0, upcoming: 0, past: 0 }
-    for (const ev of events) c[eventStatus(ev)] += 1
-    return c
-  }, [events])
-
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    let list = events.filter(ev => {
-      if (statusFilter !== 'all' && eventStatus(ev) !== statusFilter) return false
-      if (!q) return true
-      return (
-        ev.eventName.toLowerCase().includes(q) ||
-        (EVENT_LABELS[ev.eventType] ?? ev.eventType).toLowerCase().includes(q) ||
-        ev.region.toLowerCase().includes(q) ||
-        ev.toneVector.toLowerCase().includes(q)
-      )
-    })
-    list = [...list].sort((a, b) => {
-      switch (sortKey) {
-        case 'start-asc':
-          return a.startDate.localeCompare(b.startDate)
-        case 'name':
-          return a.eventName.localeCompare(b.eventName, 'fr')
-        default:
-          return b.startDate.localeCompare(a.startDate)
-      }
-    })
-    return list
-  }, [events, search, statusFilter, sortKey])
-
-  const pager = usePagination(visible, {
-    pageSize: 8,
-    resetKey: `${search}|${statusFilter}|${sortKey}`,
-  })
-
-  function startCreate() {
+  function startCreate(date?: string) {
     setEditingId(null)
-    setForm(emptyForm())
+    setForm(emptyForm(date))
     setModalOpen(true)
   }
 
@@ -157,30 +79,28 @@ export default function EventsPage() {
       toneVector: ev.toneVector,
       region: ev.region,
     })
-    setMenuId(null)
     setModalOpen(true)
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
-    setError(null)
+    setLocalError(null)
     try {
       if (editingId != null) {
-        await updateCulturalEvent(editingId, form)
+        await updateEvent(editingId, form)
         appendAudit('system', `Événement #${editingId} mis à jour`, { type: form.eventType })
         toast(`Événement « ${form.eventName} » mis à jour`)
       } else {
-        await createCulturalEvent(form)
+        await createEvent(form)
         appendAudit('system', `Événement créé · ${form.eventType}`, { name: form.eventName })
         toast(`Événement « ${form.eventName} » créé`)
       }
       setForm(emptyForm())
       setEditingId(null)
       setModalOpen(false)
-      await refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur sauvegarde')
+      setLocalError(err instanceof Error ? err.message : 'Erreur sauvegarde')
     } finally {
       setSaving(false)
     }
@@ -188,10 +108,9 @@ export default function EventsPage() {
 
   async function handleDelete(id: number) {
     if (!confirm('Supprimer cet événement culturel ?')) return
-    setError(null)
-    setMenuId(null)
+    setLocalError(null)
     try {
-      await deleteCulturalEvent(id)
+      await removeEvent(id)
       appendAudit('system', `Événement #${id} supprimé`)
       toast(`Événement #${id} supprimé`, 'info')
       if (editingId === id) {
@@ -199,18 +118,25 @@ export default function EventsPage() {
         setForm(emptyForm())
         setModalOpen(false)
       }
-      await refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur suppression')
+      setLocalError(err instanceof Error ? err.message : 'Erreur suppression')
     }
   }
 
-  const chips: { id: StatusFilter; label: string }[] = [
-    { id: 'all', label: 'Tous' },
-    { id: 'active', label: 'En cours' },
-    { id: 'upcoming', label: 'À venir' },
-    { id: 'past', label: 'Terminés' },
-  ]
+  // Résumé pour vue liste : active / à venir
+  const activeEvents = useMemo(() => events.filter(e => e.activeToday), [events])
+  const upcomingEvents = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10)
+    return events.filter(e => !e.activeToday && e.startDate > today).slice(0, 6)
+  }, [events])
+
+  const statusLabel = (ev: CulturalContextResponse) => {
+    if (ev.activeToday) return <span className="status-badge status-badge--green">En cours</span>
+    const today = new Date().toISOString().slice(0, 10)
+    return ev.startDate > today
+      ? <span className="status-badge status-badge--blue">À venir</span>
+      : <span className="status-badge status-badge--muted">Terminé</span>
+  }
 
   return (
     <div className="page page-enter page-console">
@@ -219,219 +145,153 @@ export default function EventsPage() {
           <p className="page-eyebrow">Culture</p>
           <h1>Contexte culturel</h1>
           <p className="page-subtitle">
-            Calendrier anonymisé (région / type / ton) — influence le score SI(t) et le ton des
-            messages.{' '}
+            Calendrier ethno-économique — influence le score SI(t) et le ton des messages.{' '}
             <Link to="/incentives?tab=rules" className="chat-link">Voir la formule</Link>
             {' · '}
-            <Link to="/incentives?tab=generation" className="chat-link">Générer</Link>
+            <Link to="/incentives" className="chat-link">Générer</Link>
           </p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={startCreate}>
-          <IconPlus size={16} />
-          Nouvel événement
-        </button>
+        <div className="dash-home-tools">
+          {/* Bascule vue calendrier / liste */}
+          <div className="page-tabs" style={{ marginBottom: 0 }}>
+            <button
+              type="button"
+              className={`page-tab${viewMode === 'calendar' ? ' is-active' : ''}`}
+              onClick={() => setViewMode('calendar')}
+              aria-label="Vue calendrier"
+            >
+              <IconCalendar size={14} style={{ marginRight: 4 }} />
+              Calendrier
+            </button>
+            <button
+              type="button"
+              className={`page-tab${viewMode === 'list' ? ' is-active' : ''}`}
+              onClick={() => setViewMode('list')}
+              aria-label="Vue liste"
+            >
+              <IconList size={14} style={{ marginRight: 4 }} />
+              Liste
+            </button>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => startCreate()}>
+            <IconPlus size={16} />
+            Nouvel événement
+          </button>
+        </div>
       </header>
 
       {error && (
         <div className="alert alert-error" role="alert">
-          <strong>Erreur</strong> — {error}
+          <strong>Contexte culturel indisponible</strong>
+          <span className="alert-hint">
+            {error.toLowerCase().includes('502') || error.toLowerCase().includes('network')
+              ? "L'API backend ne répond pas. Les événements réapparaîtront dès qu'elle sera de retour."
+              : error}
+          </span>
         </div>
       )}
 
-      <section className="panel dash-panel">
-        <div className="list-toolbar">
-          <div className="list-search">
-            <span className="list-search-icon" aria-hidden>
-              <IconSearch size={16} />
-            </span>
-            <input
-              type="search"
-              className="input"
-              placeholder="Rechercher par nom, type, région ou ton…"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              aria-label="Rechercher un événement"
+      {/* ── Vue Calendrier ─────────────────────────────────────────────────── */}
+      {viewMode === 'calendar' && (
+        <section className="panel dash-panel">
+          {loading ? (
+            <div className="loading-state" role="status">
+              <span className="spinner spinner--lg" aria-hidden />
+              <p>Chargement du calendrier…</p>
+            </div>
+          ) : (
+            <CalendarView
+              events={events}
+              onAddForDay={(date) => startCreate(date)}
+              onEditEvent={startEdit}
             />
-          </div>
-          <label className="btn btn-ghost" style={{ gap: '0.45rem' }}>
-            <IconSort size={15} />
-            <select
-              value={sortKey}
-              onChange={e => setSortKey(e.target.value as SortKey)}
-              aria-label="Trier"
-              style={{
-                border: 'none',
-                background: 'transparent',
-                font: 'inherit',
-                color: 'inherit',
-                cursor: 'pointer',
-                outline: 'none',
-              }}
-            >
-              <option value="start-desc">Plus récents</option>
-              <option value="start-asc">Plus anciens</option>
-              <option value="name">Nom A→Z</option>
-            </select>
-          </label>
-        </div>
+          )}
+        </section>
+      )}
 
-        <div className="filter-chips" role="group" aria-label="Filtrer par statut">
-          {chips.map(c => (
-            <button
-              key={c.id}
-              type="button"
-              className={`filter-chip${statusFilter === c.id ? ' is-active' : ''}`}
-              onClick={() => setStatusFilter(c.id)}
-            >
-              {c.label} <span className="filter-chip-count">({counts[c.id]})</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {/* ── Vue Liste ──────────────────────────────────────────────────────── */}
+      {viewMode === 'list' && (
+        <>
+          {/* Événements actifs */}
+          {activeEvents.length > 0 && (
+            <section className="panel dash-panel">
+              <div className="dash-panel-head">
+                <h2 className="dash-panel-title">Événements actifs aujourd'hui</h2>
+                <span className="dash-svc-badge is-ok">{activeEvents.length}</span>
+              </div>
+              <ul className="events-list">
+                {activeEvents.map(ev => (
+                  <li key={ev.id} className="event-list-item">
+                    <div className="event-list-item-main">
+                      <strong>{ev.eventName}</strong>
+                      <span>{EVENT_LABELS[ev.eventType] ?? ev.eventType} · {ev.toneVector}</span>
+                      <span className="data-table-mono">{ev.startDate} → {ev.endDate}</span>
+                    </div>
+                    <div className="event-list-item-actions">
+                      {statusLabel(ev)}
+                      <button type="button" className="btn btn-primary btn-xs" onClick={() => startEdit(ev)}>
+                        Modifier
+                      </button>
+                      <button type="button" className="btn btn-danger btn-xs" onClick={() => void handleDelete(ev.id)}>
+                        Supprimer
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-      {loading && (
-        <div className="pastel-list" aria-hidden>
-          {[0, 1, 2].map(i => (
-            <div key={i} className="item-card">
-              <div className="item-card-main">
-                <Skeleton width="45%" height="1rem" />
-                <Skeleton width="70%" height="0.7rem" />
-                <Skeleton width="55%" height="0.7rem" />
+          {/* Événements à venir */}
+          {upcomingEvents.length > 0 && (
+            <section className="panel dash-panel">
+              <div className="dash-panel-head">
+                <h2 className="dash-panel-title">Prochains événements</h2>
+                <span className="dash-panel-meta">{upcomingEvents.length} prochains</span>
+              </div>
+              <ul className="events-list">
+                {upcomingEvents.map(ev => (
+                  <li key={ev.id} className="event-list-item">
+                    <div className="event-list-item-main">
+                      <strong>{ev.eventName}</strong>
+                      <span>{EVENT_LABELS[ev.eventType] ?? ev.eventType} · {ev.toneVector}</span>
+                      <span className="data-table-mono">{ev.startDate} → {ev.endDate}</span>
+                    </div>
+                    <div className="event-list-item-actions">
+                      {statusLabel(ev)}
+                      <button type="button" className="btn btn-ghost btn-xs" onClick={() => startEdit(ev)}>
+                        Modifier
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {loading && (
+            <div className="loading-state" role="status">
+              <span className="spinner spinner--lg" aria-hidden />
+              <p>Chargement…</p>
+            </div>
+          )}
+
+          {!loading && events.length === 0 && (
+            <div className="panel dash-panel">
+              <div className="empty-state">
+                <span className="empty-icon" aria-hidden><IconCalendar size={26} /></span>
+                <p>Aucun événement culturel enregistré</p>
+                <p className="empty-hint">Créez un événement (payday, tontine, marché…) pour calibrer le ton des messages.</p>
+                <button type="button" className="empty-example" onClick={() => startCreate()}>
+                  Créer le premier événement
+                </button>
               </div>
             </div>
-          ))}
-        </div>
-      )}
-
-      {!loading && visible.length === 0 && (
-        <div className="panel dash-panel">
-          <div className="empty-state">
-            <span className="empty-icon" aria-hidden>
-              <IconCalendar size={26} />
-            </span>
-            <p>
-              {events.length === 0
-                ? 'Aucun événement culturel enregistré'
-                : 'Aucun événement ne correspond à la recherche ou au filtre'}
-            </p>
-            {events.length === 0 ? (
-              <button type="button" className="empty-example" onClick={startCreate}>
-                Créer le premier événement
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="empty-example"
-                onClick={() => {
-                  setSearch('')
-                  setStatusFilter('all')
-                }}
-              >
-                Réinitialiser les filtres
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {!loading && visible.length > 0 && (
-        <>
-          <ul className="pastel-list" style={{ gap: '0.75rem' }}>
-          {pager.pageItems.map(ev => {
-            const status = eventStatus(ev)
-            const badge = STATUS_BADGE[status]
-            const progress = eventProgress(ev)
-            return (
-              <li key={ev.id} className="item-card">
-                <div className="item-card-main">
-                  <div className="item-card-title">
-                    {ev.eventName}
-                    <span className={`status-badge status-badge--${badge.tone}`}>
-                      {badge.label}
-                    </span>
-                  </div>
-                  <div className="item-card-meta">
-                    <span>
-                      Type&nbsp;: <strong>{EVENT_LABELS[ev.eventType] ?? ev.eventType}</strong>
-                    </span>
-                    <span>
-                      Ton&nbsp;: <strong>{ev.toneVector}</strong>
-                    </span>
-                    <span>
-                      Région&nbsp;: <strong>{ev.region}</strong>
-                    </span>
-                    <span>
-                      Période&nbsp;: <strong>{ev.startDate} → {ev.endDate}</strong>
-                    </span>
-                  </div>
-                  <div className="progress-row">
-                    <span>Avancement</span>
-                    <div className="progress-track">
-                      <div className="progress-fill" style={{ width: `${progress}%` }} />
-                    </div>
-                    <span>{progress} %</span>
-                  </div>
-                </div>
-                <div className="item-card-actions">
-                  <button type="button" className="btn btn-primary" onClick={() => startEdit(ev)}>
-                    Modifier
-                  </button>
-                  <div className="kebab-menu" ref={menuId === ev.id ? menuRef : undefined}>
-                    <button
-                      type="button"
-                      className="kebab-btn"
-                      aria-label={`Actions pour ${ev.eventName}`}
-                      aria-expanded={menuId === ev.id}
-                      onClick={() => setMenuId(id => (id === ev.id ? null : ev.id))}
-                    >
-                      <IconDots size={17} />
-                    </button>
-                    {menuId === ev.id && (
-                      <div className="kebab-panel" role="menu">
-                        <button
-                          type="button"
-                          className="kebab-item"
-                          role="menuitem"
-                          onClick={() => startEdit(ev)}
-                        >
-                          <IconEdit size={15} />
-                          Éditer
-                        </button>
-                        <button
-                          type="button"
-                          className="kebab-item kebab-item--danger"
-                          role="menuitem"
-                          onClick={() => void handleDelete(ev.id)}
-                        >
-                          <IconTrash size={15} />
-                          Supprimer
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </li>
-            )
-          })}
-          </ul>
-          <Pagination
-            page={pager.page}
-            pageCount={pager.pageCount}
-            total={pager.total}
-            from={pager.from}
-            to={pager.to}
-            pageSize={pager.pageSize}
-            canPrev={pager.canPrev}
-            canNext={pager.canNext}
-            onPage={pager.setPage}
-            onPrev={pager.prev}
-            onNext={pager.next}
-            onPageSize={pager.setPageSize}
-            itemLabel="événements"
-          />
+          )}
         </>
       )}
 
+      {/* Modal création / édition */}
       <Modal
         open={modalOpen}
         title={editingId != null ? `Modifier l'événement #${editingId}` : 'Nouvel événement culturel'}
@@ -441,6 +301,15 @@ export default function EventsPage() {
             <button type="button" className="btn btn-ghost" onClick={() => setModalOpen(false)}>
               Annuler
             </button>
+            {editingId != null && (
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => { void handleDelete(editingId); setModalOpen(false) }}
+              >
+                Supprimer
+              </button>
+            )}
             <button
               type="submit"
               form="event-form"
@@ -454,7 +323,7 @@ export default function EventsPage() {
       >
         <form id="event-form" onSubmit={handleSave} noValidate>
           <div className="field">
-            <label htmlFor="ev-name">Nom</label>
+            <label htmlFor="ev-name">Nom de l'événement</label>
             <input
               id="ev-name"
               className="input"
@@ -462,11 +331,12 @@ export default function EventsPage() {
               onChange={e => setForm(f => ({ ...f, eventName: e.target.value }))}
               required
               maxLength={255}
+              placeholder="Ex. Ngondo 2026, Rentrée scolaire, Payday décembre…"
             />
           </div>
           <div className="field-row gap-md">
             <div className="field flex-1">
-              <label htmlFor="ev-type">Type</label>
+              <label htmlFor="ev-type">Type d'événement</label>
               <select
                 id="ev-type"
                 className="input"
@@ -494,7 +364,7 @@ export default function EventsPage() {
           </div>
           <div className="field-row gap-md">
             <div className="field flex-1">
-              <label htmlFor="ev-start">Début</label>
+              <label htmlFor="ev-start">Date de début</label>
               <input
                 id="ev-start"
                 type="date"
@@ -505,7 +375,7 @@ export default function EventsPage() {
               />
             </div>
             <div className="field flex-1">
-              <label htmlFor="ev-end">Fin</label>
+              <label htmlFor="ev-end">Date de fin</label>
               <input
                 id="ev-end"
                 type="date"
@@ -517,22 +387,20 @@ export default function EventsPage() {
             </div>
           </div>
           <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="ev-region">Région</label>
-            <input
-              id="ev-region"
+            <label htmlFor="ev-area">Aire culturelle</label>
+            <select
+              id="ev-area"
               className="input"
               value={form.region}
               onChange={e => setForm(f => ({ ...f, region: e.target.value }))}
-              maxLength={32}
-              required
-            />
+            >
+              {CULTURAL_AREAS.map(a => (
+                <option key={a.code} value={a.code}>{a.label}</option>
+              ))}
+            </select>
           </div>
           <div className="modal-info" style={{ marginTop: '1rem' }}>
-            <strong>Zero-PII</strong>
-            <ul>
-              <li>Aucune donnée personnelle — uniquement type, ton, région et dates.</li>
-              <li>Les événements actifs boostent le score SI(t) et adaptent le ton.</li>
-            </ul>
+            <strong>Zero-PII</strong> — uniquement type, ton, aire culturelle et dates. Aucune donnée personnelle.
           </div>
         </form>
       </Modal>

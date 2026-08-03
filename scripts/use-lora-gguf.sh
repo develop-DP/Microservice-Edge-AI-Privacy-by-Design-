@@ -28,4 +28,4 @@ rm -f "$tmp"
 
 echo "OK — .env mis à jour (loyalty-lora-gguf)."
 echo "Relancer : docker compose up -d --build ai-service"
-echo "  ou      : ./scripts/dev-local.sh ai"
+echo "  ou      : DEMO-REAL.cmd"

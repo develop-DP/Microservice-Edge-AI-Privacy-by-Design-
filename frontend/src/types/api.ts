@@ -46,6 +46,10 @@ export interface IncentiveRequest {
   languageCode: LanguageCode
   region?: string
   channels?: Channel[]
+  /** Skip POST /rag/query (prompt plus court). Défaut démo : true. */
+  skipRag?: boolean
+  /** Mode rapide : skip RAG + few-shots réduits + max_tokens SLM bas. */
+  fastMode?: boolean
   // Signaux dérivés optionnels (Zero-PII) transmis au SLM pour personnaliser
   lifecycleSegment?: LifecycleSegment
   balanceTier?: BalanceTier
@@ -189,6 +193,29 @@ export interface AiHealthResponse {
 export interface BackendHealthResponse {
   status: string
   components?: Record<string, { status?: string; details?: Record<string, unknown> }>
+}
+
+/** Presets opérateur partagés (GET/PUT /api/v1/settings/incentive-presets). */
+export interface IncentivePresetDto {
+  sourceSector: string
+  targetSector: string
+  availablePoints: number
+  languageCode: string
+  region: string
+  channels: string[]
+  sex: string
+  ageBucket: string
+  fastMode: boolean
+  skipRag: boolean
+  updatedAt?: string
+}
+
+/** Mode dispatch multicanal (GET /api/v1/config/channels). */
+export interface ChannelConfigResponse {
+  dispatchEnabled: boolean
+  webhookConfigured: boolean
+  mode: string
+  hint: string
 }
 
 // ── RAG explorer (AI) ──────────────────────────────────────────────────────

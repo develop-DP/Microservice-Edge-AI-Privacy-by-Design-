@@ -17,6 +17,7 @@
 .env
 *.env
 !.env.example
+!.env.soutenance.example
 application-local.properties
 
 # ── Docker volumes ──────────────────────────────────────────
@@ -45,6 +46,8 @@ dist/
 ai-service/models/*
 !ai-service/models/README.md
 !ai-service/models/propensity_logreg.json
+!ai-service/models/propensity_metrics.json
+!ai-service/models/propensity_xgb.joblib
 
 # ── Training LoRA artefacts ─────────────────────────────────
 ai-service/training/adapters/
@@ -68,7 +71,32 @@ scripts/_pipeline-logs/
 debug-*.log
 
 # ── Docs de travail interne (brouillons / notes / debug) ────
-# Ignorer docs/ sauf livrables research PbD versionnés
+# Ignorer docs/ sauf livrables research PbD + mesures / multicanal jury
 docs/*
 !docs/research/
 !docs/research/**
+!docs/mesures-runtime.md
+!docs/checklist-mesures-cpu.md
+!docs/multichannel-sectors.md
+
+# ── Frontend RegTech (hors parcours jury Edge-AI) ───────────
+# Conservé hors démo : ne pas ouvrir devant le jury.
+# Voir frontend/Front-End/README-JURY.md
+frontend/Front-End/node_modules/
+frontend/Front-End/dist/
+frontend/Front-End/.env
+frontend/Front-End/.env.local
+frontend/Front-End
+
+# ── Lanceurs Windows + helpers git (machine-local) ──────────
+# Les .cmd racine restent utiles en local (double-clic) mais ne polluent plus git.
+# Canonical : README + scripts/*.sh ; copie locale depuis un poste déjà configuré.
+# Après ajout de ces règles : scripts\untrack-ignored-launchers.cmd
+#   (git rm --cached uniquement — ne supprime pas les fichiers disque)
+/*.cmd
+/scripts/dev-*.cmd
+/scripts/demo-channel-webhook.cmd
+/scripts/untrack-ignored-launchers.cmd
+/frontend/*.cmd
+/ai-service/*.cmd
+/ai-service/training/RUN-*.cmd

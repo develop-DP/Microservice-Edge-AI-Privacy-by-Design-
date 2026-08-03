@@ -29,6 +29,13 @@ def test_pii_full_name_blocked():
     assert blocked
 
 
+def test_civility_pair_not_blocked():
+    t = "Bonjour Monsieur, vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]."
+    result, blocked = validate(t)
+    assert result == t
+    assert not blocked
+
+
 def test_pii_email_blocked():
     t = "Contactez user@example.com pour vos [SOLDE_POINTS] points [CIVILITE] chez [NOM_SECTEUR]."
     result, blocked = validate(t)

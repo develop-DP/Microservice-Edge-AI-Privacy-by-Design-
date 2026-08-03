@@ -1,6 +1,8 @@
 package com.loyaltyswitch.edgeAI.service;
 
 import com.loyaltyswitch.edgeAI.domain.model.CulturalContext;
+import com.loyaltyswitch.edgeAI.domain.model.LifecycleSegment;
+import com.loyaltyswitch.edgeAI.domain.model.RewardTypePreference;
 import com.loyaltyswitch.edgeAI.domain.model.Sector;
 import com.loyaltyswitch.edgeAI.service.dto.AiRagQueryRequest;
 import com.loyaltyswitch.edgeAI.service.dto.AiRagQueryResponse;
@@ -11,7 +13,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -21,13 +26,12 @@ public class RagContextService {
     private final RestClient aiRestClient;
     private final FewShotLibrary fewShotLibrary;
 
-    /**
-     * Retrieves cultural context chunks via the AI service {@code POST /rag/query}.
-     * Default AI backend is lexicon-local; Qdrant is optional when enabled on ai-service.
-     * Results are cached by sector+language for 5 minutes (Redis).
-     */
     @Cacheable(value = "rag-context", key = "#sector.name() + '-' + #languageCode")
     public List<String> retrieveContext(Sector sector, String languageCode) {
+        return retrieveContext(sector, languageCode, 3);
+    }
+
+    public List<String> retrieveContext(Sector sector, String languageCode, int topK) {
         try {
             AiRagQueryResponse response = aiRestClient.post()
                     .uri("/rag/query")
@@ -35,7 +39,7 @@ public class RagContextService {
                             "loyalty incentive message tontine payday marché liquidité",
                             sector.name(),
                             languageCode,
-                            3
+                            topK
                     ))
                     .retrieve()
                     .body(AiRagQueryResponse.class);
@@ -50,21 +54,41 @@ public class RagContextService {
         }
     }
 
-    /**
-     * Construit le prompt enrichi. Les chunks RAG sont passés explicitement pour que
-     * {@link #retrieveContext} reste cachable via le proxy Spring ({@code @Cacheable}
-     * est court-circuité sur un appel {@code this.*}).
-     * Few-shots (8–10) sélectionnés par secteur / langue / événement.
-     * Le score SI(t) est informatif uniquement — le modèle ne doit pas le recalculer.
-     */
     public String buildEnrichedPrompt(Sector targetSector, String languageCode,
                                       List<CulturalContext> activeEvents, double incentiveScore,
                                       List<String> contextChunks, String userProfile) {
+        return buildEnrichedPrompt(targetSector, languageCode, activeEvents, incentiveScore,
+                contextChunks, userProfile, false, null, null, null);
+    }
+
+    public String buildEnrichedPrompt(Sector targetSector, String languageCode,
+                                      List<CulturalContext> activeEvents, double incentiveScore,
+                                      List<String> contextChunks, String userProfile,
+                                      boolean compact) {
+        return buildEnrichedPrompt(targetSector, languageCode, activeEvents, incentiveScore,
+                contextChunks, userProfile, compact, null, null, null);
+    }
+
+    /**
+     * Prompt enrichi avec few-shots contextuels (lifecycle / reward / cross-sector)
+     * et ton multi-événements.
+     */
+    public String buildEnrichedPrompt(Sector targetSector, String languageCode,
+                                      List<CulturalContext> activeEvents, double incentiveScore,
+                                      List<String> contextChunks, String userProfile,
+                                      boolean compact,
+                                      Sector sourceSector,
+                                      LifecycleSegment lifecycle,
+                                      RewardTypePreference reward) {
         String tone = resolveTone(activeEvents);
         List<String> chunks = contextChunks == null ? List.of() : contextChunks;
-        String eventType = activeEvents.isEmpty() ? "NORMAL" : activeEvents.get(0).getEventType();
+        String primaryEvent = resolvePrimaryEventForShots(activeEvents);
+        String eventsLabel = formatActiveEvents(activeEvents);
 
-        List<String> shots = fewShotLibrary.select(targetSector, languageCode, eventType);
+        int shotLimit = compact ? 2 : 4;
+        List<String> shots = fewShotLibrary.select(
+                targetSector, languageCode, primaryEvent,
+                sourceSector, lifecycle, reward, shotLimit);
         String fewShotBlock = "";
         if (!shots.isEmpty()) {
             fewShotBlock = "\nExemples (few-shot Zero-PII):\n"
@@ -84,30 +108,94 @@ public class RagContextService {
                         + String.join("\n", chunks.subList(2, chunks.size()));
             }
         } else {
-            ragContext = "\nContexte culturel / ethno:\n" + String.join("\n", chunks);
+            List<String> limited = compact && chunks.size() > 1 ? chunks.subList(0, 1) : chunks;
+            ragContext = "\nContexte culturel / ethno:\n" + String.join("\n", limited);
         }
-        String eventHint = activeEvents.isEmpty() ? "" :
-                " [Contexte: " + activeEvents.get(0).getEventType() + "]";
+
+        String eventHint = eventsLabel.isBlank() ? "" : " [Contexte: " + eventsLabel + "]";
+        String crossHint = "";
+        if (sourceSector != null && targetSector != null && sourceSector != targetSector) {
+            crossHint = "\nFidélité croisée: " + sourceSector.name() + " → " + targetSector.name()
+                    + ". Valorise la conversion inter-secteurs sans inventer de marque.";
+        }
 
         String profileHint = (userProfile == null || userProfile.isBlank()) ? "" :
                 "\nProfil (Zero-PII): " + userProfile
-                + "\nAdapte le ton et l'accroche à ce profil, sans jamais citer ces étiquettes.";
+                + "\nAdapte le ton et l'accroche à ce profil, sans jamais citer ces étiquettes."
+                + "\nSi dispo=EVENING_ONLY: formulation adaptée soirée; BUSINESS_HOURS: ton professionnel."
+                + "\nSi tontine_dow présent et j=0: reconnais le jour de cotisation sans inventer de date.";
 
         return String.format("""
                 Tu es un assistant de fidélité. Génère UNIQUEMENT un template de message SMS court (max 160 chars).
                 Utilise ces variables littérales sans les remplacer: [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR].
                 Ton: %s
-                Secteur cible: %s%s
+                Secteur cible: %s%s%s
                 Score d'incitation (déjà calculé, ne pas recalculer): %.2f/1.0%s
                 Langue: %s%s%s
                 IMPORTANT: N'inclus aucune donnée personnelle réelle. Retourne uniquement le template.
                 """,
-                tone, targetSector.name(), eventHint, incentiveScore, profileHint,
+                tone, targetSector.name(), eventHint, crossHint, incentiveScore, profileHint,
                 languageCode, fewShotBlock, ragContext);
     }
 
+    /** Événement pour few-shots : composite prioritaire (PAYDAY_TONTINE, FUNERAL, …). */
+    static String resolvePrimaryEventForShots(List<CulturalContext> activeEvents) {
+        if (activeEvents == null || activeEvents.isEmpty()) {
+            return "NORMAL";
+        }
+        Set<String> types = activeEvents.stream()
+                .map(CulturalContext::getEventType)
+                .filter(t -> t != null && !t.isBlank())
+                .map(String::toUpperCase)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (types.contains("FUNERAL")) {
+            return "FUNERAL";
+        }
+        if (types.contains("PAYDAY") && types.contains("TONTINE")) {
+            return "PAYDAY_TONTINE";
+        }
+        if (types.contains("PAYDAY") && types.contains("FESTIVAL")) {
+            return "PAYDAY";
+        }
+        return activeEvents.get(0).getEventType() == null
+                ? "NORMAL"
+                : activeEvents.get(0).getEventType().toUpperCase();
+    }
+
     public String resolveTone(List<CulturalContext> activeEvents) {
-        if (activeEvents.isEmpty()) return "NEUTRAL";
-        return activeEvents.get(0).getToneVector();
+        if (activeEvents == null || activeEvents.isEmpty()) {
+            return "NEUTRAL";
+        }
+        Set<String> types = activeEvents.stream()
+                .map(CulturalContext::getEventType)
+                .filter(t -> t != null && !t.isBlank())
+                .map(String::toUpperCase)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (types.contains("FUNERAL")) {
+            return "EMPATHETIC";
+        }
+        if (types.contains("PAYDAY") && types.contains("TONTINE")) {
+            return "BALANCED_PAYDAY_TONTINE";
+        }
+        if (types.contains("PAYDAY") && types.contains("FESTIVAL")) {
+            return "FESTIVE_URGENT";
+        }
+        if (types.contains("FESTIVAL") && types.contains("MARKET_DAY")) {
+            return "FESTIVE_MARKET";
+        }
+        String tone = activeEvents.get(0).getToneVector();
+        return tone == null || tone.isBlank() ? "NEUTRAL" : tone;
+    }
+
+    static String formatActiveEvents(List<CulturalContext> activeEvents) {
+        if (activeEvents == null || activeEvents.isEmpty()) {
+            return "";
+        }
+        return activeEvents.stream()
+                .map(CulturalContext::getEventType)
+                .filter(t -> t != null && !t.isBlank())
+                .map(String::toUpperCase)
+                .distinct()
+                .collect(Collectors.joining("+"));
     }
 }

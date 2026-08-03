@@ -36,31 +36,25 @@ export default function LoginPage() {
     <div className="login-page">
       <div className="login-ambient" aria-hidden />
 
-      <header className="login-brand">
-        <span className="brand-mark brand-mark--lg" aria-hidden>
-          LS
-        </span>
-        <div className="login-brand-text">
-          <p className="login-brand-name">LoyaltySwitch</p>
-          <p className="login-brand-tag">
-            Edge-AI pour des décisions fidélité en temps réel
-          </p>
-        </div>
-      </header>
-
       <main className="login-main">
-        <div className="login-card">
-          <div className="login-card-icon" aria-hidden>
-            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <circle cx="12" cy="8" r="3.2" />
-              <path d="M5 19c1.8-3.2 4-4.8 7-4.8s5.2 1.6 7 4.8" strokeLinecap="round" />
-            </svg>
+        <header className="login-brand">
+          <span className="brand-mark brand-mark--lg" aria-hidden>
+            LS
+          </span>
+          <div className="login-brand-text">
+            <p className="login-brand-name">LoyaltySwitch</p>
+            <p className="login-brand-tag">
+              Edge-AI pour des décisions fidélité en temps réel
+            </p>
           </div>
-          <h1 className="login-card-title">Connexion à LoyaltySwitch</h1>
+        </header>
+
+        <div className="login-card">
+          <h1 className="login-card-title">Connexion</h1>
           <p className="login-subtitle">
             {authEnabled
               ? 'Identifiants Keycloak (JWT) pour le profil soutenance.'
-              : 'Veuillez saisir vos identifiants pour accéder à la plateforme.'}
+              : 'Saisissez vos identifiants pour accéder à la console.'}
           </p>
 
           <form className="login-form" onSubmit={handleSubmit} noValidate>
@@ -133,27 +127,19 @@ export default function LoginPage() {
           </form>
 
           <p className="login-hint">
-            {authEnabled ? 'Realm Keycloak loyaltyswitch' : 'Démo — demo / demo'}
-            {' · '}
-            Zero-PII
+            {authEnabled
+              ? 'Realm Keycloak loyaltyswitch'
+              : 'Accès local — identifiants fournis pour la soutenance'}
           </p>
         </div>
-      </main>
 
-      <footer className="login-footer">
-        <div className="login-footer-brand">
-          <span className="brand-mark brand-mark--sm" aria-hidden>
-            LS
-          </span>
-          <span>LoyaltySwitch Edge-AI · Zero-PII</span>
-        </div>
-        <div className="login-footer-secure">
+        <p className="login-footer-secure">
           <span className="login-footer-check" aria-hidden>
             ✓
           </span>
-          Sécurisé — aucune donnée personnelle dans la console
-        </div>
-      </footer>
+          Aucune donnée personnelle dans la console (Zero-PII)
+        </p>
+      </main>
     </div>
   )
 }

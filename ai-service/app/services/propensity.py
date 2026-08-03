@@ -32,6 +32,12 @@ _FEATURE_ORDER = [
     "avail_any", "avail_business", "avail_evening",
     "device_feature", "device_smart",
     "days_since_redeem_norm",
+    # Interactions socio-démographiques (append-only)
+    "sex_female_x_tontine",
+    "sex_female_x_mere_famille",
+    "age_26_35_x_mere_famille",
+    "age_36_50_x_commercant",
+    "age_18_25_x_jeune_urbain",
 ]
 
 _logreg: dict | None = None
@@ -80,8 +86,15 @@ def _load_xgb():
 
 
 def features_to_vector(payload: dict) -> list[float]:
-    if isinstance(payload.get("vector"), list) and len(payload["vector"]) == len(_FEATURE_ORDER):
-        return [float(v) for v in payload["vector"]]
+    raw_vec = payload.get("vector")
+    if isinstance(raw_vec, list):
+        vec = [float(v) for v in raw_vec]
+        if len(vec) == len(_FEATURE_ORDER):
+            return vec
+        # Rétrocompat : anciens vecteurs → pad 0 sur dims append-only
+        if len(vec) < len(_FEATURE_ORDER):
+            return vec + [0.0] * (len(_FEATURE_ORDER) - len(vec))
+        return vec[: len(_FEATURE_ORDER)]
 
     ev = str(payload.get("event_type") or "DEFAULT").upper()
     lang = str(payload.get("language_code") or "fr").lower()
@@ -103,6 +116,10 @@ def features_to_vector(payload: dict) -> list[float]:
     avail = payload.get("availability_window")
     device = str(payload.get("device_type") or "NA")
     redeem = payload.get("days_since_last_redeem")
+    female = sex == "F"
+    mere = persona == "MERE_FAMILLE"
+    commercant = persona == "COMMERCANT"
+    jeune = persona == "JEUNE_URBAIN"
     return [
         points,
         1.0 if ev == "PAYDAY" else 0.0,
@@ -154,6 +171,11 @@ def features_to_vector(payload: dict) -> list[float]:
         1.0 if device == "FEATURE_PHONE" else 0.0,
         1.0 if device == "SMARTPHONE" else 0.0,
         0.5 if redeem is None else min(1.0, max(0.0, float(redeem) / 365.0)),
+        1.0 if female and member else 0.0,
+        1.0 if female and mere else 0.0,
+        1.0 if age == "AGE_26_35" and mere else 0.0,
+        1.0 if age == "AGE_36_50" and commercant else 0.0,
+        1.0 if age == "AGE_18_25" and jeune else 0.0,
     ]
 
 
@@ -167,16 +189,21 @@ def _sigmoid(z: float) -> float:
 
 def score(payload: dict) -> dict:
     vec = features_to_vector(payload)
+    tontine_p = predict_tontine_probability(payload)
     xgb = _load_xgb()
     if xgb is not None:
         try:
             import numpy as np
 
-            proba = float(xgb.predict_proba(np.array([vec]))[0][1])
+            # XGB entraîné sur N dims : pad/truncate pour rétrocompat
+            expected = int(getattr(xgb, "n_features_in_", len(vec)))
+            x_in = vec[:expected] if len(vec) >= expected else vec + [0.0] * (expected - len(vec))
+            proba = float(xgb.predict_proba(np.array([x_in]))[0][1])
             return {
                 "score": max(0.0, min(1.0, proba)),
                 "model": "xgb-v1",
                 "version": "1",
+                "tontine_probability": tontine_p,
             }
         except Exception as exc:  # noqa: BLE001
             logger.warning("XGB score failed, fallback logreg: %s", exc)
@@ -185,7 +212,12 @@ def score(payload: dict) -> dict:
     weights = model.get("weights") or []
     bias = float(model.get("bias") or 0.0)
     if not weights:
-        return {"score": 0.5, "model": "unavailable", "version": "0"}
+        return {
+            "score": 0.5,
+            "model": "unavailable",
+            "version": "0",
+            "tontine_probability": tontine_p,
+        }
     z = bias
     for i, w in enumerate(weights):
         if i >= len(vec):
@@ -195,7 +227,42 @@ def score(payload: dict) -> dict:
         "score": _sigmoid(z),
         "model": model.get("model_id") or "logreg-v1",
         "version": "1",
+        "tontine_probability": tontine_p,
     }
+
+
+def predict_tontine_probability(payload: dict) -> float:
+    """Inférence socio-démographique Zero-PII de la propension tontine."""
+    if payload.get("tontine_member") is True:
+        return 0.9
+
+    z = -0.8  # prior de base
+    sex = str(payload.get("sex") or "NA").upper()
+    age = str(payload.get("age_bucket") or "NA").upper()
+    persona = str(payload.get("persona") or "NA").upper()
+    freq = str(payload.get("tontine_freq") or "NA").upper()
+
+    if sex == "F":
+        z += 0.45
+    elif sex == "H":
+        z += 0.15
+
+    if persona == "MERE_FAMILLE":
+        z += 0.5
+    elif persona == "COMMERCANT":
+        z += 0.4
+    elif persona == "SALARIE":
+        z += 0.2
+
+    if age in ("AGE_26_35", "AGE_36_50"):
+        z += 0.35
+    elif age == "AGE_18_25":
+        z += 0.15
+
+    if freq in ("HEBDO", "MENSUEL"):
+        z += 0.3
+
+    return round(_sigmoid(z), 3)
 
 
 def health() -> dict:
@@ -206,3 +273,4 @@ def health() -> dict:
         "model_id": model.get("model_id"),
         "xgboost": xgb is not None,
     }
+

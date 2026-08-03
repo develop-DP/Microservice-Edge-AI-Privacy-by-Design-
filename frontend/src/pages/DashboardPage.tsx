@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import ServiceHealthPanel from '@/components/ServiceHealthPanel'
-import { fetchAiHealth, fetchBackendHealth, listCulturalEvents } from '@/api/client'
+import { fetchAiHealth, fetchBackendHealth } from '@/api/client'
 import { getLastBenchmarkKey } from '@/auth/auth'
 import KpiCard from '@/components/KpiCard'
 import { KpiSkeleton, PanelSkeleton } from '@/components/Skeleton'
@@ -13,15 +12,15 @@ import {
   IconZap,
 } from '@/components/icons'
 import { listAuditEntries, type AuditEntry } from '@/utils/auditLog'
+import { useCulturalEventsStore } from '@/store/culturalEventsStore'
+import { useNotifications } from '@/components/NotificationStore'
 import type {
   AiHealthResponse,
   BackendHealthResponse,
   BenchmarkReport,
-  CulturalContextResponse,
 } from '@/types/api'
 import { CHANNELS, channelLabel, eventLabel } from '@/constants/options'
 
-// Recharts lazy — ne bloque pas le rendu initial du dashboard
 const LazyCharts = lazy(() => import('@/components/DashboardCharts'))
 
 type StoredBenchmark = {
@@ -30,8 +29,6 @@ type StoredBenchmark = {
   report: BenchmarkReport
   at: string
 }
-
-const DONUT_COLORS = ['#3b4a8f', '#7c6ce8', '#0d7377', '#94a3b8']
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
@@ -70,7 +67,6 @@ function channelShare(entries: AuditEntry[]) {
     }
   }
   if (total === 0) {
-    // Répartition illustrative Zero-PII (maquette) tant qu'aucune incitation n'a été lancée
     return {
       total: 0,
       rows: [
@@ -95,60 +91,61 @@ function channelShare(entries: AuditEntry[]) {
 export default function DashboardPage() {
   const [ai, setAi] = useState<AiHealthResponse | null>(null)
   const [backend, setBackend] = useState<BackendHealthResponse | null>(null)
-  const [events, setEvents] = useState<CulturalContextResponse[]>([])
+  const allEvents = useCulturalEventsStore(s => s.events)
+  const refreshActive = useCulturalEventsStore(s => s.refreshActive)
+  const events = useMemo(
+    () => allEvents.filter(e => e.activeToday && e.region === 'CM'),
+    [allEvents],
+  )
   const [bench, setBench] = useState<StoredBenchmark | null>(null)
   const [audit, setAudit] = useState<AuditEntry[]>([])
-  // loading ne bloque plus le rendu — chaque source se met à jour indépendamment
   const [aiLoading, setAiLoading] = useState(true)
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
 
+  const { pushNotif } = useNotifications()
+
   const refresh = useCallback(async () => {
-    // 1. Données locales immédiates — pas de réseau, pas d'attente
     const localAudit = listAuditEntries()
     setAudit(localAudit)
     try {
       const raw = sessionStorage.getItem(getLastBenchmarkKey())
       setBench(raw ? (JSON.parse(raw) as StoredBenchmark) : null)
-    } catch { setBench(null) }
+    } catch {
+      setBench(null)
+    }
 
-    // 2. AI health — prioritaire et rapide (stub répond en <50ms)
     setAiLoading(true)
     fetchAiHealth()
       .then(v => setAi(v))
-      .catch(() => setAi(null))
+      .catch(() => {
+        setAi(null)
+        pushNotif('warn', 'Service AI hors ligne', 'Chat, RAG et génération SLM sont en pause. Warm-up GGUF CPU peut prendre 10–15 min.')
+      })
       .finally(() => setAiLoading(false))
 
-    // 3. Backend + events en parallèle — sans bloquer le rendu
-    //    Si le backend est lent, les autres sections sont déjà visibles
-    Promise.allSettled([
-      fetchBackendHealth(),
-      listCulturalEvents({ activeOnly: true, region: 'CM' }),
-    ]).then(([beR, evR]) => {
-      setBackend(beR.status === 'fulfilled' ? beR.value : null)
-      setEvents(evR.status === 'fulfilled' ? evR.value : [])
+    Promise.allSettled([fetchBackendHealth(), refreshActive('CM')]).then(([beR]) => {
+      const be = beR.status === 'fulfilled' ? beR.value : null
+      setBackend(be)
       setUpdatedAt(new Date())
+      if (!be || be.status?.toLowerCase() !== 'up') {
+        pushNotif('error', 'API backend indisponible', 'Les modules Incitations, Contexte et Benchmark nécessitent l\'API.')
+      }
     })
-  }, [])
-
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
+  }, [refreshActive, pushNotif])
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
   const ggufOk = ai != null && !ai.stub_mode && ai.model_loaded
-  const qdrantOk = ai?.qdrant_connected === true
+  const ragBackend = (ai?.rag_backend || '').toLowerCase()
+  const qdrantOk = ai?.qdrant_connected === true && ragBackend === 'qdrant'
   const backendUp = backend?.status?.toLowerCase() === 'up'
   const piiOk = bench?.report.piiLeakCount === 0
 
   const kindCounts = useMemo(() => countByKind(audit), [audit])
   const channels = useMemo(() => channelShare(audit), [audit])
   const incentiveCount = kindCounts.incentive ?? 0
-  const chatCount = kindCounts.chat ?? 0
-  const guardCount = kindCounts.guardrail ?? 0
-  const ragCount = kindCounts.rag ?? 0
   const sessionActions = audit.length
 
   const donutData = channels.rows.map(r => ({
@@ -176,59 +173,87 @@ export default function DashboardPage() {
 
   const topModules = [
     { label: 'Incitations', count: incentiveCount, to: '/incentives' },
-    { label: 'Chat AI', count: chatCount, to: '/chat' },
-    { label: 'Guardrails', count: guardCount, to: '/settings' },
-    { label: 'RAG', count: ragCount, to: '/rag' },
+    { label: 'Chat AI', count: kindCounts.chat ?? 0, to: '/chat' },
+    { label: 'Guardrails', count: kindCounts.guardrail ?? 0, to: '/settings' },
+    { label: 'RAG', count: kindCounts.rag ?? 0, to: '/rag' },
     { label: 'Benchmark', count: kindCounts.benchmark ?? 0, to: '/benchmark' },
   ]
   const topMax = Math.max(...topModules.map(m => m.count), 1)
+  /** Alertes actionnables non-critiques (API offline / PII leak) — service AI migré vers notifications push. */
+  const alerts: Array<{ tone: 'amber' | 'blue'; title: string; detail: string }> = []
+  if (!ggufOk && ai != null && !ai.stub_mode) {
+    alerts.push({
+      tone: 'amber',
+      title: 'Warm-up GGUF en cours',
+      detail:
+        'Modèle non chargé — première inférence CPU longue. Réessayez après le chargement (voir bandeau warm-up).',
+    })
+  } else if (!ggufOk && ai != null && ai.stub_mode) {
+    alerts.push({
+      tone: 'blue',
+      title: 'Mode stub actif',
+      detail: 'Réponses simulées — idéal pour la démo sans GGUF chargé.',
+    })
+  }
+  if (bench != null && !piiOk) {
+    alerts.push({
+      tone: 'amber',
+      title: 'Fuite PII détectée',
+      detail: `Dernier benchmark : ${bench.report.piiLeakCount} fuite(s). Vérifiez les guardrails.`,
+    })
+  }
+  if (!qdrantOk && ggufOk) {
+    alerts.push({
+      tone: 'blue',
+      title: 'RAG lexique local',
+      detail: `Mode ${ai?.rag_backend || 'lexicon-local'} — pas de Qdrant. Pour le vectoriel : DEMO-REAL.cmd.`,
+    })
+  }
 
-  const alerts: Array<{ tone: 'blue' | 'green' | 'amber'; title: string; detail: string; when: string }> = []
-  if (!backendUp) {
-    alerts.push({
-      tone: 'amber',
-      title: 'Backend Spring indisponible',
-      detail: 'Vérifiez le service :8080 (actuator/health).',
-      when: 'maintenant',
-    })
-  } else {
-    alerts.push({
-      tone: 'green',
-      title: 'Backend Spring opérationnel',
-      detail: 'API incitation, scoring et guardrails disponibles.',
-      when: 'live',
-    })
-  }
-  if (ggufOk) {
-    alerts.push({
-      tone: 'green',
-      title: `Modèle GGUF chargé (${ai?.n_threads ?? '?'} threads)`,
-      detail: 'Inférence réelle active sur le service AI.',
-      when: 'live',
-    })
-  } else {
-    alerts.push({
-      tone: 'amber',
-      title: 'Mode stub — GGUF non chargé',
-      detail: 'Les réponses sont simulées (stub_mode).',
-      when: 'live',
-    })
-  }
-  alerts.push(
-    qdrantOk
-      ? {
-          tone: 'blue',
-          title: 'RAG Qdrant connecté',
-          detail: 'Recherche vectorielle disponible pour le lexique culturel.',
-          when: 'live',
-        }
-      : {
-          tone: 'blue',
-          title: 'RAG lexique local (Qdrant off)',
-          detail: 'Le contexte culturel est servi depuis le lexique embarqué.',
-          when: 'live',
-        },
-  )
+
+  const compliance = [
+    {
+      id: 'api',
+      label: 'API',
+      detail: backendUp ? 'Opérationnelle' : 'Hors ligne',
+      state: backendUp ? 'is-ok' : 'is-warn',
+    },
+    {
+      id: 'slm',
+      label: 'SLM',
+      detail: ggufOk ? 'GGUF chargé' : ai?.stub_mode ? 'Stub' : 'Hors ligne',
+      state: ggufOk ? 'is-ok' : ai?.stub_mode ? 'is-warn' : 'is-warn',
+    },
+    {
+      id: 'rag',
+      label: 'RAG',
+      detail: qdrantOk
+        ? 'Qdrant (vectoriel)'
+        : ai
+          ? `Lexique local (${ai.rag_backend || 'lexicon-local'})`
+          : 'Hors ligne',
+      state: qdrantOk ? 'is-ok' : ai ? 'is-muted' : 'is-warn',
+    },
+    {
+      id: 'pii',
+      label: 'Zero-PII',
+      detail: bench == null ? 'Politique active' : piiOk ? 'Aucune fuite' : 'Fuite détectée',
+      state: bench != null && !piiOk ? 'is-warn' : 'is-ok',
+    },
+    {
+      id: 'ctx',
+      label: 'Contexte',
+      detail: events.length > 0 ? `${events.length} événement(s)` : 'Aucun actif',
+      state: events.length > 0 ? 'is-ok' : 'is-muted',
+    },
+  ] as const
+
+  const funnel = [
+    { label: 'Incitations', value: incentiveCount, to: '/incentives' },
+    { label: 'Chat', value: kindCounts.chat ?? 0, to: '/chat' },
+    { label: 'RAG', value: kindCounts.rag ?? 0, to: '/rag' },
+    { label: 'Benchmark', value: kindCounts.benchmark ?? 0, to: '/benchmark' },
+  ]
 
   const activityTone = (kind: AuditEntry['kind']): 'green' | 'violet' | 'amber' | 'blue' => {
     switch (kind) {
@@ -243,30 +268,29 @@ export default function DashboardPage() {
     }
   }
 
-  const showSkeleton = loading && updatedAt == null
+  const showSkeleton = aiLoading && updatedAt == null
 
   return (
     <div className="page page-enter dash-home dash-home--console">
       <header className="dash-home-head">
-        <div>
+        <div className="page-hero page-hero--compact">
+          <p className="page-eyebrow">Opérations</p>
           <h1>Tableau de bord</h1>
           <p className="page-subtitle">
-            Vue d&apos;ensemble de la plateforme LoyaltySwitch Edge-AI — fidélisation Zero-PII.
+            Vue session, latence et conformité Zero-PII — statut détaillé dans la barre du haut.
           </p>
         </div>
         <div className="dash-home-tools">
           <span className="dash-updated">
-            {updatedAt
-              ? `Mis à jour ${relativeTime(updatedAt.toISOString())}`
-              : '—'}
+            {updatedAt ? `Mis à jour ${relativeTime(updatedAt.toISOString())}` : '—'}
           </span>
           <button
             type="button"
             className="btn btn-primary dash-refresh"
             onClick={() => void refresh()}
-            disabled={loading}
+            disabled={aiLoading}
           >
-            {loading ? (
+            {aiLoading ? (
               <>
                 <span className="spinner" aria-hidden />
                 …
@@ -277,6 +301,20 @@ export default function DashboardPage() {
           </button>
         </div>
       </header>
+
+      {!showSkeleton && (
+        <section className="ops-compliance" aria-label="Conformité services">
+          {compliance.map(c => (
+            <div key={c.id} className={`ops-compliance-item ${c.state}`}>
+              <span className="ops-compliance-dot" aria-hidden />
+              <div>
+                <strong>{c.label}</strong>
+                <em>{c.detail}</em>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section aria-label="Indicateurs clés" className="kpi-grid kpi-grid--dash">
         {showSkeleton ? (
@@ -289,13 +327,13 @@ export default function DashboardPage() {
         ) : (
           <>
             <KpiCard
-              label="Actions session"
+              label="Actions journal"
               value={String(sessionActions)}
               icon={<IconSpark size={20} />}
               iconTone="violet"
               trend={sessionActions > 0 ? `+${incentiveCount} incitation(s)` : 'Aucune action encore'}
               trendPositive
-              hint="Journal audit local"
+              hint="Journal audit local (localStorage)"
             />
             <KpiCard
               label="Latence avg"
@@ -341,129 +379,34 @@ export default function DashboardPage() {
         )}
       </section>
 
-      <section className="dash-mid" aria-label="Analyse et services">
+      <section className="dash-mid dash-mid--charts" aria-label="Analyse">
         {showSkeleton ? (
           <>
             <PanelSkeleton lines={5} />
             <PanelSkeleton lines={5} />
-            <PanelSkeleton lines={5} />
           </>
         ) : (
-          <>
-            <article className="dash-panel">
-              <div className="dash-panel-head">
-                <h2 className="dash-panel-title">Évolution latence</h2>
-                <span className="dash-panel-meta">
-                  {bench ? 'Dernier benchmark' : 'Aperçu (démo)'}
-                </span>
-              </div>
-              <ResponsiveContainer width="100%" height={190}>
-                <LineChart data={latencyLine} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-                  <XAxis
-                    dataKey="name"
-                    tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
-                    axisLine={{ stroke: 'var(--border)' }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    formatter={(v: number) => [`${v} ms`]}
-                    contentStyle={{
-                      background: 'var(--surface)',
-                      border: '1px solid var(--border)',
-                      borderRadius: '10px',
-                      fontSize: '0.82rem',
-                    }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="latence"
-                    stroke="#f97362"
-                    strokeWidth={2.5}
-                    dot={{ r: 3, fill: '#f97362', strokeWidth: 0 }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="cible"
-                    stroke="#7c6ce8"
-                    strokeWidth={2}
-                    strokeDasharray="5 4"
-                    dot={false}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-              <Link to="/benchmark" className="dash-panel-link">
-                Ouvrir le benchmark →
-              </Link>
-            </article>
-
-            <article className="dash-panel">
-              <div className="dash-panel-head">
-                <h2 className="dash-panel-title">Répartition par canal</h2>
-                <span className="dash-panel-meta">
-                  {channels.demo ? 'Exemple' : `${channels.total} envois`}
-                </span>
-              </div>
-              <ResponsiveContainer width="100%" height={210}>
-                <PieChart>
-                  <Pie
-                    data={donutData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={46}
-                    outerRadius={72}
-                    paddingAngle={2}
-                    strokeWidth={0}
-                  >
-                    {donutData.map((entry, i) => (
-                      <Cell key={entry.name} fill={DONUT_COLORS[i % DONUT_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(v: number) => [`${v} %`]}
-                    contentStyle={{
-                      background: 'var(--surface)',
-                      border: '1px solid var(--border)',
-                      borderRadius: '10px',
-                      fontSize: '0.82rem',
-                    }}
-                  />
-                  <Legend
-                    verticalAlign="middle"
-                    align="right"
-                    layout="vertical"
-                    iconType="circle"
-                    iconSize={9}
-                    formatter={(value: string) => (
-                      <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>{value}</span>
-                    )}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </article>
-
-            <article className="dash-panel">
-              <ServiceHealthPanel detailed />
-            </article>
-          </>
+          <Suspense
+            fallback={
+              <>
+                <PanelSkeleton lines={5} />
+                <PanelSkeleton lines={5} />
+              </>
+            }
+          >
+            <LazyCharts
+              latencyLine={latencyLine}
+              donutData={donutData}
+              latencyMeta={bench ? 'Dernier benchmark' : 'Aperçu (démo)'}
+              channelMeta={channels.demo ? 'Exemple' : `${channels.total} envois`}
+            />
+          </Suspense>
         )}
       </section>
 
-      <section className="dash-bottom" aria-label="Détail">
-        <article className="dash-panel">
-          <div className="dash-panel-head">
-            <h2 className="dash-panel-title">Alertes &amp; suivi</h2>
-            <Link to="/settings" className="dash-panel-link">
-              Paramètres
-            </Link>
-          </div>
-          <ul className="pastel-list">
+      {alerts.length > 0 && (
+        <section className="dash-alerts" aria-label="Points d'attention">
+          <ul className="pastel-list pastel-list--inline">
             {alerts.map((a, i) => (
               <li key={`${a.title}-${i}`} className={`pastel-item pastel-item--${a.tone}`}>
                 <span className="pastel-item-icon" aria-hidden>
@@ -472,16 +415,41 @@ export default function DashboardPage() {
                 <div>
                   <strong>{a.title}</strong>
                   <p>{a.detail}</p>
-                  <time>{a.when}</time>
                 </div>
               </li>
             ))}
           </ul>
-        </article>
+        </section>
+      )}
 
+      {!showSkeleton && (
+        <section className="dash-panel" aria-label="Parcours session">
+          <div className="dash-panel-head">
+            <h2 className="dash-panel-title">Parcours session</h2>
+            <span className="dash-panel-meta">Actions locales</span>
+          </div>
+          <div className="ops-funnel ops-funnel--centered">
+            {funnel.map((step, i) => (
+              <div key={step.label} className="ops-funnel-step">
+                <Link to={step.to} className="ops-funnel-card">
+                  <span>{step.label}</span>
+                  <strong>{step.value}</strong>
+                </Link>
+                {i < funnel.length - 1 && (
+                  <span className="ops-funnel-arrow" aria-hidden>
+                    →
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="dash-bottom" aria-label="Détail">
         <article className="dash-panel">
           <div className="dash-panel-head">
-            <h2 className="dash-panel-title">Top modules</h2>
+            <h2 className="dash-panel-title">Modules</h2>
             <span className="dash-panel-meta">Session</span>
           </div>
           <ul className="dash-intent-list">
@@ -502,17 +470,26 @@ export default function DashboardPage() {
               </li>
             ))}
           </ul>
-          <div className="dash-panel-head" style={{ marginTop: '0.5rem' }}>
+        </article>
+
+        <article className="dash-panel">
+          <div className="dash-panel-head">
             <h2 className="dash-panel-title">Événements culturels</h2>
             <Link to="/events" className="dash-panel-link">
-              Gérer
+              Voir le calendrier
             </Link>
           </div>
           {events.length === 0 ? (
-            <p className="dash-empty">Aucun événement actif (région CM).</p>
+            <div className="empty-state" style={{ padding: '1.25rem 0.5rem' }}>
+              <p>Aucun événement actif</p>
+              <p className="empty-hint">Ajoutez un contexte culturel pour influencer le ton SI(t).</p>
+              <Link to="/events" className="empty-example">
+                Ouvrir le calendrier
+              </Link>
+            </div>
           ) : (
             <ul className="dash-event-mini">
-              {events.slice(0, 3).map(ev => (
+              {events.slice(0, 4).map(ev => (
                 <li key={ev.id}>
                   <span className="dash-event-dot" />
                   <div>
@@ -521,7 +498,6 @@ export default function DashboardPage() {
                       {eventLabel(ev.eventType)} · {ev.toneVector}
                     </span>
                   </div>
-                  <em className="dash-event-active">Actif</em>
                 </li>
               ))}
             </ul>
@@ -530,20 +506,23 @@ export default function DashboardPage() {
 
         <article className="dash-panel">
           <div className="dash-panel-head">
-            <h2 className="dash-panel-title">Activités récentes</h2>
+            <h2 className="dash-panel-title">Activité récente</h2>
             <Link to="/audit" className="dash-panel-link">
               Voir plus
             </Link>
           </div>
           {audit.length === 0 ? (
-            <div className="empty-state">
+            <div className="empty-state" style={{ padding: '1.25rem 0.5rem' }}>
               <span className="empty-icon" aria-hidden>
-                <IconCalendar size={22} />
+                <IconCalendar size={18} />
               </span>
-              <p>Aucune activité encore</p>
+              <p>Session encore vide</p>
               <p className="empty-hint">
-                Générez une incitation ou lancez un benchmark pour alimenter ce fil.
+                Générez une incitation ou lancez un benchmark pour alimenter le journal.
               </p>
+              <Link to="/incentives" className="empty-example">
+                Aller aux Incitations
+              </Link>
             </div>
           ) : (
             <ul className="pastel-list">
@@ -552,21 +531,24 @@ export default function DashboardPage() {
                   <span className="pastel-item-icon" aria-hidden>
                     <IconSpark size={14} />
                   </span>
-                  <div>
+                  <div style={{ flex: 1 }}>
                     <strong>{e.summary}</strong>
                     <time>{relativeTime(e.at)}</time>
                   </div>
+                  <Link
+                    to={`/audit?entry=${e.id}`}
+                    className="btn btn-ghost btn-xs"
+                    title="Voir le détail"
+                    style={{ flexShrink: 0 }}
+                  >
+                    Détail
+                  </Link>
                 </li>
               ))}
             </ul>
           )}
         </article>
       </section>
-
-      <footer className="dash-console-foot">
-        <span>© {new Date().getFullYear()} LoyaltySwitch Edge-AI — Zero-PII</span>
-        <span>Console opérateur</span>
-      </footer>
     </div>
   )
 }

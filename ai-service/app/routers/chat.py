@@ -66,6 +66,114 @@ def _prepare_completion(request: ChatCompletionRequest) -> tuple[str, list[str],
     return text, rag_chunks, {**result, "blocked": blocked, "prompt": prompt}
 
 
+def _stream_with_token_support(
+    request: ChatCompletionRequest,
+    *,
+    model_id: str,
+    completion_id: str,
+) -> Iterator[str]:
+    """Token streaming réel via llama-cpp quand disponible."""
+    if not request.messages:
+        raise HTTPException(status_code=400, detail="messages requis")
+
+    lang = request.language_code or "fr"
+    rag_chunks: list[str] = []
+    if request.use_rag:
+        last_user = next(
+            (m.content for m in reversed(request.messages) if m.role == "user"),
+            "",
+        )
+        sector = request.sector or "RETAIL"
+        rag_chunks = rag.query(last_user, sector, lang, top_k=3)
+    rag_context = "\n".join(f"- {c}" for c in rag_chunks)
+    sector = request.sector or "RETAIL"
+    prompt = inference.build_chat_prompt(
+        [m.model_dump() for m in request.messages],
+        rag_context=rag_context,
+        language_code=lang,
+        user_profile=request.user_profile or "",
+        sector=sector,
+    )
+
+    stream_iter, _meta = inference.generate_stream(
+        prompt=prompt,
+        max_tokens=request.max_tokens,
+        temperature=request.temperature,
+    )
+    if stream_iter is None:
+        text, fallback_chunks, fallback_meta = _prepare_completion(request)
+        yield from _sse_chunks(
+            text,
+            model_id,
+            completion_id,
+            bool(fallback_meta["blocked"]),
+            rag_chunks_used=len(fallback_chunks),
+            inference_ms=int(fallback_meta["inference_ms"]),
+            tokens_used=int(fallback_meta["tokens_used"]),
+            stub_mode=inference.is_stub_mode(),
+        )
+        return
+
+    created = int(time.time())
+    first = {
+        "id": completion_id,
+        "object": "chat.completion.chunk",
+        "created": created,
+        "model": model_id,
+        "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": None}],
+    }
+    yield f"data: {json.dumps(first, ensure_ascii=False)}\n\n"
+
+    text_parts: list[str] = []
+    completion_tokens = 0
+    t0 = time.monotonic_ns()
+    try:
+        for event in stream_iter:
+            delta = (event.get("choices") or [{}])[0].get("text", "")
+            if not delta:
+                continue
+            text_parts.append(delta)
+            completion_tokens += max(1, len(delta.split()))
+            chunk = {
+                "id": completion_id,
+                "object": "chat.completion.chunk",
+                "created": created,
+                "model": model_id,
+                "choices": [{"index": 0, "delta": {"content": delta}, "finish_reason": None}],
+            }
+            yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n"
+    except Exception:
+        # Best-effort streaming: la réponse partielle déjà envoyée reste valide.
+        pass
+    elapsed_ms = int((time.monotonic_ns() - t0) // 1_000_000)
+    final_text = "".join(text_parts).strip()
+    blocked = False
+    if request.apply_guardrails:
+        _validated, blocked = guardrails.validate(final_text)
+
+    finish_reason = "content_filter" if blocked else "stop"
+    last = {
+        "id": completion_id,
+        "object": "chat.completion.chunk",
+        "created": created,
+        "model": model_id,
+        "choices": [{"index": 0, "delta": {}, "finish_reason": finish_reason}],
+    }
+    yield f"data: {json.dumps(last, ensure_ascii=False)}\n\n"
+    meta_event = {
+        "object": "edgeia.meta",
+        "id": completion_id,
+        "guardrail_blocked": blocked,
+        "guardrail_post_check": bool(request.apply_guardrails),
+        "rag_chunks_used": len(rag_chunks),
+        "inference_ms": elapsed_ms,
+        "tokens_used": completion_tokens,
+        "stub_mode": inference.is_stub_mode(),
+    }
+    yield f"data: {json.dumps(meta_event, ensure_ascii=False)}\n\n"
+    yield "data: [DONE]\n\n"
+
+
 def _sse_chunks(
     text: str,
     model_id: str,
@@ -169,24 +277,12 @@ def list_models() -> ChatModelsResponse:
 
 @router.post("/chat/completions")
 def create_chat_completion(request: ChatCompletionRequest):
-    text, rag_chunks, meta = _prepare_completion(request)
     model_id = request.model or settings.model_name
     completion_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
-    blocked = bool(meta["blocked"])
-    prompt = str(meta["prompt"])
 
     if request.stream:
         return StreamingResponse(
-            _sse_chunks(
-                text,
-                model_id,
-                completion_id,
-                blocked,
-                rag_chunks_used=len(rag_chunks),
-                inference_ms=int(meta["inference_ms"]),
-                tokens_used=int(meta["tokens_used"]),
-                stub_mode=inference.is_stub_mode(),
-            ),
+            _stream_with_token_support(request, model_id=model_id, completion_id=completion_id),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
@@ -195,6 +291,9 @@ def create_chat_completion(request: ChatCompletionRequest):
             },
         )
 
+    text, rag_chunks, meta = _prepare_completion(request)
+    blocked = bool(meta["blocked"])
+    prompt = str(meta["prompt"])
     prompt_tokens = max(1, len(prompt.split()))
     completion_tokens = int(meta["tokens_used"])
 

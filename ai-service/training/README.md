@@ -33,9 +33,50 @@ REM Copie auto vers backend-service/.../propensity_logreg.json
 REM Feedback réel :
 REM   GET http://localhost:8080/api/v1/outcomes/export > outcomes.jsonl
 REM   python train_propensity.py --feedback outcomes.jsonl
+REM Few-shots manquants (matrice sector x langue x event) :
+REM   python generate_fewshot_matrix.py
+REM   python generate_fewshot_matrix.py --apply
+REM Calibration ton A/B :
+REM   GET http://localhost:8080/api/v1/outcomes/tone-stats
 ```
 
 Labels feedback Zero-PII : `OPENED` | `REDEEMED` | `IGNORED` | `OPTED_OUT` via `POST /api/v1/outcomes`.
+Les impressions stockent aussi `detected_tone` + `active_event_type` (export JSONL + colonnes).
+
+### Feedback réel → retrain (hors synth)
+
+1. Stack up (`DEMO-REAL.cmd`) — générer des incentives (enregistre `audit_hash` via Flyway V5).
+2. Labeller via Swagger `POST /api/v1/outcomes` ou :
+
+```bat
+curl -s -X POST http://localhost:8080/api/v1/outcomes -H "Content-Type: application/json" -d "{\"userUuid\":\"550e8400-e29b-41d4-a716-446655440000\",\"label\":\"REDEEMED\"}"
+```
+
+3. Retrain avec export :
+
+```bat
+cd /d C:\Users\surface\OneDrive\Desktop\edgeIA
+FEEDBACK-RETRAIN.cmd
+```
+
+Équivalent manuel : `GET /api/v1/outcomes/export` → `python train_propensity.py --feedback outcomes.jsonl`.
+
+### XGBoost (optionnel)
+
+```bat
+cd /d ai-service\training
+RUN-PROPENSITY-XGB.cmd
+```
+
+Produit `models/propensity_xgb.joblib` (servi par AI `POST /propensity/score` si présent). Sans XGB, le Java logreg reste le chemin edge.
+
+### Smoke PbD
+
+```bat
+DEMO-REAL.cmd
+REM attendre health GGUF
+SMOKE-PBD.cmd
+```
 
 ## Flux recommandé (ethno → few-shot → LoRA optionnel)
 

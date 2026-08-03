@@ -1,6 +1,20 @@
-import type { AgeBucket, LanguageCode, ScoringConfigResponse, Sex } from '@/types/api'
+import type {
+  AgeBucket,
+  LanguageCode,
+  LifecycleSegment,
+  ScoringConfigResponse,
+  Sector,
+  Sex,
+} from '@/types/api'
 
-export type SimEventType = 'NONE' | 'PAYDAY' | 'FESTIVAL' | 'TONTINE' | 'MARKET_DAY' | 'FUNERAL'
+export type SimEventType =
+  | 'NONE'
+  | 'PAYDAY'
+  | 'FESTIVAL'
+  | 'TONTINE'
+  | 'MARKET_DAY'
+  | 'FUNERAL'
+  | 'PAYDAY_TONTINE'
 
 export type ScoreBreakdown = {
   pointsFactor: number
@@ -9,8 +23,24 @@ export type ScoreBreakdown = {
   linguisticBoost: number
   ageModifier: number
   sexModifier: number
+  lifecycleMod: number
+  urgencyBoost: number
+  crossBoost: number
+  tontineFactor: number
   raw: number
   score: number
+}
+
+export type SimulateScoreOptions = {
+  sex?: Sex
+  ageBucket?: AgeBucket
+  lifecycle?: LifecycleSegment | null
+  daysSinceLastRedeem?: number | null
+  sourceSector?: Sector | null
+  targetSector?: Sector | null
+  secondaryEvent?: SimEventType | null
+  tontineMember?: boolean | null
+  personaBoost?: number
 }
 
 const DEFAULT_WEIGHTS = {
@@ -27,7 +57,7 @@ const DEFAULT_WEIGHTS = {
     TONTINE: 0.45,
     FUNERAL: 0.1,
     DEFAULT: 0.5,
-  },
+  } as Record<string, number>,
   liquidityFactors: {
     PAYDAY: 1.0,
     FESTIVAL: 0.9,
@@ -35,8 +65,7 @@ const DEFAULT_WEIGHTS = {
     TONTINE: 0.4,
     FUNERAL: 0.2,
     DEFAULT: 0.5,
-  },
-  // Modulateurs démographiques (miroir de ScoreEngine.AGE_MODIFIERS / SEX_MODIFIERS)
+  } as Record<string, number>,
   ageModifiers: {
     AGE_18_25: 1.08,
     AGE_26_35: 1.04,
@@ -49,14 +78,56 @@ const DEFAULT_WEIGHTS = {
     F: 1.02,
     NA: 1.0,
   } as Record<string, number>,
+  lifecycleModifiers: {
+    VIP: 1.1,
+    NEW: 1.06,
+    REGULAR: 1.04,
+    AT_RISK: 1.15,
+    DORMANT: 1.18,
+  } as Record<string, number>,
 }
 
-function factor(
-  map: Record<string, number>,
-  eventType: SimEventType,
-): number {
+function calendarScore(map: Record<string, number>, eventType: SimEventType): number {
   if (eventType === 'NONE') return map.DEFAULT ?? 0.5
+  if (eventType === 'PAYDAY_TONTINE') return 0.72
   return map[eventType] ?? map.DEFAULT ?? 0.5
+}
+
+function liquidityScore(map: Record<string, number>, eventType: SimEventType): number {
+  if (eventType === 'NONE') return map.DEFAULT ?? 0.5
+  if (eventType === 'PAYDAY_TONTINE') return 0.65
+  return map[eventType] ?? map.DEFAULT ?? 0.5
+}
+
+function resolveComposite(
+  primary: SimEventType,
+  secondary?: SimEventType | null,
+): SimEventType {
+  if (primary === 'FUNERAL' || secondary === 'FUNERAL') return 'FUNERAL'
+  const set = new Set([primary, secondary].filter(e => e && e !== 'NONE'))
+  if (set.has('PAYDAY') && set.has('TONTINE')) return 'PAYDAY_TONTINE'
+  if (primary === 'PAYDAY_TONTINE') return 'PAYDAY_TONTINE'
+  return primary
+}
+
+function redeemUrgencyBoost(days: number | null | undefined, points: number): number {
+  if (days == null || points <= 0) return 1
+  if (days > 270) return 1.18
+  if (days > 180) return 1.08
+  if (days > 90) return 1.04
+  return 1
+}
+
+function tontineFactor(
+  sex: Sex,
+  member: boolean | null | undefined,
+  personaBoost: number | undefined,
+): number {
+  if (member === false) return 1
+  const affinity = Math.min(1, Math.max(0, personaBoost ?? (sex === 'F' ? 0.55 : 0.3)))
+  if (member === true) return 0.96 + 0.12 * affinity
+  if ((personaBoost ?? 0) <= 0 && sex === 'NA') return 1
+  return 0.92 + 0.16 * affinity
 }
 
 /** Estimation client-side de SI(t) — alignée sur ScoreEngine backend. */
@@ -65,23 +136,32 @@ export function simulateScore(
   languageCode: LanguageCode,
   eventType: SimEventType,
   config: ScoringConfigResponse | null,
-  sex: Sex = 'NA',
-  ageBucket: AgeBucket = 'NA',
+  options: SimulateScoreOptions = {},
 ): ScoreBreakdown {
-  const thresholdHigh = config?.pointsThresholdHigh ?? DEFAULT_WEIGHTS.pointsThresholdHigh
+  const {
+    sex = 'NA',
+    ageBucket = 'NA',
+    lifecycle = null,
+    daysSinceLastRedeem = null,
+    sourceSector = null,
+    targetSector = null,
+    secondaryEvent = null,
+    tontineMember = null,
+    personaBoost,
+  } = options
 
+  const thresholdHigh = config?.pointsThresholdHigh ?? DEFAULT_WEIGHTS.pointsThresholdHigh
   let pointsFactor = 0
   if (availablePoints > 0) {
     pointsFactor =
-      availablePoints >= thresholdHigh
-        ? 1
-        : availablePoints / thresholdHigh
+      availablePoints >= thresholdHigh ? 1 : availablePoints / thresholdHigh
   }
 
   const calMap = config?.calendarFactors ?? DEFAULT_WEIGHTS.calendarFactors
   const liqMap = config?.liquidityFactors ?? DEFAULT_WEIGHTS.liquidityFactors
-  const calendarFactor = factor(calMap, eventType)
-  const liquidityFactor = factor(liqMap, eventType)
+  const composite = resolveComposite(eventType, secondaryEvent)
+  const calendarFactor = calendarScore(calMap, composite)
+  const liquidityFactor = liquidityScore(liqMap, composite)
 
   const vernacular = config?.vernacularLanguages ?? DEFAULT_WEIGHTS.vernacularLanguages
   const boostBase = config?.vernacularBoost ?? DEFAULT_WEIGHTS.vernacularBoost
@@ -96,8 +176,26 @@ export function simulateScore(
   const ageModifier = ageMap[ageBucket] ?? 1
   const sexModifier = sexMap[sex] ?? 1
 
+  const lifecycleMod = lifecycle
+    ? (DEFAULT_WEIGHTS.lifecycleModifiers[lifecycle] ?? 1)
+    : 1
+  const urgencyBoost = redeemUrgencyBoost(daysSinceLastRedeem, availablePoints)
+  const crossBoost =
+    sourceSector && targetSector && sourceSector !== targetSector ? 1.05 : 1
+  const tFactor = tontineFactor(sex, tontineMember, personaBoost)
+
   const raw = pointsFactor * wp + calendarFactor * wc + liquidityFactor * wl
-  const score = Math.min(1, raw * linguisticBoost * ageModifier * sexModifier)
+  const score = Math.min(
+    1,
+    raw *
+      linguisticBoost *
+      ageModifier *
+      sexModifier *
+      lifecycleMod *
+      urgencyBoost *
+      crossBoost *
+      tFactor,
+  )
 
   return {
     pointsFactor,
@@ -106,6 +204,10 @@ export function simulateScore(
     linguisticBoost,
     ageModifier,
     sexModifier,
+    lifecycleMod,
+    urgencyBoost,
+    crossBoost,
+    tontineFactor: tFactor,
     raw,
     score,
   }

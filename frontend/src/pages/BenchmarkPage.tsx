@@ -94,12 +94,7 @@ export default function BenchmarkPage() {
         <p className="page-eyebrow">Preuve &amp; système</p>
         <h1>Benchmark</h1>
         <p className="page-subtitle">
-          Latence · Débit · RAM · Audit Zero-PII — Pilier A &lt;200 ms (chemin mocké en tests)
-        </p>
-        <p className="page-endpoint" title="POST /api/v1/benchmark">
-          Endpoint&nbsp;<code>POST /api/v1/benchmark</code>
-          {' · '}
-          Avec GGUF CPU, avg &gt;200 ms est normal — voir checklist mesures
+          Latence · débit · RAM · audit Zero-PII — cible Pilier A &lt; 200 ms (GGUF CPU peut dépasser).
         </p>
       </div>
 
@@ -108,8 +103,8 @@ export default function BenchmarkPage() {
           <h2 className="dash-panel-title">Configuration</h2>
           <span className="dash-panel-meta">n={n} · c={concurrency}</span>
         </div>
-        <div className="field-row gap-md align-end">
-          <div className="field flex-1">
+        <div className="bench-config-grid">
+          <div className="field">
             <label htmlFor="bench-n">
               Nombre de requêtes&nbsp;
               <span className="field-value">{n.toLocaleString()}</span>
@@ -128,7 +123,7 @@ export default function BenchmarkPage() {
             <div className="range-labels"><span>10</span><span>10 000</span></div>
           </div>
 
-          <div className="field flex-1">
+          <div className="field">
             <label htmlFor="bench-c">
               Concurrence&nbsp;
               <span className="field-value">{concurrency}</span>
@@ -166,7 +161,14 @@ export default function BenchmarkPage() {
 
       {error && (
         <div className="alert alert-error" role="alert">
-          <strong>Erreur</strong> — {error}
+          <strong>Benchmark indisponible</strong>
+          <span className="alert-hint">
+            {error.toLowerCase().includes('502') ||
+            error.toLowerCase().includes('fetch') ||
+            error.toLowerCase().includes('network')
+              ? 'L’API backend ne répond pas. Réessayez une fois le service disponible.'
+              : error}
+          </span>
         </div>
       )}
 
@@ -186,9 +188,36 @@ export default function BenchmarkPage() {
         </p>
       )}
 
+      {!report && !loading && (
+        <div className="result-reveal">
+          <div className="kpi-grid kpi-grid--bench">
+            <KpiCard label="Latence avg" value="— ms" icon={<IconClock size={18} />} iconTone="blue" />
+            <KpiCard label="P95" value="— ms" icon={<IconChart size={18} />} iconTone="violet" />
+            <KpiCard label="P99" value="— ms" icon={<IconChart size={18} />} iconTone="violet" />
+            <KpiCard label="Débit" value="— req/s" icon={<IconZap size={18} />} iconTone="amber" />
+            <KpiCard label="Fuites PII" value="—" icon={<IconShield size={18} />} iconTone="green" />
+            <KpiCard label="Guardrails" value="—" icon={<IconShield size={18} />} iconTone="green" />
+            <KpiCard label="Fallbacks SLM" value="—" icon={<IconSliders size={18} />} iconTone="blue" />
+            <KpiCard label="Heap Used" value="— Mo" icon={<IconServer size={18} />} iconTone="amber" />
+          </div>
+
+          <section className="panel dash-panel">
+            <div className="dash-panel-head">
+              <h2 className="dash-panel-title">Profil de latences</h2>
+              <span className="dash-panel-meta">Cible 200 ms</span>
+            </div>
+            <p className="panel-subtitle">Ligne rouge = cible 200 ms (Pilier A)</p>
+            <div className="empty-state" style={{ padding: '3rem 1rem' }}>
+              <p style={{ fontWeight: 600, fontSize: '1rem' }}>Aucun benchmark lancé</p>
+              <p className="empty-hint">Cliquez sur « Lancer » pour mesurer la latence, le débit et la conformité Zero-PII.</p>
+            </div>
+          </section>
+        </div>
+      )}
+
       {report && !loading && (
         <div className="result-reveal">
-          <div className="kpi-grid">
+          <div className="kpi-grid kpi-grid--bench">
             <KpiCard label="Latence avg" value={`${report.avgLatencyMs.toFixed(1)} ms`} ok={report.avgLatencyMs < LATENCY_TARGET_MS} okLabel="Pilier A" warnLabel="> 200 ms" icon={<IconClock size={18} />} iconTone="blue" />
             <KpiCard label="P95" value={`${report.p95LatencyMs.toFixed(1)} ms`} ok={report.p95LatencyMs < LATENCY_TARGET_MS} okLabel="< cible" warnLabel="> cible" icon={<IconChart size={18} />} iconTone="violet" />
             <KpiCard label="P99" value={`${report.p99LatencyMs.toFixed(1)} ms`} ok={report.p99LatencyMs < LATENCY_TARGET_MS} okLabel="< cible" warnLabel="> cible" icon={<IconChart size={18} />} iconTone="violet" />
@@ -205,6 +234,7 @@ export default function BenchmarkPage() {
               <span className="dash-panel-meta">Cible 200 ms</span>
             </div>
             <p className="panel-subtitle">Ligne rouge = cible 200 ms (Pilier A)</p>
+            <div className="benchmark-chart">
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={latencyData} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
@@ -223,6 +253,7 @@ export default function BenchmarkPage() {
                 <Bar dataKey="value" fill="var(--accent)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+            </div>
           </section>
 
           <section className="panel dash-panel">
@@ -235,7 +266,7 @@ export default function BenchmarkPage() {
             <ul className="summary-list">
               <li>
                 <strong>{report.totalRequests.toLocaleString()}</strong> requêtes avec
-                concurrence <strong>{lastRun.concurrency}</strong>
+                concurrence <strong>{lastRun?.concurrency}</strong>
               </li>
               <li>
                 Latence moyenne : <strong>{report.avgLatencyMs.toFixed(1)} ms</strong>
@@ -256,10 +287,14 @@ export default function BenchmarkPage() {
       )}
 
       {!report && !loading && !error && (
-        <div className="empty-state">
-          <span className="empty-icon" aria-hidden>▦</span>
-          <p>Configurez les paramètres et lancez le benchmark</p>
-          <p className="empty-hint">Ex.&nbsp;: n=50 · concurrence=5 pour un smoke rapide</p>
+        <div className="empty-state empty-state--panel">
+          <span className="empty-icon" aria-hidden>
+            <IconChart size={18} />
+          </span>
+          <p>Aucun run pour cette session</p>
+          <p className="empty-hint">
+            Configurez n et la concurrence, puis lancez. Exemple smoke : n=50 · concurrence=5.
+          </p>
         </div>
       )}
     </div>

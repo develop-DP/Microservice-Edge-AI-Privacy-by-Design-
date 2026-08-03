@@ -2,6 +2,7 @@ package com.loyaltyswitch.edgeAI.service;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import com.loyaltyswitch.edgeAI.config.AiInferenceProperties;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterAll;
@@ -23,10 +24,14 @@ class SlmInferenceServiceTest {
         wireMock.start();
 
         Counter counter = Counter.builder("test.slm.fallback").register(new SimpleMeterRegistry());
+        AiInferenceProperties retryProperties = new AiInferenceProperties();
+        retryProperties.setMaxRetries(1);
+        retryProperties.setInitialBackoffMs(10);
+        retryProperties.setMaxBackoffMs(20);
         RestClient restClient = RestClient.builder()
                 .baseUrl("http://localhost:" + wireMock.port())
                 .build();
-        service = new SlmInferenceService(restClient, counter);
+        service = new SlmInferenceService(restClient, counter, retryProperties, new AiServiceStatusTracker());
     }
 
     @AfterAll
@@ -56,6 +61,26 @@ class SlmInferenceServiceTest {
     }
 
     @Test
+    void generate_retriesAndRecovers_afterTransientFailure() {
+        wireMock.stubFor(post(urlEqualTo("/generate"))
+                .inScenario("retry")
+                .whenScenarioStateIs(com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED)
+                .willReturn(serverError())
+                .willSetStateTo("second"));
+        wireMock.stubFor(post(urlEqualTo("/generate"))
+                .inScenario("retry")
+                .whenScenarioStateIs("second")
+                .willReturn(okJson("""
+                        {"text":"[CIVILITE], vos [SOLDE_POINTS] points chez [NOM_SECTEUR]!",
+                         "tokens_used":12,"inference_ms":300}
+                        """)));
+
+        String result = service.generate("test prompt");
+        assertThat(result).contains("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");
+        wireMock.verify(2, postRequestedFor(urlEqualTo("/generate")));
+    }
+
+    @Test
     void generate_returnsFallback_whenAiServiceUnreachable() {
         Counter counter = Counter.builder("test.slm.fallback.down").register(new SimpleMeterRegistry());
         var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
@@ -65,7 +90,10 @@ class SlmInferenceServiceTest {
                 .baseUrl("http://127.0.0.1:1")
                 .requestFactory(factory)
                 .build();
-        SlmInferenceService downService = new SlmInferenceService(unreachable, counter);
+        AiInferenceProperties retryProperties = new AiInferenceProperties();
+        retryProperties.setMaxRetries(0);
+        SlmInferenceService downService = new SlmInferenceService(
+                unreachable, counter, retryProperties, new AiServiceStatusTracker());
 
         String result = downService.generate("test prompt");
         assertThat(result).contains("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");

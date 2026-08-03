@@ -81,3 +81,29 @@ def test_post_chat_completions_stream_sse():
     assert "[DONE]" in body
     assert "chat.completion.chunk" in body
     assert "edgeia.meta" in body
+
+
+def test_chat_rejects_too_many_messages():
+    payload = {
+        "messages": [{"role": "user", "content": "ok"}] * 25,
+        "stream": False,
+    }
+    response = client.post("/v1/chat/completions", json=payload)
+    assert response.status_code == 422
+
+
+def test_chat_rejects_too_large_total_content():
+    big = "x" * 1800
+    payload = {
+        "messages": [
+            {"role": "user", "content": big},
+            {"role": "assistant", "content": big},
+            {"role": "user", "content": big},
+            {"role": "assistant", "content": big},
+            {"role": "user", "content": big},
+            {"role": "assistant", "content": big},
+            {"role": "user", "content": big},
+        ],
+    }
+    response = client.post("/v1/chat/completions", json=payload)
+    assert response.status_code == 422

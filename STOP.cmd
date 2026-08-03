@@ -11,12 +11,12 @@ if /i "%~1"=="clean" (
     echo [STOP] Arrêt + suppression des volumes...
     docker compose down --volumes --remove-orphans --timeout 15
     echo [OK] Stack arrêtée, volumes supprimés.
-    echo      Prochain START.cmd recréera la base de données.
+    echo      Prochain DEMO-REAL.cmd recréera la base de données.
 ) else (
     echo [STOP] Arrêt de la stack ^(données conservées^)...
     docker compose down --remove-orphans --timeout 15
     echo [OK] Stack arrêtée.
-    echo      Relancez avec START.cmd
+    echo      Relancez avec DEMO-REAL.cmd
 )
 echo.
 endlocal

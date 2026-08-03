@@ -28,6 +28,7 @@ public class IncentiveOrchestrator {
     private final GuardrailService          guardrailService;
     private final ChannelDispatchService    channelDispatchService;
     private final OutcomeService            outcomeService;
+    private final ProductRecommendationService productRecommendationService;
     private final Counter                   incentiveRequestCounter;
 
     public IncentiveResponse process(IncentiveRequest request) {
@@ -46,30 +47,48 @@ public class IncentiveOrchestrator {
                 request.getLanguageCode(),
                 request.getSex(),
                 request.getAgeBucket(),
+                request.getPersona(),
+                request.getTontineMember(),
+                request.getSourceSector(),
+                request.getTargetSector(),
                 features);
 
-        List<String> ragChunks = ragContextService.retrieveContext(
-                request.getTargetSector(), request.getLanguageCode());
-        String userProfile = UserProfileDescriptor.describe(request);
+        boolean fast = Boolean.TRUE.equals(request.getFastMode());
+        boolean skipRag = fast || Boolean.TRUE.equals(request.getSkipRag());
+
+        List<String> ragChunks = skipRag
+                ? List.of()
+                : ragContextService.retrieveContext(request.getTargetSector(), request.getLanguageCode(), fast ? 1 : 3);
+        List<String> recommendations = productRecommendationService.recommendOptions(request, activeEvents);
+        double tontineAffinity = scoreEngine.predictTontineAffinity(
+                request.getSex(), request.getAgeBucket(), request.getPersona());
+        String userProfile = UserProfileDescriptor.describe(request, recommendations, tontineAffinity);
         String prompt = ragContextService.buildEnrichedPrompt(
                 request.getTargetSector(), request.getLanguageCode(), activeEvents,
-                hybrid.finalScore(), ragChunks, userProfile);
+                hybrid.finalScore(), ragChunks, userProfile, fast,
+                request.getSourceSector(),
+                request.getLifecycleSegment(),
+                request.getRewardTypePreference());
 
-        String rawTemplate = slmInferenceService.generate(prompt);
+        // Mode rapide : budget tokens plus serré (SMS court, CPU GGUF)
+        String rawTemplate = fast
+                ? slmInferenceService.generate(prompt, 40, 0.1)
+                : slmInferenceService.generate(prompt);
         String safeTemplate = guardrailService.validate(rawTemplate);
 
-        String tone      = ragContextService.resolveTone(activeEvents);
-        String eventType = activeEvents.isEmpty() ? null : activeEvents.get(0).getEventType();
+        String tone = ragContextService.resolveTone(activeEvents);
+        String eventType = RagContextService.formatActiveEvents(activeEvents);
+        if (eventType.isBlank()) {
+            eventType = null;
+        }
 
         List<ChannelDeliveryResult> deliveries = channelDispatchService.dispatchAll(
-                request.getChannels(), request.getUserUuid(), safeTemplate);
+                request.getChannels(), request.getUserUuid(), safeTemplate,
+                request.getDeviceType(), request.getAvailabilityWindow());
 
-        try {
-            outcomeService.recordImpression(
-                    request, features, hybrid.ruleScore(), hybrid.mlScore(), hybrid.finalScore());
-        } catch (Exception e) {
-            log.warn("Could not persist incentive outcome: {}", e.getMessage());
-        }
+        outcomeService.recordImpressionResilient(
+                request, features, hybrid.ruleScore(), hybrid.mlScore(), hybrid.finalScore(),
+                tone, eventType);
 
         log.debug("Pipeline uuid={} final={} rule={} ml={} model={} ms={}",
                 request.getUserUuid(), hybrid.finalScore(), hybrid.ruleScore(),

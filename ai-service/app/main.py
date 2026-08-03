@@ -18,6 +18,10 @@ logger = logging.getLogger("ai-service")
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if settings.allow_stub_fallback:
+        logger.warning(
+            "ALLOW_STUB_FALLBACK=true explicite — usage dégradé, réserver au dev/démo."
+        )
     inference_svc.get_llm()
     warm = inference_svc.warmup()
     indexed = rag_svc.ensure_qdrant_index()
@@ -56,6 +60,9 @@ except ImportError:  # pragma: no cover — image minimale sans instrumentator
     logger.warning("prometheus-fastapi-instrumentator absent — /metrics non exposé")
 
 _origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+if settings.environment.lower() == "production" and _origins == ["*"]:
+    raise RuntimeError("CORS_ORIGINS='*' is forbidden when ENVIRONMENT=production")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins if _origins != ["*"] else ["*"],

@@ -275,6 +275,23 @@ export function IconMenu(props: IconProps) {
   )
 }
 
+export function IconSun(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
+    </svg>
+  )
+}
+
+export function IconMoon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M21 12.3A8.8 8.8 0 1 1 11.7 3 7.1 7.1 0 0 0 21 12.3Z" />
+    </svg>
+  )
+}
+
 export function IconChevronLeft(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -287,6 +304,19 @@ export function IconChevronRight(props: IconProps) {
   return (
     <svg {...base(props)}>
       <path d="m10 6 6 6-6 6" />
+    </svg>
+  )
+}
+
+export function IconList(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <line x1="8" y1="6" x2="21" y2="6" />
+      <line x1="8" y1="12" x2="21" y2="12" />
+      <line x1="8" y1="18" x2="21" y2="18" />
+      <line x1="3" y1="6" x2="3.01" y2="6" />
+      <line x1="3" y1="12" x2="3.01" y2="12" />
+      <line x1="3" y1="18" x2="3.01" y2="18" />
     </svg>
   )
 }

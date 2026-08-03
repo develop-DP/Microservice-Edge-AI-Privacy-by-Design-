@@ -2,6 +2,7 @@ package com.loyaltyswitch.edgeAI.service;
 
 import com.loyaltyswitch.edgeAI.api.dto.IncentiveRequest;
 import com.loyaltyswitch.edgeAI.domain.model.AvailabilityWindow;
+import com.loyaltyswitch.edgeAI.domain.model.AgeBucket;
 import com.loyaltyswitch.edgeAI.domain.model.AvgBasketTier;
 import com.loyaltyswitch.edgeAI.domain.model.BalanceTier;
 import com.loyaltyswitch.edgeAI.domain.model.Channel;
@@ -13,8 +14,11 @@ import com.loyaltyswitch.edgeAI.domain.model.Persona;
 import com.loyaltyswitch.edgeAI.domain.model.Recency;
 import com.loyaltyswitch.edgeAI.domain.model.RewardTypePreference;
 import com.loyaltyswitch.edgeAI.domain.model.Sector;
+import com.loyaltyswitch.edgeAI.domain.model.Sex;
 import com.loyaltyswitch.edgeAI.domain.model.TimeOfDayBucket;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -107,6 +111,64 @@ class UserProfileDescriptorTest {
     }
 
     @Test
+    void describe_skipsCombinedNaDemographicBuckets() {
+        IncentiveRequest request = base();
+        request.setAvailablePoints(0);
+        request.setSex(Sex.NA);
+        request.setAgeBucket(AgeBucket.NA);
+        request.setPersona(Persona.NA);
+        request.setRewardTypePreference(RewardTypePreference.NA);
+        request.setDeviceType(DeviceType.NA);
+
+        assertThat(UserProfileDescriptor.describe(request)).isEmpty();
+    }
+
+    @Test
+    void describe_keepsValidTags_whenNaBucketsMixed() {
+        IncentiveRequest request = base();
+        request.setAvailablePoints(0);
+        request.setSex(Sex.NA);
+        request.setAgeBucket(AgeBucket.NA);
+        request.setPersona(Persona.NA);
+        request.setRewardTypePreference(RewardTypePreference.NA);
+        request.setPastPurchasesBucket(PastPurchasesBucket.HIGH_11_PLUS);
+        request.setTimeOfDayBucket(TimeOfDayBucket.MORNING);
+
+        assertThat(UserProfileDescriptor.describe(request))
+                .isEqualTo("achats=HIGH_11_PLUS, horaire=MORNING");
+    }
+
+    @Test
+    void describe_includesTontineDowLabel() {
+        IncentiveRequest request = base();
+        request.setAvailablePoints(0);
+        request.setTontineMember(true);
+        request.setTontineDow(3); // jeudi
+        request.setDaysToNextTontine(0);
+
+        assertThat(UserProfileDescriptor.describe(request))
+                .contains("tontine=1")
+                .contains("dow=JEU")
+                .contains("j=0");
+    }
+
+    @Test
+    void describe_includesRecommendationsAndTontineAffinityFallback() {
+        IncentiveRequest request = base();
+        request.setAvailablePoints(0);
+        request.setPersona(Persona.MERE_FAMILLE);
+        request.setTontineMember(null);
+
+        String profile = UserProfileDescriptor.describe(
+                request,
+                List.of("Offre Découverte Produit Local (-15%)"),
+                0.82);
+        assertThat(profile).contains("persona=MERE_FAMILLE");
+        assertThat(profile).contains("tontine_affinite=HIGH");
+        assertThat(profile).contains("options_recommandees=[Offre Découverte Produit Local (-15%)]");
+    }
+
+    @Test
     void deriveBalanceTier_boundaries() {
         assertThat(UserProfileDescriptor.deriveBalanceTier(0)).isNull();
         assertThat(UserProfileDescriptor.deriveBalanceTier(99)).isEqualTo(BalanceTier.LOW);
@@ -119,7 +181,7 @@ class UserProfileDescriptorTest {
         IncentiveRequest r = new IncentiveRequest();
         r.setUserUuid("550e8400-e29b-41d4-a716-446655440000");
         r.setSourceSector(Sector.RETAIL);
-        r.setTargetSector(Sector.HEALTH);
+        r.setTargetSector(Sector.RETAIL);
         r.setLanguageCode("fr");
         r.setRegion("CM");
         return r;

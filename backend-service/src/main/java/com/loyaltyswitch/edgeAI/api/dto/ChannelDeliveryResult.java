@@ -9,7 +9,7 @@ import lombok.Data;
 public class ChannelDeliveryResult {
 
     private Channel channel;
-    /** QUEUED | SENT | SKIPPED | FAILED */
+    /** QUEUED | SENT | SKIPPED | DEFERRED | FAILED */
     private String status;
     private String provider;
     /** Identifiant de suivi opaque (jamais un téléphone/email réel). */

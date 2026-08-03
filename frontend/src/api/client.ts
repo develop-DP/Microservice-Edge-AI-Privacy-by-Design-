@@ -17,6 +17,8 @@ import type {
   ScoringConfigResponse,
   GuardrailConfigResponse,
   GuardrailCheckResponse,
+  IncentivePresetDto,
+  ChannelConfigResponse,
 } from '@/types/api'
 
 const API_BASE = '/api/v1'
@@ -52,6 +54,13 @@ export function formatApiError(status: number, body: string): string {
   if (status === 403) {
     return 'Accès refusé — jeton invalide ou droits insuffisants.'
   }
+  if (status === 502 || status === 504) {
+    return (
+      `Passerelle (${status}) — AI :8000 injoignable (Vite proxy). ` +
+      `Vérifiez curl http://127.0.0.1:8000/health puis relancez scripts\\dev-host-ai.cmd ` +
+      `(ou STOP-HOST.cmd puis DEV-NODOCKER.cmd). Warm-up GGUF CPU peut prendre 10–15 min.`
+    )
+  }
   if (status === 503) {
     return `Service indisponible — ${detail || 'réessayez dans un instant'}`
   }
@@ -83,11 +92,13 @@ function jsonHeaders(): HeadersInit {
 
 export async function generateIncentive(
   payload: IncentiveRequest,
+  opts?: { signal?: AbortSignal },
 ): Promise<IncentiveResponse> {
   const res = await fetch(`${API_BASE}/incentive`, {
     method: 'POST',
     headers: jsonHeaders(),
     body: JSON.stringify(payload),
+    signal: opts?.signal,
   })
   return handleResponse<IncentiveResponse>(res)
 }
@@ -106,7 +117,24 @@ export async function runBenchmark(
 
 export async function fetchBackendHealth(): Promise<BackendHealthResponse> {
   const res = await fetch('/actuator/health', { headers: authHeaders() })
-  return handleResponse<BackendHealthResponse>(res)
+  const data = await handleResponse<BackendHealthResponse>(res)
+  if (data.status?.toLowerCase() === 'down') {
+    throw new Error('Backend unreachable')
+  }
+  return data
+}
+
+/** Ops probe — never throws; null when Spring is down (Vite soft-proxy or HTTP error). */
+export async function probeBackendHealth(): Promise<BackendHealthResponse | null> {
+  try {
+    const res = await fetch('/actuator/health', { headers: authHeaders() })
+    if (!res.ok) return null
+    const data = (await res.json()) as BackendHealthResponse
+    if (data.status?.toLowerCase() === 'down') return null
+    return data
+  } catch {
+    return null
+  }
 }
 
 export async function listCulturalEvents(opts?: {
@@ -162,6 +190,29 @@ export async function fetchScoringConfig(): Promise<ScoringConfigResponse> {
   return handleResponse<ScoringConfigResponse>(res)
 }
 
+export async function fetchIncentivePresets(): Promise<IncentivePresetDto> {
+  const res = await fetch(`${API_BASE}/settings/incentive-presets`, {
+    headers: authHeaders(),
+  })
+  return handleResponse<IncentivePresetDto>(res)
+}
+
+export async function saveIncentivePresets(
+  payload: Omit<IncentivePresetDto, 'updatedAt'>,
+): Promise<IncentivePresetDto> {
+  const res = await fetch(`${API_BASE}/settings/incentive-presets`, {
+    method: 'PUT',
+    headers: jsonHeaders(),
+    body: JSON.stringify(payload),
+  })
+  return handleResponse<IncentivePresetDto>(res)
+}
+
+export async function fetchChannelConfig(): Promise<ChannelConfigResponse> {
+  const res = await fetch(`${API_BASE}/config/channels`, { headers: authHeaders() })
+  return handleResponse<ChannelConfigResponse>(res)
+}
+
 export async function fetchGuardrailConfig(): Promise<GuardrailConfigResponse> {
   const res = await fetch(`${API_BASE}/guardrails/config`, { headers: authHeaders() })
   return handleResponse<GuardrailConfigResponse>(res)
@@ -180,7 +231,27 @@ export async function checkGuardrail(text: string): Promise<GuardrailCheckRespon
 
 export async function fetchAiHealth(): Promise<AiHealthResponse> {
   const res = await fetch('/health', { headers: authHeaders() })
-  return handleResponse<AiHealthResponse>(res)
+  const data = await handleResponse<AiHealthResponse>(res)
+  if (data.status === 'unreachable') {
+    throw new Error(
+      'Passerelle — AI :8000 injoignable. Relancez scripts\\dev-host-ai.cmd ' +
+        '(warm-up GGUF CPU peut prendre 10–15 min).',
+    )
+  }
+  return data
+}
+
+/** Ops probe — never throws; null when AI is down (Vite soft-proxy or HTTP error). */
+export async function probeAiHealth(): Promise<AiHealthResponse | null> {
+  try {
+    const res = await fetch('/health', { headers: authHeaders() })
+    if (!res.ok) return null
+    const data = (await res.json()) as AiHealthResponse
+    if (data.status === 'unreachable') return null
+    return data
+  } catch {
+    return null
+  }
 }
 
 export async function queryRag(payload: RagQueryRequest): Promise<RagQueryResponse> {

@@ -34,6 +34,7 @@ class PropensityScoreResponse(BaseModel):
     score: float = Field(ge=0.0, le=1.0)
     model: str
     version: str = "1"
+    tontine_probability: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 @router.post("/score", response_model=PropensityScoreResponse)

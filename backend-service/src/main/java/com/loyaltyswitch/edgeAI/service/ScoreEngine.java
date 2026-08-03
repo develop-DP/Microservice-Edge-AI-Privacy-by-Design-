@@ -3,6 +3,9 @@ package com.loyaltyswitch.edgeAI.service;
 import com.loyaltyswitch.edgeAI.config.PropensityProperties;
 import com.loyaltyswitch.edgeAI.domain.model.AgeBucket;
 import com.loyaltyswitch.edgeAI.domain.model.CulturalContext;
+import com.loyaltyswitch.edgeAI.domain.model.LifecycleSegment;
+import com.loyaltyswitch.edgeAI.domain.model.Persona;
+import com.loyaltyswitch.edgeAI.domain.model.Sector;
 import com.loyaltyswitch.edgeAI.domain.model.Sex;
 import com.loyaltyswitch.edgeAI.service.propensity.AiPropensityClient;
 import com.loyaltyswitch.edgeAI.service.propensity.HybridScore;
@@ -11,8 +14,10 @@ import com.loyaltyswitch.edgeAI.service.propensity.PropensityFeatures;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -20,20 +25,17 @@ public class ScoreEngine {
 
     private static final int POINTS_THRESHOLD_HIGH = 500;
 
-    /**
-     * Modulateurs démographiques (multiplicatifs, neutres = 1.0).
-     */
     public static final Map<String, Double> AGE_MODIFIERS = Map.of(
-            "AGE_18_25",   1.08,
-            "AGE_26_35",   1.04,
-            "AGE_36_50",   1.00,
+            "AGE_18_25", 1.08,
+            "AGE_26_35", 1.04,
+            "AGE_36_50", 1.00,
             "AGE_50_PLUS", 0.94,
-            "NA",          1.00
+            "NA", 1.00
     );
 
     public static final Map<String, Double> SEX_MODIFIERS = Map.of(
-            "H",  1.02,
-            "F",  1.02,
+            "H", 1.02,
+            "F", 1.02,
             "NA", 1.00
     );
 
@@ -41,35 +43,134 @@ public class ScoreEngine {
     private final AiPropensityClient aiPropensityClient;
     private final PropensityProperties propensityProperties;
 
-    /**
-     * SI(t) règles ethno uniquement (rétro-compat tests / α=0).
-     */
+    public double predictTontineAffinity(Sex sex, AgeBucket ageBucket, Persona persona) {
+        double score = 0.3;
+        if (sex == Sex.F) {
+            score += 0.18;
+        } else if (sex == Sex.H) {
+            score += 0.18;
+        }
+
+        if (persona == Persona.MERE_FAMILLE) {
+            score += 0.3;
+        } else if (persona == Persona.COMMERCANT) {
+            score += 0.25;
+        } else if (persona == Persona.SALARIE) {
+            score += 0.15;
+        } else if (persona == Persona.JEUNE_URBAIN) {
+            score += 0.05;
+        }
+
+        if (ageBucket == AgeBucket.AGE_26_35 || ageBucket == AgeBucket.AGE_36_50) {
+            score += 0.15;
+        } else if (ageBucket == AgeBucket.AGE_18_25) {
+            score += 0.05;
+        }
+
+        return Math.min(1.0, Math.max(0.0, score));
+    }
+
+    public double resolveTontineFactor(Sex sex, AgeBucket ageBucket, Persona persona, Boolean tontineMember) {
+        if (Boolean.FALSE.equals(tontineMember)) {
+            return 1.0;
+        }
+        Sex s = sex == null ? Sex.NA : sex;
+        AgeBucket a = ageBucket == null ? AgeBucket.NA : ageBucket;
+        Persona p = persona == null ? Persona.NA : persona;
+        boolean noSignal = s == Sex.NA && a == AgeBucket.NA && p == Persona.NA;
+        if (noSignal && !Boolean.TRUE.equals(tontineMember)) {
+            return 1.0;
+        }
+        double affinity = predictTontineAffinity(s, a, p);
+        if (Boolean.TRUE.equals(tontineMember)) {
+            return 0.96 + 0.12 * affinity;
+        }
+        return 0.92 + 0.16 * affinity;
+    }
+
     public double compute(int availablePoints, List<CulturalContext> activeEvents, String languageCode) {
-        return compute(availablePoints, activeEvents, languageCode, Sex.NA, AgeBucket.NA);
+        return compute(availablePoints, activeEvents, languageCode, Sex.NA, AgeBucket.NA, Persona.NA, null);
     }
 
     public double compute(int availablePoints, List<CulturalContext> activeEvents, String languageCode,
                           Sex sex, AgeBucket ageBucket) {
-        double pointsFactor    = normalizePoints(availablePoints);
-        double calendarFactor  = computeCalendarFactor(activeEvents);
+        return compute(availablePoints, activeEvents, languageCode, sex, ageBucket, Persona.NA, null);
+    }
+
+    public double compute(int availablePoints, List<CulturalContext> activeEvents, String languageCode,
+                          Sex sex, AgeBucket ageBucket, Persona persona, Boolean tontineMember) {
+        return compute(availablePoints, activeEvents, languageCode, sex, ageBucket, persona,
+                tontineMember, null, null, null, null);
+    }
+
+    public double compute(int availablePoints, List<CulturalContext> activeEvents, String languageCode,
+                          Sex sex, AgeBucket ageBucket, Persona persona, Boolean tontineMember,
+                          LifecycleSegment lifecycle, Integer daysSinceLastRedeem) {
+        return compute(availablePoints, activeEvents, languageCode, sex, ageBucket, persona,
+                tontineMember, lifecycle, daysSinceLastRedeem, null, null);
+    }
+
+    public double compute(int availablePoints, List<CulturalContext> activeEvents, String languageCode,
+                          Sex sex, AgeBucket ageBucket, Persona persona, Boolean tontineMember,
+                          LifecycleSegment lifecycle, Integer daysSinceLastRedeem,
+                          Sector sourceSector, Sector targetSector) {
+        double pointsFactor = normalizePoints(availablePoints);
+        double calendarFactor = computeCalendarFactor(activeEvents);
         double liquidityFactor = computeLiquidityFactor(activeEvents);
         double linguisticBoost = "camfranglais".equals(languageCode) || "pidgin".equals(languageCode) ? 1.1 : 1.0;
         double demographicModifier = ageModifier(ageBucket) * sexModifier(sex);
+        double tontineFactor = resolveTontineFactor(sex, ageBucket, persona, tontineMember);
+        double lifecycleMod = lifecycleModifier(lifecycle);
+        double urgencyBoost = redeemUrgencyBoost(daysSinceLastRedeem, availablePoints);
+        double crossBoost = crossSectorBoost(sourceSector, targetSector);
 
         double raw = (pointsFactor * 0.4) + (calendarFactor * 0.3) + (liquidityFactor * 0.3);
-        return Math.min(1.0, raw * linguisticBoost * demographicModifier);
+        return Math.min(1.0, raw * linguisticBoost * demographicModifier * tontineFactor
+                * lifecycleMod * urgencyBoost * crossBoost);
     }
 
-    /**
-     * SI hybride : (1−α)·règles + α·ML (logreg local, XGB via AI si dispo).
-     */
     public HybridScore computeHybrid(int availablePoints,
                                      List<CulturalContext> activeEvents,
                                      String languageCode,
                                      Sex sex,
                                      AgeBucket ageBucket,
                                      PropensityFeatures features) {
-        double rule = compute(availablePoints, activeEvents, languageCode, sex, ageBucket);
+        return computeHybrid(availablePoints, activeEvents, languageCode, sex, ageBucket,
+                Persona.NA, null, null, null, features);
+    }
+
+    public HybridScore computeHybrid(int availablePoints,
+                                     List<CulturalContext> activeEvents,
+                                     String languageCode,
+                                     Sex sex,
+                                     AgeBucket ageBucket,
+                                     Persona persona,
+                                     Boolean tontineMember,
+                                     PropensityFeatures features) {
+        return computeHybrid(availablePoints, activeEvents, languageCode, sex, ageBucket,
+                persona, tontineMember, null, null, features);
+    }
+
+    public HybridScore computeHybrid(int availablePoints,
+                                     List<CulturalContext> activeEvents,
+                                     String languageCode,
+                                     Sex sex,
+                                     AgeBucket ageBucket,
+                                     Persona persona,
+                                     Boolean tontineMember,
+                                     Sector sourceSector,
+                                     Sector targetSector,
+                                     PropensityFeatures features) {
+        LifecycleSegment lifecycle = null;
+        if (features.lifecycleSegment() != null && !features.lifecycleSegment().isBlank()) {
+            try {
+                lifecycle = LifecycleSegment.valueOf(features.lifecycleSegment());
+            } catch (IllegalArgumentException ignored) {
+                lifecycle = null;
+            }
+        }
+        double rule = compute(availablePoints, activeEvents, languageCode, sex, ageBucket, persona,
+                tontineMember, lifecycle, features.daysSinceLastRedeem(), sourceSector, targetSector);
         double alpha = propensityProperties.getBlendAlpha();
 
         String modelId = logisticPropensityScorer.getModelId();
@@ -100,32 +201,113 @@ public class ScoreEngine {
     }
 
     private double normalizePoints(int points) {
-        if (points <= 0)                    return 0.0;
+        if (points <= 0) return 0.0;
         if (points >= POINTS_THRESHOLD_HIGH) return 1.0;
         return (double) points / POINTS_THRESHOLD_HIGH;
     }
 
-    private double computeCalendarFactor(List<CulturalContext> events) {
-        if (events.isEmpty()) return 0.5;
-        return switch (events.get(0).getEventType()) {
-            case "PAYDAY"     -> 1.0;
-            case "FESTIVAL"   -> 0.95;
+    /**
+     * Calendrier multi-événements : dominant + secondaires ×0.25.
+     * Cas spécial Cameroun PAYDAY+TONTINE → score intermédiaire dédié.
+     */
+    double computeCalendarFactor(List<CulturalContext> events) {
+        if (events == null || events.isEmpty()) return 0.5;
+        Set<String> types = eventTypes(events);
+        if (types.contains("PAYDAY") && types.contains("TONTINE")) {
+            // Fin de mois = cotisation : liquidité réelle mais tension tontine
+            double base = 0.72;
+            for (String t : types) {
+                if (!"PAYDAY".equals(t) && !"TONTINE".equals(t)) {
+                    base = Math.min(1.0, base + calendarScore(t) * 0.15);
+                }
+            }
+            return base;
+        }
+        if (types.contains("FUNERAL")) {
+            // Funérailles dominent toujours le ton/calendrier
+            return calendarScore("FUNERAL");
+        }
+        double dominant = calendarScore(events.get(0).getEventType());
+        double secondary = events.stream().skip(1).limit(2)
+                .mapToDouble(e -> calendarScore(e.getEventType()) * 0.25)
+                .sum();
+        return Math.min(1.0, dominant + secondary);
+    }
+
+    double computeLiquidityFactor(List<CulturalContext> events) {
+        if (events == null || events.isEmpty()) return 0.5;
+        Set<String> types = eventTypes(events);
+        if (types.contains("PAYDAY") && types.contains("TONTINE")) {
+            return 0.65; // argent dispo mais priorisé cotisation
+        }
+        if (types.contains("FUNERAL")) {
+            return liquidityScore("FUNERAL");
+        }
+        double dominant = liquidityScore(events.get(0).getEventType());
+        double secondary = events.stream().skip(1).limit(2)
+                .mapToDouble(e -> liquidityScore(e.getEventType()) * 0.25)
+                .sum();
+        return Math.min(1.0, dominant + secondary);
+    }
+
+    private static Set<String> eventTypes(List<CulturalContext> events) {
+        Set<String> types = new HashSet<>();
+        for (CulturalContext e : events) {
+            if (e != null && e.getEventType() != null) {
+                types.add(e.getEventType().toUpperCase());
+            }
+        }
+        return types;
+    }
+
+    private static double calendarScore(String eventType) {
+        if (eventType == null) return 0.5;
+        return switch (eventType.toUpperCase()) {
+            case "PAYDAY" -> 1.0;
+            case "FESTIVAL" -> 0.95;
             case "MARKET_DAY" -> 0.75;
-            case "TONTINE"    -> 0.45;
-            case "FUNERAL"    -> 0.1;
-            default           -> 0.5;
+            case "TONTINE" -> 0.45;
+            case "FUNERAL" -> 0.1;
+            default -> 0.5;
         };
     }
 
-    private double computeLiquidityFactor(List<CulturalContext> events) {
-        if (events.isEmpty()) return 0.5;
-        return switch (events.get(0).getEventType()) {
-            case "PAYDAY"     -> 1.0;
-            case "FESTIVAL"   -> 0.9;
+    private static double liquidityScore(String eventType) {
+        if (eventType == null) return 0.5;
+        return switch (eventType.toUpperCase()) {
+            case "PAYDAY" -> 1.0;
+            case "FESTIVAL" -> 0.9;
             case "MARKET_DAY" -> 0.7;
-            case "TONTINE"    -> 0.4;
-            case "FUNERAL"    -> 0.2;
-            default           -> 0.5;
+            case "TONTINE" -> 0.4;
+            case "FUNERAL" -> 0.2;
+            default -> 0.5;
         };
+    }
+
+    public static double redeemUrgencyBoost(Integer daysSinceLastRedeem, int availablePoints) {
+        if (daysSinceLastRedeem == null || availablePoints <= 0) return 1.0;
+        if (daysSinceLastRedeem > 270) return 1.18;
+        if (daysSinceLastRedeem > 180) return 1.08;
+        if (daysSinceLastRedeem > 90) return 1.04;
+        return 1.0;
+    }
+
+    public static double lifecycleModifier(LifecycleSegment segment) {
+        if (segment == null) return 1.0;
+        return switch (segment) {
+            case VIP -> 1.10;
+            case NEW -> 1.06;
+            case REGULAR -> 1.04;
+            case AT_RISK -> 1.15;
+            case DORMANT -> 1.18;
+        };
+    }
+
+    /** Boost léger fidélité croisée source ≠ cible. */
+    public static double crossSectorBoost(Sector source, Sector target) {
+        if (source == null || target == null || source == target) {
+            return 1.0;
+        }
+        return 1.05;
     }
 }

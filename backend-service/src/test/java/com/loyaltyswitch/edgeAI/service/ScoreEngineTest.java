@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loyaltyswitch.edgeAI.config.PropensityProperties;
 import com.loyaltyswitch.edgeAI.domain.model.AgeBucket;
 import com.loyaltyswitch.edgeAI.domain.model.CulturalContext;
+import com.loyaltyswitch.edgeAI.domain.model.LifecycleSegment;
+import com.loyaltyswitch.edgeAI.domain.model.Persona;
+import com.loyaltyswitch.edgeAI.domain.model.Sector;
 import com.loyaltyswitch.edgeAI.domain.model.Sex;
 import com.loyaltyswitch.edgeAI.domain.model.TontinePhase;
 import com.loyaltyswitch.edgeAI.api.dto.IncentiveRequest;
@@ -152,6 +155,35 @@ class ScoreEngineTest {
     }
 
     @Test
+    void predictTontineAffinity_higherForMereFamilleFemale() {
+        double mere = scoreEngine.predictTontineAffinity(Sex.F, AgeBucket.AGE_26_35, Persona.MERE_FAMILLE);
+        double jeune = scoreEngine.predictTontineAffinity(Sex.H, AgeBucket.AGE_18_25, Persona.JEUNE_URBAIN);
+        assertThat(mere).isGreaterThan(jeune);
+        assertThat(mere).isBetween(0.0, 1.0);
+    }
+
+    @Test
+    void tontineFallback_modulatesScore_whenMemberUnknown() {
+        double unknownHigh = scoreEngine.compute(
+                200, List.of(), "fr", Sex.F, AgeBucket.AGE_26_35, Persona.MERE_FAMILLE, null);
+        double unknownLow = scoreEngine.compute(
+                200, List.of(), "fr", Sex.NA, AgeBucket.NA, Persona.NA, null);
+        double nonMember = scoreEngine.compute(
+                200, List.of(), "fr", Sex.F, AgeBucket.AGE_26_35, Persona.MERE_FAMILLE, false);
+        assertThat(unknownHigh).isGreaterThan(unknownLow);
+        assertThat(unknownHigh).isGreaterThan(nonMember);
+    }
+
+    @Test
+    void tontineMember_alsoModulatesScore() {
+        double member = scoreEngine.compute(
+                200, List.of(), "fr", Sex.F, AgeBucket.AGE_26_35, Persona.MERE_FAMILLE, true);
+        double nonMember = scoreEngine.compute(
+                200, List.of(), "fr", Sex.F, AgeBucket.AGE_26_35, Persona.MERE_FAMILLE, false);
+        assertThat(member).isGreaterThan(nonMember);
+    }
+
+    @Test
     void hybrid_alphaZero_equalsRules() {
         props.setBlendAlpha(0.0);
         IncentiveRequest req = baseReq();
@@ -182,6 +214,43 @@ class ScoreEngineTest {
 
         assertThat(payday.mlScore()).isGreaterThan(tontine.mlScore());
         assertThat(payday.finalScore()).isGreaterThan(tontine.finalScore());
+    }
+
+    @Test
+    void multiEvent_paydayPlusTontine_usesBalancedCalendar() {
+        double paydayOnly = scoreEngine.compute(200, List.of(ctx("PAYDAY", "URGENT")), "fr");
+        double tontineOnly = scoreEngine.compute(200, List.of(ctx("TONTINE", "NEUTRAL")), "fr");
+        double both = scoreEngine.compute(200,
+                List.of(ctx("PAYDAY", "URGENT"), ctx("TONTINE", "NEUTRAL")), "fr");
+        assertThat(both).isLessThan(paydayOnly);
+        assertThat(both).isGreaterThan(tontineOnly);
+    }
+
+    @Test
+    void lifecycleDormant_boostsScore_overRegular() {
+        double dormant = scoreEngine.compute(200, List.of(), "fr", Sex.NA, AgeBucket.NA, Persona.NA, null,
+                LifecycleSegment.DORMANT, null);
+        double regular = scoreEngine.compute(200, List.of(), "fr", Sex.NA, AgeBucket.NA, Persona.NA, null,
+                LifecycleSegment.REGULAR, null);
+        assertThat(dormant).isGreaterThan(regular);
+    }
+
+    @Test
+    void redeemUrgency_boostsInactiveClientsWithBalance() {
+        double urgent = scoreEngine.compute(200, List.of(), "fr", Sex.NA, AgeBucket.NA, Persona.NA, null,
+                null, 300);
+        double fresh = scoreEngine.compute(200, List.of(), "fr", Sex.NA, AgeBucket.NA, Persona.NA, null,
+                null, 10);
+        assertThat(urgent).isGreaterThan(fresh);
+    }
+
+    @Test
+    void crossSector_boostsSlightly() {
+        double same = scoreEngine.compute(200, List.of(), "fr", Sex.NA, AgeBucket.NA, Persona.NA, null,
+                null, null, Sector.RETAIL, Sector.RETAIL);
+        double cross = scoreEngine.compute(200, List.of(), "fr", Sex.NA, AgeBucket.NA, Persona.NA, null,
+                null, null, Sector.BANKING, Sector.HEALTH);
+        assertThat(cross).isGreaterThan(same);
     }
 
     private IncentiveRequest baseReq() {

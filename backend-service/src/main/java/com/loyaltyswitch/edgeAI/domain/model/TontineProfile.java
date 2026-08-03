@@ -3,6 +3,8 @@ package com.loyaltyswitch.edgeAI.domain.model;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -20,9 +22,11 @@ public class TontineProfile {
     @Column(name = "tontine_member", nullable = false)
     private boolean tontineMember;
 
+    @JdbcTypeCode(SqlTypes.SMALLINT)
     @Column(name = "tontine_dow")
     private Integer tontineDow;
 
+    @JdbcTypeCode(SqlTypes.SMALLINT)
     @Column(name = "days_to_next_tontine")
     private Integer daysToNextTontine;
 

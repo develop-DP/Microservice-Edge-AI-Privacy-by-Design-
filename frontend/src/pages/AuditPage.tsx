@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   clearAuditLog,
   exportAuditJson,
@@ -46,7 +47,16 @@ function kindBadgeTone(kind: AuditKind): string {
   }
 }
 
+function fmtJson(obj: unknown): string {
+  try {
+    return JSON.stringify(obj, null, 2)
+  } catch {
+    return String(obj)
+  }
+}
+
 export default function AuditPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
   const [filter, setFilter] = useState<AuditKind | 'all'>('all')
   const [search, setSearch] = useState('')
   const [sortDesc, setSortDesc] = useState(true)
@@ -54,6 +64,7 @@ export default function AuditPage() {
   const [importOpen, setImportOpen] = useState(false)
   const [importMsg, setImportMsg] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
+  const [detailEntry, setDetailEntry] = useState<ReturnType<typeof listAuditEntries>[number] | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const toast = useToast()
 
@@ -61,6 +72,20 @@ export default function AuditPage() {
     void tick
     return listAuditEntries()
   }, [tick])
+
+  // Ouvrir le détail d'une entrée depuis query param ?entry=<id>
+  useEffect(() => {
+    const entryId = searchParams.get('entry')
+    if (entryId) {
+      const found = listAuditEntries().find(e => e.id === entryId)
+      if (found) setDetailEntry(found)
+      // Retirer le param pour éviter de le garder après fermeture
+      setSearchParams(prev => {
+        prev.delete('entry')
+        return prev
+      }, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   const counts = useMemo(() => {
     const map: Record<string, number> = { all: allEntries.length }
@@ -93,9 +118,9 @@ export default function AuditPage() {
   }
 
   function handleClear() {
-    if (!confirm('Effacer le journal de session ?')) return
+    if (!confirm("Effacer le journal d'audit local ?")) return
     clearAuditLog()
-    toast('Journal de session effacé', 'info')
+    toast('Journal local effacé', 'info')
     refresh()
   }
 
@@ -147,8 +172,8 @@ export default function AuditPage() {
           <p className="page-eyebrow">Preuve &amp; système</p>
           <h1>Journaux &amp; Audit</h1>
           <p className="page-subtitle">
-            Journal local de session (Zero-PII) — UUID tronqués, scores, latences, checks
-            guardrail
+            Journal local persistant (localStorage, rétention 30 jours) — Zero-PII : UUID
+            tronqués, scores, latences, checks guardrail.
           </p>
         </div>
         <div className="dash-home-tools">
@@ -208,9 +233,6 @@ export default function AuditPage() {
             <IconSort size={15} />
             {sortDesc ? 'Plus récents' : 'Plus anciens'}
           </button>
-          <button type="button" className="btn btn-ghost" onClick={refresh}>
-            Rafraîchir
-          </button>
         </div>
 
         <div className="filter-chips" role="group" aria-label="Filtrer par type">
@@ -233,9 +255,14 @@ export default function AuditPage() {
             </span>
             <p>
               {allEntries.length === 0
-                ? 'Aucune entrée — générez une incitation, chattez, interrogez le RAG, lancez un benchmark ou testez un guardrail'
+                ? 'Aucune entrée pour cette session'
                 : 'Aucune entrée ne correspond à la recherche ou au filtre'}
             </p>
+            {allEntries.length === 0 && (
+              <p className="empty-hint">
+                Les actions Incitations, Chat, RAG, Benchmark et Guardrails alimentent ce journal.
+              </p>
+            )}
             {allEntries.length > 0 && (
               <button
                 type="button"
@@ -251,26 +278,43 @@ export default function AuditPage() {
           </div>
         ) : (
           <>
-            <ul className="pastel-list" style={{ gap: '0.65rem' }}>
-              {pager.pageItems.map(e => (
-              <li key={e.id} className="item-card" style={{ padding: '0.85rem 1rem' }}>
-                <div className="item-card-main">
-                  <div className="item-card-title" style={{ fontSize: '0.92rem' }}>
-                    {e.summary}
-                    <span className={`status-badge status-badge--${kindBadgeTone(e.kind)}`}>
-                      {KINDS.find(k => k.id === e.kind)?.label ?? e.kind}
-                    </span>
-                  </div>
-                  <div className="item-card-meta">
-                    <span>{new Date(e.at).toLocaleString()}</span>
-                  </div>
-                  {e.detail && (
-                    <code className="delivery-tracking">{JSON.stringify(e.detail)}</code>
-                  )}
-                </div>
-              </li>
-              ))}
-            </ul>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Horodatage</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Résumé</th>
+                    <th scope="col" style={{ textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pager.pageItems.map(e => (
+                    <tr key={e.id}>
+                      <td className="data-table-mono">
+                        {new Date(e.at).toLocaleString()}
+                      </td>
+                      <td>
+                        <span className={`status-badge status-badge--${kindBadgeTone(e.kind)}`}>
+                          {KINDS.find(k => k.id === e.kind)?.label ?? e.kind}
+                        </span>
+                      </td>
+                      <td className="data-table-primary">{e.summary}</td>
+                      <td style={{ textAlign: 'right' }}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs"
+                          onClick={() => setDetailEntry(e)}
+                          title="Voir le détail complet"
+                        >
+                          Détail
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <Pagination
               page={pager.page}
               pageCount={pager.pageCount}
@@ -290,6 +334,64 @@ export default function AuditPage() {
         )}
       </section>
 
+      {/* Modal détail d'une entrée */}
+      <Modal
+        open={detailEntry !== null}
+        title="Détail de l'entrée"
+        onClose={() => setDetailEntry(null)}
+        footer={
+          <button type="button" className="btn btn-ghost" onClick={() => setDetailEntry(null)}>
+            Fermer
+          </button>
+        }
+      >
+        {detailEntry && (
+          <div className="audit-detail">
+            <div className="metric-row">
+              <span className="metric-label">Type</span>
+              <span className={`status-badge status-badge--${kindBadgeTone(detailEntry.kind)}`}>
+                {KINDS.find(k => k.id === detailEntry.kind)?.label ?? detailEntry.kind}
+              </span>
+            </div>
+            <div className="metric-row">
+              <span className="metric-label">Horodatage</span>
+              <span className="metric-value data-table-mono">{new Date(detailEntry.at).toLocaleString('fr-FR')}</span>
+            </div>
+            <div className="metric-row">
+              <span className="metric-label">Résumé</span>
+              <span className="metric-value">{detailEntry.summary}</span>
+            </div>
+            <div className="metric-row">
+              <span className="metric-label">ID</span>
+              <code className="metric-value" style={{ fontSize: '0.78rem' }}>{detailEntry.id}</code>
+            </div>
+            {detailEntry.detail ? (
+              <div className="field" style={{ marginTop: '0.75rem' }}>
+                <span className="metric-label" style={{ display: 'block', marginBottom: '0.4rem' }}>Données</span>
+                <pre
+                  className="data-table-code"
+                  style={{
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                    background: 'var(--surface-2)',
+                    padding: '0.75rem',
+                    borderRadius: '8px',
+                    fontSize: '0.78rem',
+                    maxHeight: '320px',
+                    overflow: 'auto',
+                  }}
+                >
+                  {fmtJson(detailEntry.detail)}
+                </pre>
+              </div>
+            ) : (
+              <p className="empty-hint" style={{ marginTop: '0.75rem' }}>Aucune donnée additionnelle.</p>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Modal import */}
       <Modal
         open={importOpen}
         title="Importer un journal d'audit"

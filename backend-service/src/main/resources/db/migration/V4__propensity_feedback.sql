@@ -7,7 +7,7 @@ CREATE TABLE tontine_profile (
     days_to_next_tontine SMALLINT CHECK (days_to_next_tontine IS NULL OR (days_to_next_tontine BETWEEN 0 AND 14)),
     tontine_phase        VARCHAR(20),
     tontine_freq         VARCHAR(20),
-    updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at           TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE incentive_outcome (
@@ -18,7 +18,7 @@ CREATE TABLE incentive_outcome (
     ml_score      DOUBLE PRECISION,
     final_score   DOUBLE PRECISION NOT NULL,
     label         VARCHAR(20),
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_incentive_outcome_created ON incentive_outcome (created_at DESC);

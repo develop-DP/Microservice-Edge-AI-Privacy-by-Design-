@@ -95,6 +95,103 @@ def guideline_for(language_code: str | None) -> str:
     return _LANG_GUIDELINES[lang]
 
 
+def dynamic_style_guideline(
+    language_code: str | None,
+    age_bucket: str | None = None,
+    persona: str | None = None,
+    event_type: str | None = None,
+    lifecycle: str | None = None,
+    reward: str | None = None,
+) -> str:
+    """Génère une consigne de style affinée selon âge, persona, événements, lifecycle, reward.
+
+    Registres:
+      - JEUNE_URBAIN / AGE_18_25 → dynamique & complice
+      - MERE_FAMILLE / COMMERCANT → chaleureux / business
+      - AGE_50_PLUS / SALARIE → respectueux institutionnel
+      - Multi-événements PAYDAY_TONTINE → équilibre cotisation + paie
+      - DORMANT / AT_RISK → réengagement sans pression agressive
+    """
+    base = guideline_for(language_code)
+    tone_hints: list[str] = []
+
+    p = (persona or "").upper()
+    age = (age_bucket or "").upper().replace("-", "_").replace("+", "_PLUS")
+    if not age.startswith("AGE_") and age in ("18_25", "26_35", "36_50", "50_PLUS"):
+        age = f"AGE_{age}"
+    age_alias = {
+        "18-25": "AGE_18_25",
+        "26-35": "AGE_26_35",
+        "36-50": "AGE_36_50",
+        "50+": "AGE_50_PLUS",
+    }
+    age = age_alias.get((age_bucket or "").strip(), age)
+
+    ev = (event_type or "").upper()
+    life = (lifecycle or "").upper()
+    rew = (reward or "").upper()
+
+    if p == "JEUNE_URBAIN" or age == "AGE_18_25":
+        tone_hints.append(
+            "Ton dynamique, jeune et complice (bons plans, rapidité). "
+            "Si langue vernacular: Camfranglais / Français urbain soft."
+        )
+    elif p in ("MERE_FAMILLE", "COMMERCANT") or age in ("AGE_26_35", "AGE_36_50"):
+        if p == "COMMERCANT":
+            tone_hints.append(
+                "Ton pragmatique, orienté business, avantage immédiat et roulement / tontine."
+            )
+        else:
+            tone_hints.append(
+                "Ton chaleureux, prévenant, valorisant économies du foyer et opportunités tontine/marché."
+            )
+    elif p == "SALARIE" or age == "AGE_50_PLUS":
+        tone_hints.append("Ton courtois, respectueux, clair et institutionnel.")
+
+    if "FUNERAL" in ev or "DEUIL" in ev:
+        tone_hints.append(
+            "Ton complice, bienveillant avec clins d'œil socioculturels pertinents (ex: 'Avant d'aller au deuil, pensez au sac de riz/boissons 😊'). Proposer l'offre utile et gagnant-gagnant."
+        )
+    elif "PAYDAY_TONTINE" in ev or ("PAYDAY" in ev and "TONTINE" in ev):
+        tone_hints.append(
+            "Rappeler intelligemment la paie et la tontine : sécuriser les réserves du mois (riz, huile, pass) avant que l'argent ne s'envole 🚀."
+        )
+    elif "TONTINE" in ev:
+        tone_hints.append(
+            "Célébrer le tour de tontine ou anticiper la cotisation : esprit d'entraide, solidarité et investissement malin."
+        )
+    elif "PAYDAY" in ev:
+        tone_hints.append("Rappeler l'entrée d'argent (paie) avec un message enthousiaste : faire le plein de provisions avec les points privilèges.")
+    elif "MARKET_DAY" in ev:
+        tone_hints.append("Ton direct, complice et axé achats malins du marché (bonnes affaires immédiates).")
+    elif "FESTIVAL" in ev:
+        tone_hints.append("Ton festif, chaleureux, célébration partagée.")
+
+    if life == "DORMANT":
+        tone_hints.append("Réengagement doux : 'on vous a manqué', sans culpabiliser.")
+    elif life == "AT_RISK":
+        tone_hints.append("Urgence douce sur l'expiration / l'opportunité, jamais agressive.")
+    elif life == "VIP":
+        tone_hints.append("Valoriser le statut privilégié et l'exclusivité.")
+    elif life == "NEW":
+        tone_hints.append("Accueil onboarding clair et encourageant.")
+
+    if rew == "CASHBACK":
+        tone_hints.append("Verbe d'action: cashback / remboursement.")
+    elif rew == "VOUCHER":
+        tone_hints.append("Verbe d'action: bon / voucher à échanger.")
+    elif rew == "DISCOUNT":
+        tone_hints.append("Verbe d'action: réduction immédiate.")
+    elif rew == "POINTS":
+        tone_hints.append("Verbe d'action: cumul / multiplication de points.")
+
+    if not tone_hints:
+        return base
+
+    return f"{base} Tone & Posture : {' '.join(tone_hints)}"
+
+
+
 def contains_vulgarity(text: str | None) -> bool:
     if not text or not text.strip():
         return False
@@ -129,6 +226,8 @@ def glossary_rag_chunks() -> list[dict]:
         return chunks
 
     for note in data.get("style_notes") or []:
+        if contains_vulgarity(note):
+            continue
         chunks.append(
             {
                 "text": note,
@@ -140,23 +239,27 @@ def glossary_rag_chunks() -> list[dict]:
 
     distinction = data.get("distinction") or {}
     if distinction.get("camfranglais"):
-        chunks.append(
-            {
-                "text": f"Distinction: {distinction['camfranglais']}",
-                "sector": "*",
-                "kind": "style",
-                "language": "camfranglais",
-            }
-        )
+        t = f"Distinction: {distinction['camfranglais']}"
+        if not contains_vulgarity(t):
+            chunks.append(
+                {
+                    "text": t,
+                    "sector": "*",
+                    "kind": "style",
+                    "language": "camfranglais",
+                }
+            )
     if distinction.get("pidgin"):
-        chunks.append(
-            {
-                "text": f"Distinction: {distinction['pidgin']}",
-                "sector": "*",
-                "kind": "style",
-                "language": "pidgin",
-            }
-        )
+        t = f"Distinction: {distinction['pidgin']}"
+        if not contains_vulgarity(t):
+            chunks.append(
+                {
+                    "text": t,
+                    "sector": "*",
+                    "kind": "style",
+                    "language": "pidgin",
+                }
+            )
 
     for entry in data.get("entries") or []:
         if not entry.get("sms_safe", True):

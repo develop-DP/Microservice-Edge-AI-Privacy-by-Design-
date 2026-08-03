@@ -1,11 +1,16 @@
 package com.loyaltyswitch.edgeAI.api;
 
 import com.loyaltyswitch.edgeAI.api.dto.ScoringConfigResponse;
+import com.loyaltyswitch.edgeAI.api.dto.ScoringConfigUpdateRequest;
 import com.loyaltyswitch.edgeAI.config.PropensityProperties;
 import com.loyaltyswitch.edgeAI.service.ScoreEngine;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -54,5 +59,19 @@ public class ScoringConfigController {
                 propensityProperties.getBlendAlpha(),
                 "SI = (1−α)·règles_ethno + α·propension_ML ; règles = min(1, (0.4·points + 0.3·calendrier + 0.3·liquidité) × boost × mod_âge × mod_sexe)"
         );
+    }
+
+    @PutMapping("/scoring")
+    @Operation(summary = "Met à jour blendAlpha (0..1)")
+    public ScoringConfigResponse updateScoring(@Valid @RequestBody ScoringConfigUpdateRequest request) {
+        propensityProperties.setBlendAlpha(request.blendAlpha());
+        return scoring();
+    }
+
+    @PatchMapping("/scoring")
+    @Operation(summary = "Patch blendAlpha (0..1)")
+    public ScoringConfigResponse patchScoring(@Valid @RequestBody ScoringConfigUpdateRequest request) {
+        propensityProperties.setBlendAlpha(request.blendAlpha());
+        return scoring();
     }
 }

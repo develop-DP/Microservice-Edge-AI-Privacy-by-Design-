@@ -2,10 +2,13 @@ package com.loyaltyswitch.edgeAI.service;
 
 import com.loyaltyswitch.edgeAI.api.dto.BenchmarkReport;
 import com.loyaltyswitch.edgeAI.api.dto.IncentiveRequest;
+import com.loyaltyswitch.edgeAI.config.BenchmarkProperties;
 import com.loyaltyswitch.edgeAI.domain.model.Sector;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 @Slf4j
@@ -21,42 +25,55 @@ import java.util.regex.Pattern;
 public class BenchmarkService {
 
     private final IncentiveOrchestrator orchestrator;
+    private final BenchmarkProperties benchmarkProperties;
+    private final AtomicInteger activeRuns = new AtomicInteger(0);
 
     // Aligné sur guardrail.pii-pattern / ai-service guardrails.py
     private static final Pattern PII_AUDIT = Pattern.compile(
             "(\\b\\d{9}\\b|\\b[A-Z][a-z]+\\s[A-Z][a-z]+\\b|\\+237\\d{9}\\b|\\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}\\b)");
 
     public BenchmarkReport run(int totalRequests, int concurrency) throws InterruptedException {
-        ExecutorService pool = Executors.newFixedThreadPool(concurrency);
-        List<Long> latencies = Collections.synchronizedList(new ArrayList<>());
-        java.util.concurrent.atomic.AtomicInteger piiLeaks    = new java.util.concurrent.atomic.AtomicInteger();
-        java.util.concurrent.atomic.AtomicInteger fallbacks   = new java.util.concurrent.atomic.AtomicInteger();
-
-        List<Callable<Void>> tasks = new ArrayList<>();
-        for (int i = 0; i < totalRequests; i++) {
-            tasks.add(() -> {
-                IncentiveRequest req = buildSampleRequest();
-                long t0 = System.currentTimeMillis();
-                var response = orchestrator.process(req);
-                latencies.add(System.currentTimeMillis() - t0);
-
-                if (PII_AUDIT.matcher(response.getMessageTemplate()).find()) {
-                    piiLeaks.incrementAndGet();
-                    log.error("PII LEAK DETECTED: {}", response.getMessageTemplate());
-                }
-                if (response.getMessageTemplate().contains("Profitez-en!")) {
-                    fallbacks.incrementAndGet();
-                }
-                return null;
-            });
+        int maxActiveRuns = benchmarkProperties.getMaxActiveRuns();
+        int running = activeRuns.incrementAndGet();
+        if (running > maxActiveRuns) {
+            activeRuns.decrementAndGet();
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Another benchmark run is already in progress");
         }
+        try {
+            ExecutorService pool = Executors.newFixedThreadPool(concurrency);
+            List<Long> latencies = Collections.synchronizedList(new ArrayList<>());
+            java.util.concurrent.atomic.AtomicInteger piiLeaks = new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.atomic.AtomicInteger fallbacks = new java.util.concurrent.atomic.AtomicInteger();
 
-        long wallStart = System.currentTimeMillis();
-        pool.invokeAll(tasks);
-        long wallMs = System.currentTimeMillis() - wallStart;
-        pool.shutdown();
+            List<Callable<Void>> tasks = new ArrayList<>();
+            for (int i = 0; i < totalRequests; i++) {
+                tasks.add(() -> {
+                    IncentiveRequest req = buildSampleRequest();
+                    long t0 = System.currentTimeMillis();
+                    var response = orchestrator.process(req);
+                    latencies.add(System.currentTimeMillis() - t0);
 
-        return buildReport(latencies, totalRequests, wallMs, piiLeaks.get(), fallbacks.get());
+                    if (PII_AUDIT.matcher(response.getMessageTemplate()).find()) {
+                        piiLeaks.incrementAndGet();
+                        log.error("PII LEAK DETECTED: {}", response.getMessageTemplate());
+                    }
+                    if (response.getMessageTemplate().contains("Profitez-en!")) {
+                        fallbacks.incrementAndGet();
+                    }
+                    return null;
+                });
+            }
+
+            long wallStart = System.currentTimeMillis();
+            pool.invokeAll(tasks);
+            long wallMs = System.currentTimeMillis() - wallStart;
+            pool.shutdown();
+
+            return buildReport(latencies, totalRequests, wallMs, piiLeaks.get(), fallbacks.get());
+        } finally {
+            activeRuns.decrementAndGet();
+        }
     }
 
     private BenchmarkReport buildReport(List<Long> latencies, int total, long wallMs,

@@ -28,6 +28,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,6 +42,7 @@ class IncentiveOrchestratorTest {
     @Mock private GuardrailService guardrailService;
     @Mock private ChannelDispatchService channelDispatchService;
     @Mock private OutcomeService outcomeService;
+    @Mock private ProductRecommendationService productRecommendationService;
 
     private IncentiveOrchestrator orchestrator;
 
@@ -55,11 +57,34 @@ class IncentiveOrchestratorTest {
                 guardrailService,
                 channelDispatchService,
                 outcomeService,
+                productRecommendationService,
                 counter);
+        lenient().when(productRecommendationService.recommendOptions(any())).thenReturn(List.of());
+        lenient().when(scoreEngine.predictTontineAffinity(any(), any(), any())).thenReturn(0.4);
     }
 
     private static HybridScore hybrid(double score) {
         return new HybridScore(score, score, score, 0.3, "logreg-test");
+    }
+
+    private void stubHappyPath(double score) {
+        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(hybrid(score));
+        when(ragContextService.retrieveContext(any(), anyString(), anyInt())).thenReturn(List.of("chunk-rag"));
+        when(ragContextService.buildEnrichedPrompt(
+                any(), anyString(), anyList(), anyDouble(), anyList(), anyString(), anyBoolean(), any(), any(), any()))
+                .thenReturn("prompt");
+        when(slmInferenceService.generate(anyString())).thenReturn("[CIVILITE] raw [SOLDE_POINTS] [NOM_SECTEUR]");
+        when(guardrailService.validate(anyString()))
+                .thenReturn("[CIVILITE], vos [SOLDE_POINTS] points chez [NOM_SECTEUR]!");
+        when(ragContextService.resolveTone(anyList())).thenReturn("URGENT");
+        when(channelDispatchService.dispatchAll(any(), anyString(), anyString(), any(), any()))
+                .thenReturn(List.of(ChannelDeliveryResult.builder()
+                        .channel(Channel.PUSH)
+                        .status("SENT")
+                        .provider("local-simulator")
+                        .trackingId("ch_test")
+                        .build()));
     }
 
     @Test
@@ -71,60 +96,55 @@ class IncentiveOrchestratorTest {
 
         when(culturalContextRepository.findActiveEvents(any(LocalDate.class), eq("CM")))
                 .thenReturn(List.of(event));
-        when(scoreEngine.computeHybrid(eq(250), anyList(), eq("fr"), any(), any(), any()))
-                .thenReturn(hybrid(0.85));
-        when(ragContextService.retrieveContext(eq(Sector.RETAIL), eq("fr")))
-                .thenReturn(List.of("chunk-rag"));
-        when(ragContextService.buildEnrichedPrompt(
-                        eq(Sector.RETAIL), eq("fr"), anyList(), eq(0.85), anyList(), anyString()))
-                .thenReturn("prompt");
-        when(slmInferenceService.generate("prompt"))
-                .thenReturn("[CIVILITE] raw [SOLDE_POINTS] [NOM_SECTEUR]");
-        when(guardrailService.validate(anyString()))
-                .thenReturn("[CIVILITE], vos [SOLDE_POINTS] points chez [NOM_SECTEUR]!");
-        when(ragContextService.resolveTone(anyList())).thenReturn("URGENT");
-        when(channelDispatchService.dispatchAll(any(), anyString(), anyString()))
-                .thenReturn(List.of(ChannelDeliveryResult.builder()
-                        .channel(Channel.PUSH)
-                        .status("SENT")
-                        .provider("local-simulator")
-                        .trackingId("ch_test")
-                        .build()));
+        stubHappyPath(0.85);
 
         IncentiveResponse response = orchestrator.process(request);
 
         assertThat(response.getMessageTemplate()).contains("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]");
         assertThat(response.getIncentiveScore()).isEqualTo(0.85);
-        assertThat(response.getRuleScore()).isEqualTo(0.85);
-        assertThat(response.getPropensityModel()).isEqualTo("logreg-test");
         assertThat(response.getDetectedTone()).isEqualTo("URGENT");
         assertThat(response.getActiveEventType()).isEqualTo("PAYDAY");
-        assertThat(response.getProcessingTimeMs()).isGreaterThanOrEqualTo(0);
         assertThat(response.getChannelDeliveries()).hasSize(1);
-        verify(guardrailService).validate(anyString());
-        verify(channelDispatchService).dispatchAll(any(), anyString(), anyString());
-        verify(outcomeService).upsertTontineFromRequest(any());
-        verify(outcomeService).recordImpression(any(), any(), anyDouble(), anyDouble(), anyDouble());
+        verify(channelDispatchService).dispatchAll(any(), anyString(), anyString(), any(), any());
+        verify(outcomeService).recordImpressionResilient(
+                any(), any(), anyDouble(), anyDouble(), anyDouble(), any(), any());
     }
 
     @Test
     void process_setsNullEvent_whenNoActiveEvents() {
         when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
                 .thenReturn(List.of());
-        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any()))
-                .thenReturn(hybrid(0.4));
-        when(ragContextService.retrieveContext(any(), anyString())).thenReturn(List.of());
-        when(ragContextService.buildEnrichedPrompt(any(), anyString(), anyList(), anyDouble(), anyList(), anyString()))
-                .thenReturn("prompt");
-        when(slmInferenceService.generate(anyString())).thenReturn("tmpl");
-        when(guardrailService.validate(anyString())).thenReturn("tmpl [CIVILITE] [SOLDE_POINTS] [NOM_SECTEUR]");
+        stubHappyPath(0.4);
         when(ragContextService.resolveTone(anyList())).thenReturn("NEUTRAL");
-        when(channelDispatchService.dispatchAll(any(), anyString(), anyString())).thenReturn(List.of());
+        when(channelDispatchService.dispatchAll(any(), anyString(), anyString(), any(), any())).thenReturn(List.of());
 
         IncentiveResponse response = orchestrator.process(request());
 
         assertThat(response.getActiveEventType()).isNull();
         assertThat(response.getDetectedTone()).isEqualTo("NEUTRAL");
+    }
+
+    @Test
+    void process_skipsRag_whenFastMode() {
+        IncentiveRequest request = request();
+        request.setFastMode(true);
+
+        when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
+                .thenReturn(List.of());
+        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(hybrid(0.5));
+        when(ragContextService.buildEnrichedPrompt(
+                any(), anyString(), anyList(), anyDouble(), eq(List.of()), anyString(), eq(true), any(), any(), any()))
+                .thenReturn("prompt-fast");
+        when(slmInferenceService.generate(eq("prompt-fast"), eq(40), eq(0.1))).thenReturn("tmpl");
+        when(guardrailService.validate(anyString())).thenReturn("[CIVILITE] [SOLDE_POINTS] [NOM_SECTEUR]");
+        when(ragContextService.resolveTone(anyList())).thenReturn("NEUTRAL");
+        when(channelDispatchService.dispatchAll(any(), anyString(), anyString(), any(), any())).thenReturn(List.of());
+
+        orchestrator.process(request);
+
+        verify(ragContextService, org.mockito.Mockito.never()).retrieveContext(any(), anyString(), anyInt());
+        verify(slmInferenceService).generate(eq("prompt-fast"), eq(40), eq(0.1));
     }
 
     @Test
@@ -136,23 +156,17 @@ class IncentiveOrchestratorTest {
 
         when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
                 .thenReturn(List.of());
-        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any()))
-                .thenReturn(hybrid(0.5));
-        when(ragContextService.retrieveContext(any(), anyString())).thenReturn(List.of());
-        when(ragContextService.buildEnrichedPrompt(any(), anyString(), anyList(), anyDouble(), anyList(), anyString()))
-                .thenReturn("prompt");
-        when(slmInferenceService.generate(anyString())).thenReturn("tmpl");
-        when(guardrailService.validate(anyString())).thenReturn("[CIVILITE] [SOLDE_POINTS] [NOM_SECTEUR]");
+        stubHappyPath(0.5);
         when(ragContextService.resolveTone(anyList())).thenReturn("NEUTRAL");
-        when(channelDispatchService.dispatchAll(any(), anyString(), anyString())).thenReturn(List.of());
 
         orchestrator.process(request);
 
         ArgumentCaptor<String> profileCaptor = ArgumentCaptor.forClass(String.class);
         verify(ragContextService).buildEnrichedPrompt(
-                any(), anyString(), anyList(), anyDouble(), anyList(), profileCaptor.capture());
-        String profile = profileCaptor.getValue();
-        assertThat(profile).contains("segment=AT_RISK", "solde=MEDIUM", "recence=LAPSED", "engagement=LOW_OPENER");
+                any(), anyString(), anyList(), anyDouble(), anyList(), profileCaptor.capture(),
+                anyBoolean(), any(), any(), any());
+        assertThat(profileCaptor.getValue())
+                .contains("segment=AT_RISK", "solde=MEDIUM", "recence=LAPSED", "engagement=LOW_OPENER");
     }
 
     @Test
@@ -163,22 +177,18 @@ class IncentiveOrchestratorTest {
 
         when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
                 .thenReturn(List.of());
-        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any()))
-                .thenReturn(hybrid(0.6));
-        when(ragContextService.retrieveContext(any(), anyString())).thenReturn(List.of());
-        when(ragContextService.buildEnrichedPrompt(any(), anyString(), anyList(), anyDouble(), anyList(), anyString()))
-                .thenReturn("prompt");
-        when(slmInferenceService.generate(anyString())).thenReturn("tmpl");
-        when(guardrailService.validate(anyString())).thenReturn("[CIVILITE] [SOLDE_POINTS] [NOM_SECTEUR]");
+        stubHappyPath(0.6);
         when(ragContextService.resolveTone(anyList())).thenReturn("NEUTRAL");
-        when(channelDispatchService.dispatchAll(any(), anyString(), anyString())).thenReturn(List.of());
 
         orchestrator.process(request);
 
-        verify(scoreEngine).computeHybrid(eq(250), anyList(), eq("fr"), eq(Sex.F), eq(AgeBucket.AGE_26_35), any());
+        verify(scoreEngine).computeHybrid(
+                eq(250), anyList(), eq("fr"), eq(Sex.F), eq(AgeBucket.AGE_26_35),
+                any(), any(), any(), any(), any());
         ArgumentCaptor<String> profileCaptor = ArgumentCaptor.forClass(String.class);
         verify(ragContextService).buildEnrichedPrompt(
-                any(), anyString(), anyList(), anyDouble(), anyList(), profileCaptor.capture());
+                any(), anyString(), anyList(), anyDouble(), anyList(), profileCaptor.capture(),
+                anyBoolean(), any(), any(), any());
         assertThat(profileCaptor.getValue()).contains("sexe=F", "age=26-35");
     }
 

@@ -46,6 +46,11 @@ FEATURE_ORDER = [
     "avail_any", "avail_business", "avail_evening",
     "device_feature", "device_smart",
     "days_since_redeem_norm",
+    "sex_female_x_tontine",
+    "sex_female_x_mere_famille",
+    "age_26_35_x_mere_famille",
+    "age_36_50_x_commercant",
+    "age_18_25_x_jeune_urbain",
 ]
 
 
@@ -69,6 +74,10 @@ def to_vector(row: dict) -> list[float]:
     avail = row.get("availability_window")
     device = row.get("device_type") or "NA"
     redeem = row.get("days_since_last_redeem")
+    female = sex == "F"
+    mere = persona == "MERE_FAMILLE"
+    commercant = persona == "COMMERCANT"
+    jeune = persona == "JEUNE_URBAIN"
     return [
         float(row.get("points_norm", 0.5)),
         1.0 if ev == "PAYDAY" else 0.0,
@@ -120,6 +129,11 @@ def to_vector(row: dict) -> list[float]:
         1.0 if device == "FEATURE_PHONE" else 0.0,
         1.0 if device == "SMARTPHONE" else 0.0,
         0.5 if redeem is None else min(1.0, max(0.0, float(redeem) / 365.0)),
+        1.0 if female and member else 0.0,
+        1.0 if female and mere else 0.0,
+        1.0 if age == "AGE_26_35" and mere else 0.0,
+        1.0 if age == "AGE_36_50" and commercant else 0.0,
+        1.0 if age == "AGE_18_25" and jeune else 0.0,
     ]
 
 
@@ -161,6 +175,13 @@ def ethno_label_prob(row: dict, rng: random.Random) -> float:
     redeem = row.get("days_since_last_redeem")
     if redeem is not None and int(redeem) > 180:
         p -= 0.08
+    # Interactions socio-démographiques (alignées FEATURE_ORDER append-only)
+    if row.get("sex") == "F" and row.get("persona") == "MERE_FAMILLE":
+        p += 0.06
+    if row.get("sex") == "F" and row.get("tontine_member"):
+        p += 0.04
+    if row.get("age_bucket") == "AGE_26_35" and row.get("persona") == "MERE_FAMILLE":
+        p += 0.04
     p = min(0.95, max(0.05, p))
     return p
 

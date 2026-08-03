@@ -77,7 +77,14 @@ public final class UserProfileDescriptor {
             if (request.getTontineFreq() != null) {
                 t.append(",freq=").append(request.getTontineFreq().name());
             }
+            if (request.getTontineDow() != null) {
+                t.append(",dow=").append(dowLabel(request.getTontineDow()));
+            }
             parts.add(t.toString());
+        } else if (request.getTontineDow() != null && request.getDaysToNextTontine() != null) {
+            // Jour de cotisation connu sans membership flag explicite
+            parts.add("tontine_dow=" + dowLabel(request.getTontineDow())
+                    + ",j=" + request.getDaysToNextTontine());
         }
 
         // Signaux étendus Zero-PII (Privacy-by-Design)
@@ -107,8 +114,53 @@ public final class UserProfileDescriptor {
             parts.add("redeem_j=" + request.getDaysSinceLastRedeem());
         }
 
+        if (request.getSourceSector() != null && request.getTargetSector() != null
+                && request.getSourceSector() != request.getTargetSector()) {
+            parts.add("cross=" + request.getSourceSector().name() + "->" + request.getTargetSector().name());
+        }
+
         return String.join(", ", parts);
     }
+
+    /** 0=lundi … 6=dimanche — étiquette courte Zero-PII pour le SLM. */
+    static String dowLabel(int dow) {
+        return switch (Math.floorMod(dow, 7)) {
+            case 0 -> "LUN";
+            case 1 -> "MAR";
+            case 2 -> "MER";
+            case 3 -> "JEU";
+            case 4 -> "VEN";
+            case 5 -> "SAM";
+            default -> "DIM";
+        };
+    }
+
+    public static String describe(IncentiveRequest request, List<String> recommendedOptions) {
+        return describe(request, recommendedOptions, null);
+    }
+
+    /**
+     * @param tontineAffinity score [0,1] du sous-modèle tontine ; si membre non renseigné,
+     *                        expose un bucket affinite (HIGH/MED/LOW) Zero-PII pour le SLM.
+     */
+    public static String describe(IncentiveRequest request, List<String> recommendedOptions,
+                                  Double tontineAffinity) {
+        String base = describe(request);
+        List<String> extras = new ArrayList<>();
+        if (request != null && request.getTontineMember() == null && tontineAffinity != null) {
+            String bucket = tontineAffinity >= 0.7 ? "HIGH" : (tontineAffinity >= 0.45 ? "MED" : "LOW");
+            extras.add("tontine_affinite=" + bucket);
+        }
+        if (recommendedOptions != null && !recommendedOptions.isEmpty()) {
+            extras.add("options_recommandees=[" + String.join(" | ", recommendedOptions) + "]");
+        }
+        if (extras.isEmpty()) {
+            return base;
+        }
+        String extraStr = String.join(", ", extras);
+        return base.isEmpty() ? extraStr : base + ", " + extraStr;
+    }
+
 
     /**
      * Palier de solde dérivé de {@code availablePoints}. {@code null} si aucun point

@@ -14,15 +14,19 @@ class Settings(BaseSettings):
     # Fichier recommandé: bartowski Qwen2.5-7B-Instruct-Q4_K_M.gguf
     # Fine-tune: loyalty-lora-Q4_K_M.gguf (voir training/export_gguf.md)
     model_path: str = "/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf"
-    model_n_ctx: int = 2048
-    # 0 = auto (min(os.cpu_count(), 8))
+    # n_ctx élargi pour prompts enrichis RAG+few-shots (~2000 tokens)
+    model_n_ctx: int = 4096
     model_n_threads: int = 0
-    model_n_batch: int = 512
+    # n_batch réduit : corrige GGML_ASSERT sur Qwen2.5 avec llama-cpp 0.3.x
+    model_n_batch: int = 128
     model_n_gpu_layers: int = 0
     model_use_mmap: bool = True
     model_use_mlock: bool = False
     model_name: str = "loyalty-local-gguf"
     model_warmup: bool = True
+    # SMS court : 48 tokens suffisent, température basse pour résultat déterministe
+    model_max_tokens_sms: int = 48
+    model_temperature_sms: float = 0.1
 
     # RAG — lexique embarqué + Qdrant optionnel
     lexicon_path: str = str(Path(__file__).resolve().parent.parent / "data" / "cultural_lexicon.json")
@@ -41,7 +45,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     stub_mode_force: bool = False  # nodocker/CI: templates Zero-PII + ignore Qdrant
     # false = SLM GGUF uniquement (pas de repli stub silencieux)
-    allow_stub_fallback: bool = True
+    allow_stub_fallback: bool = False
+    chat_max_messages: int = 20
+    chat_max_message_chars: int = 2000
+    chat_max_total_chars: int = 12000
+    generate_max_prompt_chars: int = 6000
+    environment: str = "development"
     cors_origins: str = "*"
 
 

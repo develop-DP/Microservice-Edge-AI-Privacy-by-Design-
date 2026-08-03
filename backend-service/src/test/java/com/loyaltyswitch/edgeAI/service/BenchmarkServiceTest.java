@@ -23,7 +23,8 @@ class BenchmarkServiceTest {
 
     @BeforeEach
     void setUp() {
-        benchmarkService = new BenchmarkService(orchestrator);
+        com.loyaltyswitch.edgeAI.config.BenchmarkProperties props = new com.loyaltyswitch.edgeAI.config.BenchmarkProperties();
+        benchmarkService = new BenchmarkService(orchestrator, props);
     }
 
     @Test

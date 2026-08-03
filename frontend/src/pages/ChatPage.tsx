@@ -69,11 +69,11 @@ export default function ChatPage() {
   const [history,    setHistory]    = useState<UiMessage[]>([])
   const [sector,     setSector]     = useState<Sector>('TELCO')
   const [language,   setLanguage]   = useState<LanguageCode>('fr')
-  const [useRag,     setUseRag]     = useState(true)
+  const [useRag,     setUseRag]     = useState(false)
   const [guardrails, setGuardrails] = useState(true)
   const [stream,     setStream]     = useState(true)
-  const [temperature, setTemperature] = useState(0.2)
-  const [maxTokens,  setMaxTokens]  = useState(200)
+  const [temperature, setTemperature] = useState(0.15)
+  const [maxTokens,  setMaxTokens]  = useState(80)
   const [models,     setModels]     = useState<ChatModelsResponse | null>(null)
   const [health,     setHealth]     = useState<AiHealthResponse | null>(null)
   const [loading,    setLoading]    = useState(false)
@@ -93,6 +93,7 @@ export default function ChatPage() {
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const historyBeforeSubmit = useRef<UiMessage[]>([])
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const refreshHealth = useCallback(async () => {
     setHealthLoading(true)
@@ -113,9 +114,22 @@ export default function ChatPage() {
     void refreshHealth()
   }, [refreshHealth])
 
+  const [elapsedSec, setElapsedSec] = useState(0)
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [history, loading, streamingText])
+
+  useEffect(() => {
+    if (!loading) {
+      setElapsedSec(0)
+      return
+    }
+    const timer = setInterval(() => {
+      setElapsedSec(s => s + 1)
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [loading])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -233,6 +247,11 @@ export default function ChatPage() {
       .catch(() => toast('Copie impossible', 'error'))
   }
 
+  function applySuggestion(prompt: string) {
+    setInput(prompt)
+    requestAnimationFrame(() => textareaRef.current?.focus())
+  }
+
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
@@ -243,31 +262,32 @@ export default function ChatPage() {
   const modelInfo = models?.data?.[0]
   const lastAssistantBlocked = lastMeta?.guardrailBlocked === true
   const ggufOk = health != null && !health.stub_mode && health.model_loaded
+  const showEmpty = history.length === 0 && !loading && streamingText === null
 
   return (
     <div className="page chat-page page-enter page-console">
       <header className="dash-home-head">
         <div className="page-hero page-hero--compact">
           <p className="page-eyebrow">Intelligence</p>
-          <h1>Chat AI local</h1>
+          <h1>Chat AI</h1>
           <p className="page-subtitle">
             Poste de test du SLM embarqué — GGUF local, contexte culturel RAG et garde-fous
-            Zero-PII{stream ? ' · flux SSE temps réel' : ''}.
+            Zero-PII{stream ? ' · flux SSE' : ''}.
           </p>
         </div>
         <div className="dash-home-tools">
           {health === null ? (
             <span className="svc-chip">
               <span className="svc-chip-dot" />
-              Service AI : inconnu
+              Service AI en attente
             </span>
           ) : (
             <span className={`svc-chip ${ggufOk ? 'is-ok' : 'is-warn'}`}>
               <span className="svc-chip-dot" />
               {ggufOk
-                ? `GGUF chargé · ${health.n_threads} threads`
+                ? `GGUF · ${health.n_threads} threads`
                 : health.stub_mode
-                  ? 'Mode stub (réponses simulées)'
+                  ? 'Mode stub'
                   : 'Modèle non chargé'}
             </span>
           )}
@@ -289,239 +309,223 @@ export default function ChatPage() {
         </div>
       </header>
 
-      {modelInfo && (
-        <div className="model-banner">
-          <span>Modèle&nbsp;<strong>{modelInfo.id}</strong></span>
-          <span className={`pill ${modelInfo.stub_mode ? 'pill-warn' : 'pill-ok'}`}>
-            {modelInfo.stub_mode
-              ? 'Stub Zero-PII (aucun GGUF chargé)'
-              : 'GGUF chargé'}
-          </span>
-          <span className="pill pill-muted">RAG&nbsp;{modelInfo.rag_backend ?? 'local'}</span>
-          <Link to="/dashboard" className="chat-link" style={{ marginLeft: 'auto' }}>
-            Santé services →
-          </Link>
-        </div>
-      )}
-
       {lastMeta && (
-        <div className="chat-meta-strip" aria-label="Dernière réponse">
-          <span className="pill pill-muted">{lastMeta.modelId}</span>
-          <span className="pill pill-muted">{lastMeta.inferenceMs} ms</span>
-          <span className="pill pill-muted">
-            RAG {lastMeta.ragChunks} chunk(s)
+        <div className="chat-status-bar" aria-label="Dernier tour">
+          <div className="parcours-status">
+            <span className="parcours-status-pill">{lastMeta.inferenceMs} ms</span>
             {lastMeta.ragChunks > 0 && (
-              <>
-                {' · '}
+              <span className="parcours-status-pill">
+                RAG {lastMeta.ragChunks} ·{' '}
                 <Link to="/rag" className="chat-link">sources</Link>
-              </>
+              </span>
             )}
-          </span>
-          <span className={`pill ${lastMeta.guardrailBlocked ? 'pill-warn' : 'pill-ok'}`}>
-            {lastMeta.guardrailBlocked ? 'Guardrail déclenché' : 'Guardrails OK'}
-          </span>
-          <span className={`pill ${lastMeta.stubMode ? 'pill-warn' : 'pill-ok'}`}>
-            {lastMeta.stubMode ? 'Stub' : 'GGUF'}
-          </span>
-          <span className="pill pill-muted">{lastMeta.tokens} tokens</span>
-          <Link to="/settings" className="chat-link" style={{ fontSize: '0.76rem' }}>
-            Paramètres
-          </Link>
+            <span className={`parcours-status-pill${lastMeta.guardrailBlocked ? ' is-warn' : ' is-ok'}`}>
+              {lastMeta.guardrailBlocked ? '⚠ Guardrail' : '✓ Guardrails OK'}
+            </span>
+          </div>
         </div>
       )}
 
-      <div className="chat-layout">
+      <div className="chat-layout page-body--chat">
         <aside className="panel chat-config dash-panel">
           <div className="dash-panel-head">
-            <h2 className="dash-panel-title">Paramètres du SLM</h2>
+            <h2 className="dash-panel-title">Paramètres SLM</h2>
             <span className="dash-panel-meta">
               {history.length} msg · {sectorLabel(sector)}
             </span>
           </div>
 
-          <div className="field">
-            <span className="field-label-text">Langue / style</span>
-            <div className="lang-chip-row" role="group" aria-label="Langue">
-              {LANGUAGES.map(l => (
-                <button
-                  key={l.code}
-                  type="button"
-                  className={`lang-chip${language === l.code ? ' is-active' : ''}`}
-                  onClick={() => setLanguage(l.code)}
-                  title={l.label}
-                >
-                  {l.label}
-                </button>
-              ))}
+          <p className="parcours-step-hint chat-config-hint">
+            Langue et secteur définissent le contexte culturel injecté.
+          </p>
+
+          <div className="chat-config-fields">
+            <div className="field field--full">
+              <span className="field-label-text">Langue / style</span>
+              <div className="lang-chip-row" role="group" aria-label="Langue">
+                {LANGUAGES.map(l => (
+                  <button
+                    key={l.code}
+                    type="button"
+                    className={`lang-chip${language === l.code ? ' is-active' : ''}`}
+                    onClick={() => setLanguage(l.code)}
+                    title={l.label}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="field field--full">
+              <label htmlFor="chat-sector">Secteur (contexte RAG)</label>
+              <select
+                id="chat-sector"
+                className="input"
+                value={sector}
+                onChange={e => setSector(e.target.value as Sector)}
+              >
+                {SECTORS.map(s => (
+                  <option key={s} value={s}>{sectorLabel(s)}</option>
+                ))}
+              </select>
             </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="chat-sector">Secteur (contexte RAG)</label>
-            <select
-              id="chat-sector"
-              className="input"
-              value={sector}
-              onChange={e => setSector(e.target.value as Sector)}
-            >
-              {SECTORS.map(s => (
-                <option key={s} value={s}>{sectorLabel(s)}</option>
-              ))}
-            </select>
-          </div>
+          <details className="parcours-more chat-config-more">
+            <summary>Options avancées</summary>
+            <div className="parcours-more-body">
+              <div className="chat-config-fields">
+                <div className="field">
+                  <label htmlFor="chat-temp">
+                    Température&nbsp;
+                    <span className="field-value">{temperature.toFixed(1)}</span>
+                  </label>
+                  <input
+                    id="chat-temp"
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.1}
+                    value={temperature}
+                    onChange={e => setTemperature(+e.target.value)}
+                    className="range-input"
+                  />
+                  <div className="range-labels"><span>précis</span><span>créatif</span></div>
+                </div>
 
-          <div className="field">
-            <label htmlFor="chat-temp">
-              Température&nbsp;
-              <span className="field-value">{temperature.toFixed(1)}</span>
-            </label>
-            <input
-              id="chat-temp"
-              type="range"
-              min={0}
-              max={1}
-              step={0.1}
-              value={temperature}
-              onChange={e => setTemperature(+e.target.value)}
-              className="range-input"
-            />
-            <div className="range-labels"><span>précis</span><span>créatif</span></div>
-          </div>
+                <div className="field">
+                  <label htmlFor="chat-tokens">
+                    max_tokens&nbsp;
+                    <span className="field-value">{maxTokens}</span>
+                  </label>
+                  <input
+                    id="chat-tokens"
+                    type="range"
+                    min={40}
+                    max={300}
+                    step={10}
+                    value={maxTokens}
+                    onChange={e => setMaxTokens(+e.target.value)}
+                    className="range-input"
+                  />
+                  <div className="range-labels"><span>40</span><span>300</span></div>
+                </div>
+              </div>
 
-          <div className="field">
-            <label htmlFor="chat-tokens">
-              max_tokens&nbsp;
-              <span className="field-value">{maxTokens}</span>
-            </label>
-            <input
-              id="chat-tokens"
-              type="range"
-              min={50}
-              max={500}
-              step={10}
-              value={maxTokens}
-              onChange={e => setMaxTokens(+e.target.value)}
-              className="range-input"
-            />
-            <div className="range-labels"><span>50</span><span>500</span></div>
-          </div>
-
-          <div className="field toggles-col">
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={useRag}
-                onChange={e => setUseRag(e.target.checked)}
-              />
-              Enrichir avec RAG (lexique culturel)
-            </label>
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={guardrails}
-                onChange={e => setGuardrails(e.target.checked)}
-              />
-              Guardrails Zero-PII
-            </label>
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={stream}
-                onChange={e => setStream(e.target.checked)}
-              />
-              Streaming SSE
-            </label>
-          </div>
+              <div className="field toggles-col">
+                <label className="toggle">
+                  <input
+                    type="checkbox"
+                    checked={useRag}
+                    onChange={e => setUseRag(e.target.checked)}
+                  />
+                  Enrichir avec RAG
+                  <span className="field-hint"> (off par défaut — plus rapide sur CPU)</span>
+                </label>
+                <label className="toggle">
+                  <input
+                    type="checkbox"
+                    checked={guardrails}
+                    onChange={e => setGuardrails(e.target.checked)}
+                  />
+                  Guardrails Zero-PII
+                </label>
+                <label className="toggle">
+                  <input
+                    type="checkbox"
+                    checked={stream}
+                    onChange={e => setStream(e.target.checked)}
+                  />
+                  Streaming SSE
+                </label>
+              </div>
+            </div>
+          </details>
 
           {lastMeta && (
-            <div className="chat-meta">
-              <div className="chat-meta-title">Dernier tour</div>
-              <div className="metric-row">
-                <span className="metric-label">Latence</span>
-                <span className="metric-value">{lastMeta.inferenceMs} ms</span>
+            <details className="parcours-more chat-config-more">
+              <summary>Dernier tour</summary>
+              <div className="parcours-more-body">
+                <div className="chat-meta">
+                  <div className="metric-row">
+                    <span className="metric-label">Latence</span>
+                    <span className="metric-value">{lastMeta.inferenceMs} ms</span>
+                  </div>
+                  <div className="metric-row">
+                    <span className="metric-label">Chunks RAG</span>
+                    <span className="metric-value">
+                      {lastMeta.ragChunks}
+                      {lastMeta.ragChunks > 0 && (
+                        <>
+                          {' · '}
+                          <Link to="/rag" className="chat-link">explorer</Link>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <div className="metric-row">
+                    <span className="metric-label">Guardrail</span>
+                    <span className={`metric-value ${lastMeta.guardrailBlocked ? 'text-warning' : 'text-success'}`}>
+                      {lastMeta.guardrailBlocked ? 'intervention' : 'OK'}
+                    </span>
+                  </div>
+                  <div className="metric-row">
+                    <span className="metric-label">Tokens</span>
+                    <span className="metric-value">{lastMeta.tokens}</span>
+                  </div>
+                  <div className="metric-row">
+                    <span className="metric-label">Modèle</span>
+                    <span className="metric-value">{lastMeta.modelId}</span>
+                  </div>
+                  <div className="metric-row">
+                    <span className="metric-label">Mode</span>
+                    <span className="metric-value">{lastMeta.stubMode ? 'stub' : 'GGUF'}</span>
+                  </div>
+                </div>
               </div>
-              <div className="metric-row">
-                <span className="metric-label">Chunks RAG</span>
-                <span className="metric-value">
-                  {lastMeta.ragChunks}
-                  {lastMeta.ragChunks > 0 && (
-                    <>
-                      {' · '}
-                      <Link to="/rag" className="chat-link">explorer</Link>
-                    </>
-                  )}
-                </span>
-              </div>
-              <div className="metric-row">
-                <span className="metric-label">Guardrail</span>
-                <span className={`metric-value ${lastMeta.guardrailBlocked ? 'text-warning' : 'text-success'}`}>
-                  {lastMeta.guardrailBlocked ? 'intervention' : 'OK'}
-                </span>
-              </div>
-              <div className="metric-row">
-                <span className="metric-label">Tokens</span>
-                <span className="metric-value">{lastMeta.tokens}</span>
-              </div>
-              <div className="metric-row">
-                <span className="metric-label">Modèle</span>
-                <span className="metric-value">{lastMeta.modelId}</span>
-              </div>
-              <div className="metric-row">
-                <span className="metric-label">Mode</span>
-                <span className="metric-value">{lastMeta.stubMode ? 'stub' : 'GGUF'}</span>
-              </div>
-            </div>
+            </details>
           )}
 
           {history.length > 0 && (
-            <div className="chat-meta">
-              <div className="chat-meta-title">Historique session</div>
-              <ul className="dash-event-mini">
-                {history.slice(-4).reverse().map((msg, i) => (
-                  <li key={`${msg.at}-${i}`}>
-                    <span className="dash-event-dot" />
-                    <div>
-                      <strong>{msg.role === 'user' ? 'Vous' : 'Assistant'}</strong>
-                      <span>
-                        {msg.content.slice(0, 48)}
-                        {msg.content.length > 48 ? '…' : ''}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <details className="parcours-more chat-config-more">
+              <summary>Historique session</summary>
+              <div className="parcours-more-body">
+                <ul className="dash-event-mini">
+                  {history.slice(-4).reverse().map((msg, i) => (
+                    <li key={`${msg.at}-${i}`}>
+                      <span className="dash-event-dot" />
+                      <div>
+                        <strong>{msg.role === 'user' ? 'Vous' : 'Assistant'}</strong>
+                        <span>
+                          {msg.content.slice(0, 48)}
+                          {msg.content.length > 48 ? '…' : ''}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </details>
           )}
         </aside>
 
-        <div className="chat-main">
+        <div className="chat-main panel dash-panel">
           <div
             className="chat-history"
             role="log"
             aria-live="polite"
             aria-label="Historique de conversation"
           >
-            {history.length === 0 && !loading && streamingText === null && (
-              <div className="empty-state">
-                <span className="empty-icon">◎</span>
-                <p>Testez le SLM avec un scénario fidélisation</p>
+            {showEmpty && (
+              <div className="incentive-result-empty chat-empty">
+                <span className="empty-icon" aria-hidden>
+                  <IconFile size={18} />
+                </span>
+                <p>Conversation prête</p>
                 <p className="empty-hint">
-                  Suggestions Cameroun / mobile money — cliquez pour préremplir&nbsp;:
+                  Choisissez une suggestion sous la zone de saisie pour démarrer un scénario fidélisation.
                 </p>
-                <div className="placeholder-pills" style={{ justifyContent: 'center' }}>
-                  {PROMPT_SUGGESTIONS.map(s => (
-                    <button
-                      key={s.label}
-                      type="button"
-                      className="empty-example"
-                      style={{ marginTop: 0 }}
-                      onClick={() => setInput(s.prompt)}
-                      title={s.prompt}
-                    >
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
               </div>
             )}
 
@@ -568,15 +572,32 @@ export default function ChatPage() {
             {loading && streamingText === null && (
               <div className="chat-bubble chat-bubble--assistant">
                 <div className="chat-bubble-role">Assistant</div>
-                <div className="chat-typing">
-                  <span /><span /><span />
+                <div className="chat-typing-row" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <div className="chat-typing">
+                    <span /><span /><span />
+                  </div>
+                  <span className="field-hint" style={{ fontSize: '0.8rem' }}>
+                    Inférence SLM en cours… {elapsedSec}s
+                  </span>
                 </div>
               </div>
             )}
 
             {error && (
-              <div className="alert alert-error" role="alert">
-                <strong>Erreur</strong> — {error}
+              <div className="alert alert-error chat-error" role="alert">
+                <div className="chat-error-body">
+                  <strong>Réponse indisponible</strong>
+                  <p>
+                    {error.toLowerCase().includes('502') ||
+                    error.toLowerCase().includes('fetch') ||
+                    error.toLowerCase().includes('network')
+                      ? 'Le service AI ne répond pas pour le moment.'
+                      : error}
+                  </p>
+                  <p className="chat-error-hint">
+                    Vérifiez le statut dans la barre du haut, puis renvoyez le message.
+                  </p>
+                </div>
               </div>
             )}
 
@@ -584,7 +605,24 @@ export default function ChatPage() {
           </div>
 
           <form className="chat-input-form" onSubmit={handleSubmit} noValidate>
+            {showEmpty && (
+              <div className="chat-suggestions" aria-label="Suggestions">
+                <span className="chat-suggestions-label">Suggestions</span>
+                {PROMPT_SUGGESTIONS.map(s => (
+                  <button
+                    key={s.label}
+                    type="button"
+                    className="empty-example"
+                    onClick={() => applySuggestion(s.prompt)}
+                    title={s.prompt}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <textarea
+              ref={textareaRef}
               className="input textarea chat-textarea"
               rows={3}
               placeholder="Shift+Entrée pour nouvelle ligne, Entrée pour envoyer…"
@@ -594,7 +632,7 @@ export default function ChatPage() {
               disabled={loading}
               aria-label="Message"
             />
-            <div className="chat-actions">
+            <div className="chat-actions parcours-nav">
               <button
                 type="button"
                 className="btn btn-ghost"
@@ -615,6 +653,7 @@ export default function ChatPage() {
                 <IconTrash size={15} />
                 Effacer
               </button>
+              <span className="parcours-nav-spacer" />
               <button
                 type="submit"
                 className="btn btn-primary"

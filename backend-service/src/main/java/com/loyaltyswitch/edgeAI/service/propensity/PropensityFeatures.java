@@ -70,7 +70,13 @@ public record PropensityFeatures(
             "reward_discount", "reward_cashback", "reward_points", "reward_voucher",
             "avail_any", "avail_business", "avail_evening",
             "device_feature", "device_smart",
-            "days_since_redeem_norm"
+            "days_since_redeem_norm",
+            // Interactions socio-démographiques tontine (append-only — rétrocompat logreg)
+            "sex_female_x_tontine",
+            "sex_female_x_mere_famille",
+            "age_26_35_x_mere_famille",
+            "age_36_50_x_commercant",
+            "age_18_25_x_jeune_urbain"
     );
 
     public static PropensityFeatures from(IncentiveRequest request, List<CulturalContext> events) {
@@ -161,9 +167,19 @@ public record PropensityFeatures(
         x[i++] = AvailabilityWindow.EVENING_ONLY.name().equals(availabilityWindow) ? 1 : 0;
         x[i++] = DeviceType.FEATURE_PHONE.name().equals(deviceType) ? 1 : 0;
         x[i++] = DeviceType.SMARTPHONE.name().equals(deviceType) ? 1 : 0;
-        x[i] = daysSinceLastRedeem == null
+        x[i++] = daysSinceLastRedeem == null
                 ? 0.5
                 : Math.min(1.0, Math.max(0.0, daysSinceLastRedeem / 365.0));
+        // Interactions append-only
+        boolean female = Sex.F.name().equals(sex);
+        boolean mere = Persona.MERE_FAMILLE.name().equals(persona);
+        boolean commercant = Persona.COMMERCANT.name().equals(persona);
+        boolean jeune = Persona.JEUNE_URBAIN.name().equals(persona);
+        x[i++] = (female && tontineMember) ? 1 : 0;
+        x[i++] = (female && mere) ? 1 : 0;
+        x[i++] = ("AGE_26_35".equals(ageBucket) && mere) ? 1 : 0;
+        x[i++] = ("AGE_36_50".equals(ageBucket) && commercant) ? 1 : 0;
+        x[i] = ("AGE_18_25".equals(ageBucket) && jeune) ? 1 : 0;
         return x;
     }
 

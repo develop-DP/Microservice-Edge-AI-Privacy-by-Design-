@@ -7,15 +7,13 @@ React + TypeScript (Vite) · console Edge-AI Zero-PII.
 | Route | Module |
 |-------|--------|
 | `/login` | Authentification (Keycloak ou session démo) |
-| `/dashboard` | Tableau de bord KPI |
-| `/incentive` | Génération d'incitations |
-| `/rules` | Règles SI(t) + presets |
+| `/dashboard` | Tableau de bord KPI + santé services |
+| `/incentives` | Règles SI(t), simulateur et génération |
 | `/chat` | Chat AI SSE |
 | `/rag` | Explorateur RAG |
-| `/guardrails` | Guardrails + bac à sable |
+| `/settings` | Paramètres + guardrails |
 | `/events` | Contexte culturel (CRUD) |
 | `/benchmark` | Monitoring latence / PII |
-| `/status` | Système (GGUF, Qdrant, Spring) |
 | `/audit` | Journaux de session |
 
 Sous PowerShell (GPO AllSigned), utilise **`npm.cmd`** (pas `npm`) :

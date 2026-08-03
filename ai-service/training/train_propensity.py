@@ -5,6 +5,15 @@ Exporte:
   - models/propensity_logreg.json  (Java + Python)
   - models/propensity_xgb.joblib   (si xgboost installé)
   - models/propensity_metrics.json
+
+FEATURE_ORDER est append-only : les interactions socio-démographiques
+(sex_female_x_tontine, age_*_x_persona) sont ajoutées en fin de vecteur.
+Les anciens exports feedback (vecteur plus court) sont paddés à 0.
+
+Chemin feedback réel (outcomes -> retrain):
+  1) backend /api/v1/outcomes collecte OPENED|REDEEMED|IGNORED|OPTED_OUT
+  2) GET /api/v1/outcomes/export -> outcomes.jsonl
+  3) python train_propensity.py --feedback outcomes.jsonl
 """
 
 from __future__ import annotations
@@ -44,6 +53,12 @@ FEATURE_ORDER = [
     "avail_any", "avail_business", "avail_evening",
     "device_feature", "device_smart",
     "days_since_redeem_norm",
+    # Interactions socio-démographiques tontine (append-only)
+    "sex_female_x_tontine",
+    "sex_female_x_mere_famille",
+    "age_26_35_x_mere_famille",
+    "age_36_50_x_commercant",
+    "age_18_25_x_jeune_urbain",
 ]
 
 
@@ -70,7 +85,7 @@ def _load_rows(paths: list[Path]) -> tuple[list[list[float]], list[int]]:
                     continue
                 y_val = 1 if str(label).upper() in ("OPENED", "REDEEMED", "1", "TRUE") else 0
                 if "vector" in feats:
-                    vec = feats["vector"]
+                    vec = list(feats["vector"])
                 else:
                     # rebuild from sparse map
                     sparse = {
@@ -96,10 +111,17 @@ def _load_rows(paths: list[Path]) -> tuple[list[list[float]], list[int]]:
                         "days_since_last_redeem": feats.get("days_since_last_redeem"),
                     }
                     vec = to_vector(sparse)
+                # Pad append-only dims if feedback export antérieur
+                if len(vec) < len(FEATURE_ORDER):
+                    vec = list(vec) + [0.0] * (len(FEATURE_ORDER) - len(vec))
+                elif len(vec) > len(FEATURE_ORDER):
+                    vec = list(vec)[: len(FEATURE_ORDER)]
                 X.append([float(v) for v in vec])
                 y.append(y_val)
                 continue
             vec = row.get("vector") or to_vector(row)
+            if len(vec) < len(FEATURE_ORDER):
+                vec = list(vec) + [0.0] * (len(FEATURE_ORDER) - len(vec))
             X.append([float(v) for v in vec])
             y.append(int(row.get("label", 0)))
     return X, y

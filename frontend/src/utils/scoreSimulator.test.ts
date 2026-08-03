@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest'
+import { simulateScore } from '@/utils/scoreSimulator'
+
+describe('simulateScore', () => {
+  it('boosts dormant lifecycle over baseline', () => {
+    const base = simulateScore(200, 'fr', 'NONE', null)
+    const dormant = simulateScore(200, 'fr', 'NONE', null, { lifecycle: 'DORMANT' })
+    expect(dormant.score).toBeGreaterThan(base.score)
+  })
+
+  it('balances payday+tontine below payday-only', () => {
+    const payday = simulateScore(200, 'fr', 'PAYDAY', null)
+    const both = simulateScore(200, 'fr', 'PAYDAY', null, { secondaryEvent: 'TONTINE' })
+    const tontine = simulateScore(200, 'fr', 'TONTINE', null)
+    expect(both.score).toBeLessThan(payday.score)
+    expect(both.score).toBeGreaterThan(tontine.score)
+  })
+
+  it('applies cross-sector boost', () => {
+    const same = simulateScore(200, 'fr', 'PAYDAY', null, {
+      sourceSector: 'RETAIL',
+      targetSector: 'RETAIL',
+    })
+    const cross = simulateScore(200, 'fr', 'PAYDAY', null, {
+      sourceSector: 'BANKING',
+      targetSector: 'HEALTH',
+    })
+    expect(cross.score).toBeGreaterThan(same.score)
+  })
+})

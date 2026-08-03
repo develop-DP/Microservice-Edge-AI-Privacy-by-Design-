@@ -1,0 +1,7 @@
+# Host Windows — GGUF réel (hors Docker ai-service)
+# Utilisé par DEV-HOST / SETUP-*-GGUF — wheels, pas de compile MSVC
+-r requirements.txt
+# Index correct : /whl/  (PAS /wheels/) — Vulkan fournit py3-none-win_amd64
+--extra-index-url https://abetlen.github.io/llama-cpp-python/whl/vulkan
+--only-binary llama-cpp-python
+llama-cpp-python==0.3.34

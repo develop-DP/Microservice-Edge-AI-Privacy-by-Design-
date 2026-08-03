@@ -40,6 +40,14 @@ public class IncentiveOutcome {
     @Column(name = "label", length = 20)
     private OutcomeLabel label;
 
+    /** Ton détecté au moment de l'impression (calibration A/B Zero-PII). */
+    @Column(name = "detected_tone", length = 40)
+    private String detectedTone;
+
+    /** Événement(s) actif(s), ex. PAYDAY ou PAYDAY+TONTINE. */
+    @Column(name = "active_event_type", length = 80)
+    private String activeEventType;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 

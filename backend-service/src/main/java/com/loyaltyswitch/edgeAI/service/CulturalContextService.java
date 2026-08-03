@@ -5,6 +5,7 @@ import com.loyaltyswitch.edgeAI.api.dto.CulturalContextResponse;
 import com.loyaltyswitch.edgeAI.domain.model.CulturalContext;
 import com.loyaltyswitch.edgeAI.domain.repository.CulturalContextRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -43,6 +44,7 @@ public class CulturalContextService {
         return toResponse(entity, LocalDate.now());
     }
 
+    @CacheEvict(value = "rag-context", allEntries = true)
     public CulturalContextResponse create(CulturalContextRequest request) {
         validateDates(request);
         CulturalContext entity = new CulturalContext();
@@ -50,6 +52,7 @@ public class CulturalContextService {
         return toResponse(repository.save(entity), LocalDate.now());
     }
 
+    @CacheEvict(value = "rag-context", allEntries = true)
     public CulturalContextResponse update(Long id, CulturalContextRequest request) {
         validateDates(request);
         CulturalContext entity = repository.findById(id)
@@ -58,6 +61,7 @@ public class CulturalContextService {
         return toResponse(repository.save(entity), LocalDate.now());
     }
 
+    @CacheEvict(value = "rag-context", allEntries = true)
     public void delete(Long id) {
         if (!repository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Événement introuvable");

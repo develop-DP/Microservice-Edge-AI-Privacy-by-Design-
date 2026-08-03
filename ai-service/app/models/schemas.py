@@ -1,12 +1,14 @@
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.config import settings
 
 
 class GenerateRequest(BaseModel):
-    prompt: str
-    max_tokens: int = 100
-    temperature: float = 0.2
+    prompt: str = Field(min_length=1, max_length=settings.generate_max_prompt_chars)
+    max_tokens: int = Field(default=48, ge=1, le=512)
+    temperature: float = Field(default=0.15, ge=0.0, le=2.0)
 
 
 class GenerateResponse(BaseModel):
@@ -40,22 +42,36 @@ class HealthResponse(BaseModel):
 
 class ChatMessage(BaseModel):
     role: Literal["system", "user", "assistant"]
-    content: str
+    content: str = Field(min_length=1, max_length=settings.chat_max_message_chars)
 
 
 class ChatCompletionRequest(BaseModel):
     model: Optional[str] = None
-    messages: list[ChatMessage]
-    max_tokens: int = 100
-    temperature: float = 0.2
+    messages: list[ChatMessage] = Field(min_length=1, max_length=settings.chat_max_messages)
+    max_tokens: int = Field(default=80, ge=1, le=512)
+    temperature: float = Field(default=0.2, ge=0.0, le=2.0)
     stream: bool = False
     # Enrichissement RAG optionnel (hors contrat OpenAI strict)
     sector: Optional[str] = None
     language_code: Optional[str] = "fr"
-    use_rag: bool = True
+    use_rag: bool = False  # défaut démo : off (moins de latence CPU)
     apply_guardrails: bool = True
     # Signaux utilisateur dérivés Zero-PII (étiquettes: segment, solde, récence, ...)
     user_profile: Optional[str] = None
+
+    @field_validator("sector")
+    @classmethod
+    def _normalize_sector(cls, value: Optional[str]) -> Optional[str]:
+        return value.strip().upper() if value else value
+
+    @model_validator(mode="after")
+    def _validate_total_chars(self) -> "ChatCompletionRequest":
+        total_chars = sum(len(msg.content) for msg in self.messages)
+        if total_chars > settings.chat_max_total_chars:
+            raise ValueError(
+                f"messages content too large ({total_chars} chars > {settings.chat_max_total_chars})"
+            )
+        return self
 
 
 class ChatChoiceMessage(BaseModel):

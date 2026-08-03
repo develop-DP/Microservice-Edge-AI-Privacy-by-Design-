@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/v1/outcomes")
 @RequiredArgsConstructor
@@ -38,5 +41,11 @@ public class OutcomeController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"outcomes.jsonl\"")
                 .contentType(MediaType.parseMediaType("application/x-ndjson"))
                 .body(body);
+    }
+
+    @GetMapping("/tone-stats")
+    @Operation(summary = "Agrégats ton × événement × label pour calibration A/B Zero-PII")
+    public List<Map<String, Object>> toneStats() {
+        return outcomeService.toneCalibrationStats();
     }
 }

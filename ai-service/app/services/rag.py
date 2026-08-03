@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 _chunks: list[dict] | None = None
 _EMBED_DIM = 64
+_hash_fallback_warned = False
 
 # Codes CDC alignés (frontend + backend IncentiveRequest)
 _KNOWN_LANGS = frozenset({"fr", "en", "camfranglais", "pidgin"})
@@ -288,8 +289,8 @@ def query_local(text: str, sector: str, language_code: str, top_k: int = 3) -> l
 
 def embed_text(text: str, dim: int = _EMBED_DIM) -> list[float]:
     """
-    Embedding déterministe léger (hash de tokens) — MVP offline sans HuggingFace.
-    Suffisant pour démo Qdrant ; image `gguf` peut brancher BGE via LlamaIndex.
+    Embedding déterministe léger (hash de tokens, dim=64) — fallback MVP offline.
+    Chemin recommandé: `requirements-full.txt` + BGE-M3 via LlamaIndex/HuggingFace.
     """
     vec = [0.0] * dim
     tokens = re.findall(r"[a-zA-Zàâäéèêëïîôùûüç0-9_]+", text.lower())
@@ -377,6 +378,7 @@ def ensure_qdrant_index() -> int:
 
 
 def query_qdrant(text: str, sector: str, language_code: str, top_k: int = 3) -> list[str]:
+    global _hash_fallback_warned
     if not qdrant_wanted():
         return []
 
@@ -388,6 +390,12 @@ def query_qdrant(text: str, sector: str, language_code: str, top_k: int = 3) -> 
         return llama_hits
 
     # Chemin embeddings hash (toujours si qdrant-client présent)
+    if not settings.stub_mode_force and not _hash_fallback_warned:
+        logger.warning(
+            "RAG fallback embeddings hash 64D actif (BGE-M3 indisponible). "
+            "Installez requirements-full.txt pour prioriser BGE-M3."
+        )
+        _hash_fallback_warned = True
     try:
         from qdrant_client.http import models as qm
 

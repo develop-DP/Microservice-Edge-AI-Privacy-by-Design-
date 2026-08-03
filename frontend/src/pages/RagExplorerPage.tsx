@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { queryRag } from '@/api/client'
+import { probeAiHealth, queryRag } from '@/api/client'
 import { LANGUAGES, SECTORS, sectorLabel } from '@/constants/options'
 import { appendAudit } from '@/utils/auditLog'
 import { useToast } from '@/components/Toast'
-import type { LanguageCode, RagQueryResponse, Sector } from '@/types/api'
+import type { AiHealthResponse, LanguageCode, RagQueryResponse, Sector } from '@/types/api'
 
 type ScoredChunk = {
   index: number
@@ -93,16 +93,59 @@ function tagChunk(text: string): string[] {
   return tags
 }
 
+function friendlyRagError(raw: string): { title: string; hint: string } {
+  const lower = raw.toLowerCase()
+  if (lower.includes('502') || lower.includes('bad gateway')) {
+    return {
+      title: 'Service RAG temporairement indisponible',
+      hint: 'Le service AI ne répond pas. Réessayez dans un instant — le lexique local reprendra dès qu’il sera de retour.',
+    }
+  }
+  if (lower.includes('503') || lower.includes('indisponible')) {
+    return {
+      title: 'Service temporairement indisponible',
+      hint: 'Réessayez dans un instant. Si le problème persiste, consultez le statut AI dans la barre du haut.',
+    }
+  }
+  if (lower.includes('failed to fetch') || lower.includes('network')) {
+    return {
+      title: 'Connexion impossible',
+      hint: 'Vérifiez que le frontend atteint le service AI, puis relancez la requête.',
+    }
+  }
+  return {
+    title: 'Requête RAG non aboutie',
+    hint: 'Ajustez la requête ou réessayez. Si l’erreur revient, le service AI est probablement hors ligne.',
+  }
+}
+
 export default function RagExplorerPage() {
   const toast = useToast()
   const [query, setQuery] = useState('offre fidélité points')
-  const [sector, setSector] = useState<Sector>('RETAIL')
+  const [sectors, setSectors] = useState<Sector[]>(['RETAIL'])
   const [language, setLanguage] = useState<LanguageCode>('fr')
   const [topK, setTopK] = useState(4)
   const [result, setResult] = useState<RagQueryResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [filterTag, setFilterTag] = useState<string | 'all'>('all')
+  const [aiHealth, setAiHealth] = useState<AiHealthResponse | null>(null)
+
+  useEffect(() => {
+    void probeAiHealth().then(setAiHealth)
+    const id = window.setInterval(() => {
+      void probeAiHealth().then(setAiHealth)
+    }, 30_000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const ragBackend = (aiHealth?.rag_backend || '').toLowerCase()
+  const qdrantOk = aiHealth?.qdrant_connected === true && ragBackend === 'qdrant'
+  const ragModeLabel = qdrantOk
+    ? 'Qdrant (vectoriel)'
+    : aiHealth
+      ? `Lexique local (${aiHealth.rag_backend || 'lexicon-local'})`
+      : 'AI hors ligne'
 
   const scored = useMemo<ScoredChunk[]>(() => {
     if (!result) return []
@@ -137,23 +180,24 @@ export default function RagExplorerPage() {
       .join('\n\n---\n\n')
   }, [visible])
 
-  async function runQuery(q: string, sec: Sector, lang: LanguageCode, k: number) {
+  async function runQuery(q: string, secs: Sector[], lang: LanguageCode, k: number) {
     const trimmed = q.trim()
     if (!trimmed) return
     setLoading(true)
     setError(null)
     setResult(null)
     setFilterTag('all')
+    const primarySec = secs[0] ?? 'RETAIL'
     try {
       const resp = await queryRag({
         query: trimmed,
-        sector: sec,
+        sector: primarySec,
         language_code: lang,
         top_k: k,
       })
       setResult(resp)
       appendAudit('rag', `RAG · ${resp.retrieved_count} chunk(s)`, {
-        sector: sec,
+        sector: secs.join(','),
         language: lang,
       })
       toast(`${resp.retrieved_count} chunk(s) récupéré(s)`)
@@ -166,101 +210,128 @@ export default function RagExplorerPage() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    void runQuery(query, sector, language, topK)
+    void runQuery(query, sectors, language, topK)
   }
 
   function applyExample(ex: (typeof EXAMPLE_QUERIES)[number]) {
     setQuery(ex.query)
-    setSector(ex.sector)
+    setSectors([ex.sector])
     setLanguage(ex.language)
-    void runQuery(ex.query, ex.sector, ex.language, topK)
+    void runQuery(ex.query, [ex.sector], ex.language, topK)
   }
+
+  function toggleSector(s: Sector) {
+    setSectors(prev => {
+      if (prev.includes(s)) {
+        if (prev.length === 1) return prev // keep at least one
+        return prev.filter(x => x !== s)
+      }
+      return [...prev, s]
+    })
+  }
+
+  const errorUi = error ? friendlyRagError(error) : null
 
   return (
     <div className="page rag-page page-enter page-console">
       <header className="dash-home-head">
         <div className="page-hero page-hero--compact">
           <p className="page-eyebrow">Intelligence</p>
-          <h1>RAG Explorer</h1>
+          <h1>Explorateur RAG</h1>
           <p className="page-subtitle">
-            Explorez le lexique culturel injecté dans les prompts —{' '}
-            <Link to="/chat" className="chat-link">tester dans le chat</Link>
+            Mode actuel : <strong>{ragModeLabel}</strong>
+            {qdrantOk
+              ? ' — embeddings Qdrant.'
+              : ' — corpus embarqué (pas de revendication Qdrant).'}{' '}
+            <Link to="/chat" className="chat-link">
+              tester dans le chat
+            </Link>
             {' · '}
-            <code>POST /rag/query</code>
+            <code>CHECK-RAG.cmd</code>
           </p>
         </div>
       </header>
 
-      <section className="kpi-grid kpi-grid--dash" aria-label="Stats corpus">
-        <div className="kpi-card">
-          <div className="kpi-label">Secteurs</div>
-          <div className="kpi-value">{CORPUS_STATS.sectors}</div>
-          <div className="kpi-hint">Lexique embarqué</div>
+      <section className="rag-kpi-strip" aria-label="Stats corpus">
+        <div className="rag-kpi">
+          <span className="rag-kpi-label">Secteurs</span>
+          <strong className="rag-kpi-value">{CORPUS_STATS.sectors}</strong>
+          <em className="rag-kpi-hint">Lexique embarqué</em>
         </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Langues</div>
-          <div className="kpi-value">{CORPUS_STATS.languages}</div>
-          <div className="kpi-hint">fr · en · camfr · pidgin</div>
+        <div className="rag-kpi">
+          <span className="rag-kpi-label">Langues</span>
+          <strong className="rag-kpi-value">{CORPUS_STATS.languages}</strong>
+          <em className="rag-kpi-hint">fr · en · camfr · pidgin</em>
         </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Chunks ≈</div>
-          <div className="kpi-value">{CORPUS_STATS.approxChunks}</div>
-          <div className="kpi-hint">phrases sectorielles</div>
+        <div className="rag-kpi">
+          <span className="rag-kpi-label">Chunks ≈</span>
+          <strong className="rag-kpi-value">{CORPUS_STATS.approxChunks}</strong>
+          <em className="rag-kpi-hint">phrases sectorielles</em>
         </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Catégories</div>
-          <div className="kpi-value">{CORPUS_STATS.categories.length}</div>
-          <div className="kpi-hint">{CORPUS_STATS.categories.join(' · ')}</div>
+        <div className="rag-kpi">
+          <span className="rag-kpi-label">Catégories</span>
+          <strong className="rag-kpi-value">{CORPUS_STATS.categories.length}</strong>
+          <em className="rag-kpi-hint">{CORPUS_STATS.categories.join(' · ')}</em>
         </div>
       </section>
 
-      <div className="scenario-row" aria-label="Exemples de requêtes">
-        {EXAMPLE_QUERIES.map(ex => (
-          <button
-            key={ex.label}
-            type="button"
-            className="filter-chip"
-            onClick={() => applyExample(ex)}
-            disabled={loading}
-          >
-            {ex.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="page-body">
-        <section className="panel form-card dash-panel">
+      <div className="page-body page-body--rag">
+        <section className="panel form-card dash-panel rag-query-panel">
           <div className="dash-panel-head">
             <h2 className="dash-panel-title">Requête</h2>
             <span className="dash-panel-meta">top_k={topK}</span>
           </div>
-          <form onSubmit={handleSubmit} noValidate>
-            <div className="field">
-              <label htmlFor="rag-query">Recherche</label>
-              <textarea
-                id="rag-query"
-                className="input textarea"
-                rows={3}
-                value={query}
-                onChange={e => setQuery(e.target.value)}
-                placeholder="Ex. promotion points santé, tontine, camfranglais…"
-              />
-            </div>
-            <div className="field-row gap-md">
-              <div className="field flex-1">
-                <label htmlFor="rag-sector">Secteur</label>
-                <select
-                  id="rag-sector"
-                  className="input"
-                  value={sector}
-                  onChange={e => setSector(e.target.value as Sector)}
-                >
-                  {SECTORS.map(s => (
-                    <option key={s} value={s}>{sectorLabel(s)}</option>
-                  ))}
-                </select>
+
+          <p className="parcours-step-hint">
+            Filtrez par secteur et langue, puis interrogez le corpus culturel.
+          </p>
+
+          <div className="scenario-row rag-examples" aria-label="Exemples de requêtes">
+            {EXAMPLE_QUERIES.map(ex => (
+              <button
+                key={ex.label}
+                type="button"
+                className="filter-chip"
+                onClick={() => applyExample(ex)}
+                disabled={loading}
+              >
+                {ex.label}
+              </button>
+            ))}
+          </div>
+
+          <form className="rag-form" onSubmit={handleSubmit} noValidate>
+            <div className="rag-fields">
+              <div className="field field--full">
+                <label htmlFor="rag-query">Recherche</label>
+                <textarea
+                  id="rag-query"
+                  className="input textarea"
+                  rows={3}
+                  value={query}
+                  onChange={e => setQuery(e.target.value)}
+                  placeholder="Ex. promotion points santé, tontine, camfranglais…"
+                />
               </div>
-              <div className="field flex-1">
+              <div className="field field--full">
+                <span className="field-label-text">Secteurs (multi-sélection)</span>
+                <div className="lang-chip-row" role="group" aria-label="Secteurs">
+                  {SECTORS.map(s => {
+                    const active = sectors.includes(s)
+                    return (
+                      <button
+                        key={s}
+                        type="button"
+                        className={`lang-chip${active ? ' is-active' : ''}`}
+                        onClick={() => toggleSector(s)}
+                      >
+                        {sectorLabel(s)}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+              <div className="field">
                 <label htmlFor="rag-lang">Langue</label>
                 <select
                   id="rag-lang"
@@ -273,40 +344,44 @@ export default function RagExplorerPage() {
                   ))}
                 </select>
               </div>
+              <div className="field field--full">
+                <label htmlFor="rag-topk">
+                  top_k&nbsp;<span className="field-value">{topK}</span>
+                </label>
+                <input
+                  id="rag-topk"
+                  type="range"
+                  min={1}
+                  max={8}
+                  step={1}
+                  value={topK}
+                  onChange={e => setTopK(+e.target.value)}
+                  className="range-input"
+                />
+                <div className="range-labels"><span>1</span><span>8</span></div>
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor="rag-topk">
-                top_k&nbsp;<span className="field-value">{topK}</span>
-              </label>
-              <input
-                id="rag-topk"
-                type="range"
-                min={1}
-                max={8}
-                step={1}
-                value={topK}
-                onChange={e => setTopK(+e.target.value)}
-                className="range-input"
-              />
+
+            <div className="parcours-nav rag-form-nav">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={loading || !query.trim()}
+              >
+                {loading ? (
+                  <>
+                    <span className="spinner" aria-hidden />
+                    Recherche…
+                  </>
+                ) : (
+                  'Interroger le RAG'
+                )}
+              </button>
             </div>
-            <button
-              type="submit"
-              className="btn btn-primary w-full"
-              disabled={loading || !query.trim()}
-            >
-              {loading ? (
-                <>
-                  <span className="spinner" aria-hidden />
-                  Recherche…
-                </>
-              ) : (
-                'Interroger le RAG'
-              )}
-            </button>
           </form>
         </section>
 
-        <section className="panel result-card dash-panel" aria-live="polite">
+        <section className="panel result-card dash-panel rag-results-panel" aria-live="polite">
           <div className="dash-panel-head">
             <h2 className="dash-panel-title">Chunks scorés</h2>
             <span className="dash-panel-meta">
@@ -314,9 +389,21 @@ export default function RagExplorerPage() {
             </span>
           </div>
 
-          {error && (
-            <div className="alert alert-error" role="alert">
-              <strong>Erreur</strong> — {error}
+          {error && errorUi && (
+            <div className="alert alert-error rag-error" role="alert">
+              <div className="rag-error-body">
+                <strong>{errorUi.title}</strong>
+                <p className="rag-error-detail">{error}</p>
+                <p className="rag-error-hint">{errorUi.hint}</p>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={loading || !query.trim()}
+                  onClick={() => void runQuery(query, sectors, language, topK)}
+                >
+                  Réessayer
+                </button>
+              </div>
             </div>
           )}
 
@@ -328,19 +415,19 @@ export default function RagExplorerPage() {
           )}
 
           {!result && !error && !loading && (
-            <div className="empty-state">
+            <div className="incentive-result-empty rag-empty">
               <span className="empty-icon" aria-hidden>◈</span>
-              <p>Lancez une requête ou cliquez un exemple ci-dessus</p>
+              <p>Aucun chunk pour l’instant</p>
               <p className="empty-hint">
-                Les scores de pertinence sont estimés côté client (overlap lexical + rang).
+                Lancez une requête ou choisissez un exemple. Les scores de pertinence sont estimés côté client.
               </p>
             </div>
           )}
 
           {result && (
-            <>
+            <div className="rag-results-body">
               {allTags.length > 0 && (
-                <div className="filter-chips" style={{ marginBottom: '0.75rem' }}>
+                <div className="filter-chips">
                   <button
                     type="button"
                     className={`filter-chip${filterTag === 'all' ? ' is-active' : ''}`}
@@ -362,38 +449,40 @@ export default function RagExplorerPage() {
               )}
 
               {visible.length === 0 ? (
-                <div className="empty-state">
+                <div className="incentive-result-empty rag-empty rag-empty--compact">
                   <p>Aucun chunk pour ce filtre</p>
                 </div>
               ) : (
-                visible.map(c => (
-                  <article key={c.index} className="rag-result">
-                    <div className="rag-result-head">
-                      <span className="rag-result-rank">{c.index + 1}</span>
-                      {c.tags.map(t => (
-                        <span key={t} className="status-badge status-badge--violet">{t}</span>
-                      ))}
-                      <div className="rag-result-score">
-                        <div className="weight-track">
-                          <div
-                            className="weight-fill weight-fill--green"
-                            style={{ width: `${c.score * 100}%` }}
-                          />
+                <div className="rag-chunk-list">
+                  {visible.map(c => (
+                    <article key={c.index} className="rag-result">
+                      <div className="rag-result-head">
+                        <span className="rag-result-rank">{c.index + 1}</span>
+                        {c.tags.map(t => (
+                          <span key={t} className="status-badge status-badge--violet">{t}</span>
+                        ))}
+                        <div className="rag-result-score">
+                          <div className="weight-track">
+                            <div
+                              className="weight-fill weight-fill--green"
+                              style={{ width: `${c.score * 100}%` }}
+                            />
+                          </div>
+                          <strong>{(c.score * 100).toFixed(0)} %</strong>
                         </div>
-                        <strong>{(c.score * 100).toFixed(0)} %</strong>
                       </div>
-                    </div>
-                    <p className="rag-result-text">{c.text}</p>
-                  </article>
-                ))
+                      <p className="rag-result-text">{c.text}</p>
+                    </article>
+                  ))}
+                </div>
               )}
-            </>
+            </div>
           )}
         </section>
       </div>
 
       {assembled && (
-        <section className="panel dash-panel">
+        <section className="panel dash-panel rag-assembled">
           <div className="dash-panel-head">
             <h2 className="dash-panel-title">Contexte assemblé (prompt)</h2>
             <button
@@ -411,10 +500,10 @@ export default function RagExplorerPage() {
           </div>
           <p className="panel-subtitle">
             Texte qui serait injecté dans le system prompt du SLM pour secteur{' '}
-            <strong>{sectorLabel(sector)}</strong> / <strong>{language}</strong>.
+            <strong>{sectors.map(s => sectorLabel(s)).join(', ')}</strong> / <strong>{language}</strong>.
           </p>
           <pre className="rag-context-pre">
-            <span className="ctx-label"># RAG context · {sector} · {language}</span>
+            <span className="ctx-label"># RAG context · {sectors.join(', ')} · {language}</span>
             {'\n\n'}
             {assembled}
           </pre>

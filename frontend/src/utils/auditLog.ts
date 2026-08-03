@@ -1,5 +1,8 @@
 const KEY = 'ls_audit_log'
+const LEGACY_SESSION_KEY = 'ls_audit_log'
 const MAX = 80
+/** Retain entries for 30 days in localStorage (beyond browser session). */
+export const AUDIT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
 export type AuditKind =
   | 'incentive'
@@ -17,19 +20,58 @@ export type AuditEntry = {
   detail?: Record<string, unknown>
 }
 
-function readAll(): AuditEntry[] {
+function prune(entries: AuditEntry[]): AuditEntry[] {
+  const cutoff = Date.now() - AUDIT_RETENTION_MS
+  return entries
+    .filter(e => {
+      const t = Date.parse(e.at)
+      return Number.isFinite(t) ? t >= cutoff : true
+    })
+    .slice(0, MAX)
+}
+
+function migrateFromSession(): AuditEntry[] {
   try {
-    const raw = sessionStorage.getItem(KEY)
+    const raw = sessionStorage.getItem(LEGACY_SESSION_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as AuditEntry[]
-    return Array.isArray(parsed) ? parsed : []
+    if (!Array.isArray(parsed) || parsed.length === 0) return []
+    sessionStorage.removeItem(LEGACY_SESSION_KEY)
+    return parsed
+  } catch {
+    return []
+  }
+}
+
+function readAll(): AuditEntry[] {
+  try {
+    const raw = localStorage.getItem(KEY)
+    let entries: AuditEntry[] = []
+    if (raw) {
+      const parsed = JSON.parse(raw) as AuditEntry[]
+      if (Array.isArray(parsed)) entries = parsed
+    }
+    const legacy = migrateFromSession()
+    if (legacy.length > 0) {
+      const known = new Set(entries.map(e => e.id))
+      const merged = [
+        ...legacy.filter(e => e?.id && !known.has(e.id)),
+        ...entries,
+      ].sort((a, b) => b.at.localeCompare(a.at))
+      entries = prune(merged)
+      writeAll(entries)
+      return entries
+    }
+    const pruned = prune(entries)
+    if (pruned.length !== entries.length) writeAll(pruned)
+    return pruned
   } catch {
     return []
   }
 }
 
 function writeAll(entries: AuditEntry[]): void {
-  sessionStorage.setItem(KEY, JSON.stringify(entries.slice(0, MAX)))
+  localStorage.setItem(KEY, JSON.stringify(prune(entries)))
 }
 
 export function listAuditEntries(): AuditEntry[] {
@@ -52,7 +94,12 @@ export function appendAudit(
 }
 
 export function clearAuditLog(): void {
-  sessionStorage.removeItem(KEY)
+  localStorage.removeItem(KEY)
+  try {
+    sessionStorage.removeItem(LEGACY_SESSION_KEY)
+  } catch {
+    /* ignore */
+  }
 }
 
 export function exportAuditJson(): string {
@@ -60,7 +107,7 @@ export function exportAuditJson(): string {
 }
 
 /**
- * Importe un journal exporté (JSON) et le fusionne avec la session courante.
+ * Importe un journal exporté (JSON) et le fusionne avec le journal local.
  * Retourne le nombre d'entrées ajoutées. Lance une erreur si le JSON est invalide.
  */
 export function importAuditJson(json: string): number {

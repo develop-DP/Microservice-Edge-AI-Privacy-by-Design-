@@ -28,4 +28,11 @@ public class MetricsConfig {
                 .description("Total number of incentive generation requests")
                 .register(registry);
     }
+
+    @Bean
+    public Counter outcomePersistenceFailureCounter(MeterRegistry registry) {
+        return Counter.builder("loyaltyswitch.outcome.persistence.failures")
+                .description("Number of failed outcome persistence attempts")
+                .register(registry);
+    }
 }

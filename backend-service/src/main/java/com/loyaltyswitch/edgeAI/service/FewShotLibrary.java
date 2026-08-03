@@ -2,6 +2,8 @@ package com.loyaltyswitch.edgeAI.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.loyaltyswitch.edgeAI.domain.model.LifecycleSegment;
+import com.loyaltyswitch.edgeAI.domain.model.RewardTypePreference;
 import com.loyaltyswitch.edgeAI.domain.model.Sector;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -14,14 +16,14 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Few-shots Zero-PII (sector × langue × événement) pour enrichir le prompt SLM.
+ * Few-shots Zero-PII (sector × langue × événement × lifecycle × reward × cross-sector).
  * SI(t) reste calculé uniquement par {@link ScoreEngine} — jamais par le modèle.
  */
 @Slf4j
 @Component
 public class FewShotLibrary {
 
-    private static final int MAX_SHOTS = 10;
+    private static final int MAX_SHOTS = 4;
 
     private final ObjectMapper objectMapper;
     private final List<Shot> shots = new ArrayList<>();
@@ -37,13 +39,19 @@ public class FewShotLibrary {
             JsonNode examples = root.path("examples");
             if (examples.isArray()) {
                 for (JsonNode n : examples) {
-                    String sector = n.path("sector").asText("");
-                    String language = n.path("language").asText("");
-                    String eventType = n.path("event_type").asText("NORMAL");
                     String template = n.path("template").asText("");
-                    if (!template.isBlank()) {
-                        shots.add(new Shot(sector, language, eventType, template));
+                    if (template.isBlank()) {
+                        continue;
                     }
+                    shots.add(new Shot(
+                            n.path("sector").asText(""),
+                            n.path("language").asText(""),
+                            n.path("event_type").asText("NORMAL"),
+                            blankToNull(n.path("lifecycle").asText(null)),
+                            blankToNull(n.path("reward").asText(null)),
+                            blankToNull(n.path("cross_sector").asText(null)),
+                            template
+                    ));
                 }
             }
             log.info("Few-shot library loaded: {} examples", shots.size());
@@ -52,28 +60,55 @@ public class FewShotLibrary {
         }
     }
 
-    /**
-     * Sélectionne jusqu'à {@code MAX_SHOTS} exemples, en priorisant
-     * secteur+langue+événement, puis secteur+langue, puis langue seule.
-     */
     public List<String> select(Sector sector, String languageCode, String eventType) {
+        return select(sector, languageCode, eventType, null, null, null, MAX_SHOTS);
+    }
+
+    public List<String> select(Sector sector, String languageCode, String eventType, int limit) {
+        return select(sector, languageCode, eventType, null, null, null, limit);
+    }
+
+    /**
+     * Sélection enrichie : secteur/langue/événement + lifecycle + reward + cross-sector.
+     *
+     * @param sourceSector secteur d'origine (cross-sell) — peut être null
+     * @param targetSector secteur cible du message
+     */
+    public List<String> select(Sector targetSector,
+                               String languageCode,
+                               String eventType,
+                               Sector sourceSector,
+                               LifecycleSegment lifecycle,
+                               RewardTypePreference reward,
+                               int limit) {
         if (shots.isEmpty()) {
             return List.of();
         }
-        String sectorName = sector == null ? "" : sector.name();
+        int cap = Math.max(0, Math.min(limit, MAX_SHOTS));
+        if (cap == 0) {
+            return List.of();
+        }
+        String sectorName = targetSector == null ? "" : targetSector.name();
+        String sourceName = sourceSector == null ? "" : sourceSector.name();
         String lang = languageCode == null ? "fr" : languageCode.toLowerCase();
         String event = (eventType == null || eventType.isBlank()) ? "NORMAL" : eventType.toUpperCase();
+        String life = lifecycle == null ? "" : lifecycle.name();
+        String rew = (reward == null || reward == RewardTypePreference.NA) ? "" : reward.name();
+        boolean cross = sourceSector != null && targetSector != null
+                && sourceSector != targetSector;
 
         return shots.stream()
                 .filter(s -> s.language().equalsIgnoreCase(lang))
-                .sorted(Comparator.comparingInt((Shot s) -> -rank(s, sectorName, lang, event)))
-                .limit(MAX_SHOTS)
-                .filter(s -> rank(s, sectorName, lang, event) > 0)
+                .sorted(Comparator.comparingInt(
+                        (Shot s) -> -rank(s, sectorName, sourceName, lang, event, life, rew, cross)))
+                .limit(cap)
+                .filter(s -> rank(s, sectorName, sourceName, lang, event, life, rew, cross) > 0)
                 .map(Shot::template)
                 .toList();
     }
 
-    private static int rank(Shot s, String sector, String lang, String event) {
+    private static int rank(Shot s, String sector, String source, String lang,
+                            String event, String lifecycle, String reward, boolean cross) {
         int score = 0;
         if (s.language().equalsIgnoreCase(lang)) {
             score += 4;
@@ -86,8 +121,44 @@ public class FewShotLibrary {
         } else if ("NORMAL".equalsIgnoreCase(s.eventType()) || event.isBlank()) {
             score += 1;
         }
+        if (lifecycle != null && !lifecycle.isBlank()
+                && lifecycle.equalsIgnoreCase(nullToEmpty(s.lifecycle()))) {
+            score += 5;
+        } else if (s.lifecycle() != null && !s.lifecycle().isBlank()) {
+            // Shot lifecycle-spécifique sans match → pénalité pour laisser place aux génériques
+            score -= 2;
+        }
+        if (reward != null && !reward.isBlank()
+                && reward.equalsIgnoreCase(nullToEmpty(s.reward()))) {
+            score += 4;
+        } else if (s.reward() != null && !s.reward().isBlank()) {
+            score -= 1;
+        }
+        if (cross && s.crossSector() != null
+                && s.crossSector().equalsIgnoreCase(sector)
+                && s.sector().equalsIgnoreCase(source)) {
+            score += 6;
+        } else if (s.crossSector() != null && !s.crossSector().isBlank() && !cross) {
+            score -= 3;
+        }
         return score;
     }
 
-    public record Shot(String sector, String language, String eventType, String template) {}
+    private static String blankToNull(String v) {
+        return v == null || v.isBlank() ? null : v;
+    }
+
+    private static String nullToEmpty(String v) {
+        return v == null ? "" : v;
+    }
+
+    public record Shot(
+            String sector,
+            String language,
+            String eventType,
+            String lifecycle,
+            String reward,
+            String crossSector,
+            String template
+    ) {}
 }

@@ -37,9 +37,11 @@ HEALTHCHECK --interval=15s --timeout=5s --retries=5 --start-period=20s \
 # ── gguf : Debian + compilation llama-cpp (glibc native) — SANS torch ────────
 # Les wheels GitHub "linux_x86_64" sont musl (Alpine) → incompatibles Debian.
 # On compile llama-cpp-python (~15-25 min au 1er build, fiable sur glibc).
+# requirements-gguf-host.txt = requirements.txt + llama-cpp-python uniquement.
+# sentence-transformers/torch ne sont PAS installés ici (>2GB inutiles pour GGUF CPU).
 FROM base AS gguf
 
-COPY requirements.txt requirements-full.txt ./
+COPY requirements.txt requirements-gguf-host.txt ./
 
 ENV CMAKE_ARGS="-DGGML_NATIVE=OFF -DCMAKE_BUILD_TYPE=Release" \
     PIP_DEFAULT_TIMEOUT=600 \
@@ -51,7 +53,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         git \
         libgomp1 \
     && pip install --no-cache-dir --default-timeout=600 --retries=10 \
-        -r requirements-full.txt \
+        -r requirements.txt \
     && pip install --no-cache-dir --default-timeout=600 --retries=10 \
         --no-binary=llama-cpp-python \
         "llama-cpp-python==0.3.19" \

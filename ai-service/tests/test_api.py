@@ -1,8 +1,13 @@
 from unittest.mock import MagicMock, patch
+import os
+from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.config import settings
+from app.services import inference as inference_svc
 
 client = TestClient(app)
 
@@ -68,6 +73,14 @@ def test_generate_stub_camfranglais_health():
     text = response.json()["text"]
     assert "[NOM_SECTEUR]" in text
     assert "body fine" in text.lower() or "dey ready" in text.lower()
+
+
+def test_generate_rejects_too_large_prompt():
+    response = client.post(
+        "/generate",
+        json={"prompt": "x" * (settings.generate_max_prompt_chars + 1), "max_tokens": 50},
+    )
+    assert response.status_code == 422
 
 
 def test_rag_query_returns_chunks():
@@ -173,3 +186,19 @@ def test_chat_completion_accepts_user_profile():
     assert response.status_code == 200
     data = response.json()
     assert data["choices"][0]["message"]["content"]
+
+
+@pytest.mark.skipif(
+    os.getenv("RUN_GGUF_INTEGRATION") != "1",
+    reason="RUN_GGUF_INTEGRATION!=1",
+)
+def test_generate_real_gguf_optional():
+    if not Path(settings.model_path).is_file():
+        pytest.skip("MODEL_PATH absent for GGUF integration")
+    inference_svc.reset_runtime_state_for_tests()
+    response = client.post(
+        "/generate",
+        json={"prompt": "Langue: fr\nSecteur cible: RETAIL\nSMS fidélité zero pii", "max_tokens": 48},
+    )
+    assert response.status_code == 200
+    assert inference_svc.is_stub_mode() is False

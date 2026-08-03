@@ -11,7 +11,7 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 _shots: list[dict] | None = None
-_MAX = 10
+_MAX = 4
 
 
 def _path() -> Path:
@@ -42,11 +42,18 @@ def select(
     language_code: str | None,
     event_type: str | None = None,
     max_shots: int = _MAX,
+    source_sector: str | None = None,
+    lifecycle: str | None = None,
+    reward: str | None = None,
 ) -> list[str]:
-    """Sélectionne des templates few-shot par (sector, langue, événement)."""
+    """Sélectionne des templates few-shot (sector, langue, event, lifecycle, reward, cross)."""
     sector_name = (sector or "RETAIL").upper()
+    source_name = (source_sector or "").upper()
     lang = (language_code or "fr").lower()
     event = (event_type or "NORMAL").upper()
+    life = (lifecycle or "").upper()
+    rew = (reward or "").upper()
+    cross = bool(source_name and source_name != sector_name)
 
     def rank(s: dict) -> int:
         score = 0
@@ -59,6 +66,21 @@ def select(
             score += 2
         elif ev == "NORMAL":
             score += 1
+        shot_life = str(s.get("lifecycle") or "").upper()
+        if life and shot_life == life:
+            score += 5
+        elif shot_life:
+            score -= 2
+        shot_rew = str(s.get("reward") or "").upper()
+        if rew and shot_rew == rew:
+            score += 4
+        elif shot_rew:
+            score -= 1
+        shot_cross = str(s.get("cross_sector") or "").upper()
+        if cross and shot_cross == sector_name and str(s.get("sector", "")).upper() == source_name:
+            score += 6
+        elif shot_cross and not cross:
+            score -= 3
         return score
 
     ranked = sorted(_load(), key=rank, reverse=True)
@@ -74,8 +96,18 @@ def format_block(
     sector: str | None,
     language_code: str | None,
     event_type: str | None = None,
+    source_sector: str | None = None,
+    lifecycle: str | None = None,
+    reward: str | None = None,
 ) -> str:
-    shots = select(sector, language_code, event_type)
+    shots = select(
+        sector,
+        language_code,
+        event_type,
+        source_sector=source_sector,
+        lifecycle=lifecycle,
+        reward=reward,
+    )
     if not shots:
         return ""
     return "\nExemples (few-shot Zero-PII):\n" + "\n".join(f"- {t}" for t in shots)

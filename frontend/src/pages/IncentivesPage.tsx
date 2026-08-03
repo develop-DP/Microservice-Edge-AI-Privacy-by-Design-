@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   checkGuardrail,
+  fetchChannelConfig,
+  fetchIncentivePresets,
   fetchScoringConfig,
   generateIncentive,
-  listCulturalEvents,
+  saveIncentivePresets,
 } from '@/api/client'
 import {
   AGE_BUCKETS,
@@ -39,27 +41,45 @@ import {
   sectorLabel,
   sexLabel,
 } from '@/constants/options'
+
+const CULTURAL_AREAS = [
+  { code: 'CM', label: 'Afrique centrale francophone (CM)' },
+  { code: 'SN', label: 'Afrique de l’ouest francophone (SN, CI…)' },
+  { code: 'NG', label: 'Afrique anglophone (NG, GH…)' },
+  { code: 'GQ', label: 'Afrique équatoriale (CM-EN, GQ…)' },
+]
+
 import {
   DEFAULT_INCENTIVE_PRESET,
+  defaultsFromPresetDto,
+  defaultsToPresetPayload,
   formFromDefaults,
   loadIncentiveDefaults,
+  presetSourceLabel,
   saveIncentiveDefaults,
   type IncentiveDefaults,
+  type PresetSource,
 } from '@/utils/incentiveDefaults'
 import { generateUUID } from '@/utils/uuid'
 import { appendAudit } from '@/utils/auditLog'
+import { simulateScore as simulateScoreUtil, type SimEventType } from '@/utils/scoreSimulator'
+import { useCulturalEventsStore } from '@/store/culturalEventsStore'
 import ToneBadge from '@/components/ToneBadge'
 import ScoreGauge from '@/components/ScoreGauge'
 import Pagination from '@/components/Pagination'
 import WorkflowSteps from '@/components/WorkflowSteps'
+import BatchIncentiveModal, {
+  type BatchHistorySuccess,
+} from '@/components/BatchIncentiveModal'
 import { usePagination } from '@/hooks/usePagination'
 import { useToast } from '@/components/Toast'
+import { IconUpload } from '@/components/icons'
 import type {
   AgeBucket,
   AvailabilityWindow,
   AvgBasketTier,
   Channel,
-  CulturalContextResponse,
+  ChannelConfigResponse,
   DeviceType,
   GuardrailCheckResponse,
   IncentiveRequest,
@@ -103,7 +123,7 @@ const SCENARIOS: Scenario[] = [
       availablePoints: 850,
       languageCode: 'fr',
       region: 'CM',
-      channels: ['SMS', 'PUSH'],
+      channels: ['SMS'],
     },
   },
   {
@@ -115,7 +135,7 @@ const SCENARIOS: Scenario[] = [
       availablePoints: 320,
       languageCode: 'camfranglais',
       region: 'CM',
-      channels: ['SMS', 'WHATSAPP'],
+      channels: ['SMS'],
     },
   },
   {
@@ -182,23 +202,6 @@ const SECTOR_RULES: { sector: Sector; channels: Channel[]; tip: string }[] = [
   },
 ]
 
-const CALENDAR_DEFAULT: Record<string, number> = {
-  PAYDAY: 1,
-  FESTIVAL: 0.95,
-  MARKET_DAY: 0.75,
-  TONTINE: 0.45,
-  FUNERAL: 0.1,
-  NONE: 0.5,
-}
-const LIQUIDITY_DEFAULT: Record<string, number> = {
-  PAYDAY: 1,
-  FESTIVAL: 0.9,
-  MARKET_DAY: 0.7,
-  TONTINE: 0.4,
-  FUNERAL: 0.2,
-  NONE: 0.5,
-}
-
 function toggleChannel(current: Channel[] | undefined, channel: Channel): Channel[] {
   const set = new Set(current ?? [])
   if (set.has(channel)) set.delete(channel)
@@ -213,21 +216,19 @@ function simulateScore(
   language: LanguageCode,
   scoring: ScoringConfigResponse | null,
 ): { score: number; pointsF: number; calF: number; liqF: number; boost: number } {
-  const wP = scoring?.weightPoints ?? 0.4
-  const wC = scoring?.weightCalendar ?? 0.3
-  const wL = scoring?.weightLiquidity ?? 0.3
-  const high = scoring?.pointsThresholdHigh ?? 500
-  const boostFactor = scoring?.vernacularBoost ?? 1.1
-  const calMap = scoring?.calendarFactors ?? CALENDAR_DEFAULT
-  const liqMap = scoring?.liquidityFactors ?? LIQUIDITY_DEFAULT
-
-  const pointsF = points <= 0 ? 0 : Math.min(1, points / high)
-  const calF = calMap[eventType] ?? calMap.NONE ?? 0.5
-  const liqF = liqMap[eventType] ?? liqMap.NONE ?? 0.5
-  const vernLangs = scoring?.vernacularLanguages ?? ['camfranglais', 'pidgin']
-  const boost = vernLangs.includes(language) ? boostFactor : 1
-  const raw = pointsF * wP + calF * wC + liqF * wL
-  return { score: Math.min(1, raw * boost), pointsF, calF, liqF, boost }
+  const breakdown = simulateScoreUtil(
+    points,
+    language,
+    (eventType === 'NONE' ? 'NONE' : eventType) as SimEventType,
+    scoring,
+  )
+  return {
+    score: breakdown.score,
+    pointsF: breakdown.pointsFactor,
+    calF: breakdown.calendarFactor,
+    liqF: breakdown.liquidityFactor,
+    boost: breakdown.linguisticBoost,
+  }
 }
 
 function smsStats(text: string): { chars: number; segments: number; over: boolean } {
@@ -251,8 +252,18 @@ export default function IncentivesPage() {
 
   const [scoring, setScoring] = useState<ScoringConfigResponse | null>(null)
   const [scoringError, setScoringError] = useState<string | null>(null)
-  const [events, setEvents] = useState<CulturalContextResponse[]>([])
+  const allEvents = useCulturalEventsStore(s => s.events)
+  const refreshActive = useCulturalEventsStore(s => s.refreshActive)
+  const events = useMemo(
+    () => allEvents.filter(e => e.activeToday && e.region === 'CM'),
+    [allEvents],
+  )
   const [defaults, setDefaults] = useState<IncentiveDefaults>(() => loadIncentiveDefaults())
+  const [presetSource, setPresetSource] = useState<PresetSource>(() =>
+    localStorage.getItem('ls_incentive_defaults') ? 'local-cache' : 'default',
+  )
+  const [presetSyncing, setPresetSyncing] = useState(false)
+  const [channelConfig, setChannelConfig] = useState<ChannelConfigResponse | null>(null)
   const [saved, setSaved] = useState(false)
 
   const [simPoints, setSimPoints] = useState(500)
@@ -262,10 +273,48 @@ export default function IncentivesPage() {
   const [form, setForm] = useState<IncentiveRequest>(() => formFromDefaults())
   const [result, setResult] = useState<IncentiveResponse | null>(null)
   const [loading, setLoading] = useState(false)
+  const [loadElapsedSec, setLoadElapsedSec] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [guard, setGuard] = useState<GuardrailCheckResponse | null>(null)
   const [guardLoading, setGuardLoading] = useState(false)
+  /** Étape active du wizard avancé (0=profil, 1=contexte, 2=canaux). */
+  const [genStep, setGenStep] = useState(0)
+  /** Scénario sélectionné (null = presets opérateur). */
+  const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null)
+  /** Accordion options avancées ouvert. */
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  /** Modal traitement par lot (CSV / saisie manuelle). */
+  const [batchOpen, setBatchOpen] = useState(false)
+  /** Valeur locale du slider points — évite un re-render complet à chaque tick. */
+  const [pointsDraft, setPointsDraft] = useState(() => form.availablePoints)
+  const loadTimerRef = useRef<number | null>(null)
+  const generateBtnRef = useRef<HTMLButtonElement | null>(null)
+
+  useEffect(() => {
+    setPointsDraft(form.availablePoints)
+  }, [form.availablePoints])
+
+  useEffect(() => {
+    if (!loading) {
+      if (loadTimerRef.current != null) {
+        window.clearInterval(loadTimerRef.current)
+        loadTimerRef.current = null
+      }
+      setLoadElapsedSec(0)
+      return
+    }
+    setLoadElapsedSec(0)
+    loadTimerRef.current = window.setInterval(() => {
+      setLoadElapsedSec(s => s + 1)
+    }, 1000)
+    return () => {
+      if (loadTimerRef.current != null) {
+        window.clearInterval(loadTimerRef.current)
+        loadTimerRef.current = null
+      }
+    }
+  }, [loading])
 
   useEffect(() => {
     fetchScoringConfig()
@@ -273,10 +322,32 @@ export default function IncentivesPage() {
       .catch(err =>
         setScoringError(err instanceof Error ? err.message : 'Config scoring inaccessible'),
       )
-    listCulturalEvents({ activeOnly: true, region: 'CM' })
-      .then(setEvents)
-      .catch(() => setEvents([]))
-  }, [])
+    void refreshActive('CM')
+    fetchChannelConfig()
+      .then(setChannelConfig)
+      .catch(() => setChannelConfig(null))
+    setPresetSyncing(true)
+    fetchIncentivePresets()
+      .then(dto => {
+        const next = defaultsFromPresetDto(dto)
+        setDefaults(next)
+        saveIncentiveDefaults(next)
+        setPresetSource('server')
+      })
+      .catch(() => {
+        setPresetSource(
+          localStorage.getItem('ls_incentive_defaults') ? 'local-cache' : 'default',
+        )
+      })
+      .finally(() => setPresetSyncing(false))
+  }, [refreshActive])
+
+  function patchForm(patch: Partial<IncentiveRequest>) {
+    startTransition(() => {
+      setForm(f => ({ ...f, ...patch }))
+      setSelectedScenarioId(null)
+    })
+  }
 
   const sim = useMemo(
     () => simulateScore(simPoints, simEvent, simLang, scoring),
@@ -284,7 +355,7 @@ export default function IncentivesPage() {
   )
 
   const previewText = result
-    ? renderPreview(result.messageTemplate, form.availablePoints, form.targetSector, form.sex ?? 'NA')
+    ? renderPreview(result.messageTemplate, pointsDraft, form.targetSector, form.sex ?? 'NA')
     : ''
   const sms = smsStats(previewText || result?.messageTemplate || '')
 
@@ -293,66 +364,154 @@ export default function IncentivesPage() {
     setParams(next === 'rules' ? { tab: 'rules' } : { tab: 'generation' }, { replace: true })
   }
 
-  function handleSavePresets(e: React.FormEvent) {
-    e.preventDefault()
-    saveIncentiveDefaults(defaults)
-    appendAudit('system', 'Presets opérateur enregistrés', {
-      source: defaults.sourceSector,
-      target: defaults.targetSector,
-    })
-    toast('Presets opérateur enregistrés')
-    setSaved(true)
-    window.setTimeout(() => setSaved(false), 2000)
+  function syncFormFromDefaults(d: IncentiveDefaults, keepUuid?: string) {
+    const next: IncentiveRequest = {
+      userUuid: keepUuid ?? generateUUID(),
+      sourceSector: d.sourceSector,
+      targetSector: d.targetSector,
+      availablePoints: d.availablePoints,
+      languageCode: d.languageCode,
+      region: d.region,
+      channels: [...d.channels],
+      sex: d.sex,
+      ageBucket: d.ageBucket,
+      fastMode: d.fastMode,
+      skipRag: d.fastMode ? true : d.skipRag,
+    }
+    setForm(next)
+    setPointsDraft(d.availablePoints)
+    return next
   }
 
-  function handleResetPresets() {
-    setDefaults({ ...DEFAULT_INCENTIVE_PRESET })
-    saveIncentiveDefaults(DEFAULT_INCENTIVE_PRESET)
-    appendAudit('system', 'Presets opérateur réinitialisés')
-    toast('Presets réinitialisés', 'info')
-    setSaved(true)
-    window.setTimeout(() => setSaved(false), 2000)
+  async function handleSavePresets(e: React.FormEvent) {
+    e.preventDefault()
+    const toSave: IncentiveDefaults = {
+      ...defaults,
+      skipRag: defaults.fastMode ? true : !!defaults.skipRag,
+      fastMode: !!defaults.fastMode,
+    }
+    setDefaults(toSave)
+    saveIncentiveDefaults(toSave)
+    syncFormFromDefaults(toSave, form.userUuid)
+    setSelectedScenarioId(null)
+    setPresetSyncing(true)
+    try {
+      const savedDto = await saveIncentivePresets(defaultsToPresetPayload(toSave))
+      const fromServer = defaultsFromPresetDto(savedDto)
+      setDefaults(fromServer)
+      saveIncentiveDefaults(fromServer)
+      setPresetSource('server')
+      appendAudit('system', 'Presets serveur enregistrés', {
+        source: fromServer.sourceSector,
+        target: fromServer.targetSector,
+        fastMode: fromServer.fastMode,
+      })
+      toast('Presets serveur enregistrés')
+    } catch (err) {
+      setPresetSource('local-cache')
+      appendAudit('system', 'Presets enregistrés en cache local (serveur indisponible)', {
+        source: toSave.sourceSector,
+        target: toSave.targetSector,
+      })
+      toast(
+        err instanceof Error
+          ? `Serveur indisponible — cache local : ${err.message}`
+          : 'Serveur indisponible — presets en cache local',
+        'info',
+      )
+    } finally {
+      setPresetSyncing(false)
+      setSaved(true)
+      window.setTimeout(() => setSaved(false), 2000)
+    }
+  }
+
+  async function handleResetPresets() {
+    const reset = { ...DEFAULT_INCENTIVE_PRESET }
+    setDefaults(reset)
+    saveIncentiveDefaults(reset)
+    syncFormFromDefaults(reset, form.userUuid)
+    setSelectedScenarioId(null)
+    setPresetSyncing(true)
+    try {
+      const savedDto = await saveIncentivePresets(defaultsToPresetPayload(reset))
+      const fromServer = defaultsFromPresetDto(savedDto)
+      setDefaults(fromServer)
+      saveIncentiveDefaults(fromServer)
+      setPresetSource('server')
+      appendAudit('system', 'Presets serveur réinitialisés')
+      toast('Presets serveur réinitialisés', 'info')
+    } catch {
+      setPresetSource('local-cache')
+      appendAudit('system', 'Presets réinitialisés (cache local)')
+      toast('Presets réinitialisés (cache local)', 'info')
+    } finally {
+      setPresetSyncing(false)
+      setSaved(true)
+      window.setTimeout(() => setSaved(false), 2000)
+    }
   }
 
   function applyScenario(s: Scenario) {
-    setForm(f => ({
-      ...f,
-      userUuid: generateUUID(),
-      ...s.form,
-      channels: s.form.channels ? [...s.form.channels] : f.channels,
-    }))
-    setResult(null)
-    setGuard(null)
-    setError(null)
-    toast(`Scénario « ${s.label} » appliqué`, 'info')
+    startTransition(() => {
+      setForm(f => {
+        const next = {
+          ...f,
+          userUuid: generateUUID(),
+          ...s.form,
+          channels: s.form.channels ? [...s.form.channels] : f.channels,
+          skipRag: true,
+          fastMode: true,
+        }
+        setPointsDraft(next.availablePoints)
+        return next
+      })
+      setResult(null)
+      setGuard(null)
+      setError(null)
+      setSelectedScenarioId(s.id)
+      setGenStep(2)
+      setAdvancedOpen(false)
+    })
+    toast(`Scénario « ${s.label} » prêt — cliquez Générer`, 'info')
+    window.requestAnimationFrame(() => generateBtnRef.current?.focus())
   }
 
-  async function handleGenerate(e?: React.FormEvent) {
-    e?.preventDefault()
+  async function runGenerate(payloadForm: IncentiveRequest) {
+    if (loading) return
     setLoading(true)
     setError(null)
     setGuard(null)
     try {
-      const resp = await generateIncentive(form)
+      const payload: IncentiveRequest = {
+        ...payloadForm,
+        availablePoints: payloadForm.availablePoints,
+        channels: payloadForm.channels?.length ? payloadForm.channels : ['PUSH'],
+        skipRag: payloadForm.fastMode ? true : !!payloadForm.skipRag,
+        fastMode: !!payloadForm.fastMode,
+      }
+      const resp = await generateIncentive(payload)
       setResult(resp)
       setHistory(h =>
         [
           {
             id: `${Date.now()}`,
             at: new Date().toISOString(),
-            form: { ...form, channels: [...(form.channels ?? [])] },
+            form: { ...payload, channels: [...(payload.channels ?? [])] },
             result: resp,
           },
           ...h,
         ].slice(0, 12),
       )
       appendAudit('incentive', `Incitation ${resp.detectedTone} · ${resp.processingTimeMs} ms`, {
-        uuidPrefix: form.userUuid.slice(0, 8),
+        uuidPrefix: payload.userUuid.slice(0, 8),
         score: resp.incentiveScore,
         tone: resp.detectedTone,
         latencyMs: resp.processingTimeMs,
-        channels: form.channels,
+        channels: payload.channels,
         event: resp.activeEventType,
+        fastMode: payload.fastMode,
+        skipRag: payload.skipRag,
       })
       toast(`Incitation générée en ${resp.processingTimeMs} ms`)
 
@@ -372,12 +531,71 @@ export default function IncentivesPage() {
     }
   }
 
+  async function handleGenerate(e?: React.FormEvent) {
+    e?.preventDefault()
+    await runGenerate({ ...form, availablePoints: pointsDraft })
+  }
+
+  /** 1-clic ops : recharge les presets serveur (fallback cache) puis génère. */
+  async function handleGenerateWithPresets() {
+    if (loading) return
+    let d = defaults
+    try {
+      const dto = await fetchIncentivePresets()
+      d = defaultsFromPresetDto(dto)
+      setDefaults(d)
+      saveIncentiveDefaults(d)
+      setPresetSource('server')
+    } catch {
+      d = loadIncentiveDefaults()
+      setDefaults(d)
+      setPresetSource(
+        localStorage.getItem('ls_incentive_defaults') ? 'local-cache' : 'default',
+      )
+    }
+    const next = syncFormFromDefaults(d)
+    setSelectedScenarioId(null)
+    setResult(null)
+    setGuard(null)
+    setError(null)
+    await runGenerate(next)
+  }
+
   function reloadFromHistory(entry: HistoryEntry) {
     setForm({ ...entry.form, channels: [...(entry.form.channels ?? [])] })
+    setPointsDraft(entry.form.availablePoints)
     setResult(entry.result)
     setGuard(null)
+    setSelectedScenarioId(null)
+    setGenStep(2)
+    setAdvancedOpen(true)
     setTab('generate')
     toast('Génération rechargée', 'info')
+  }
+
+  function handleBatchComplete(successes: BatchHistorySuccess[]) {
+    if (successes.length === 0) return
+    const now = Date.now()
+    const last = successes[successes.length - 1]
+    setForm({ ...last.form, channels: [...(last.form.channels ?? [])] })
+    setPointsDraft(last.form.availablePoints)
+    setResult(last.result)
+    setGuard(null)
+    setSelectedScenarioId(null)
+    setHistory(h =>
+      [
+        ...successes
+          .map((s, i) => ({
+            id: `${now}-batch-${i}`,
+            at: new Date().toISOString(),
+            form: { ...s.form, channels: [...(s.form.channels ?? [])] },
+            result: s.result,
+          }))
+          .reverse(),
+        ...h,
+      ].slice(0, 12),
+    )
+    toast(`Lot terminé · ${successes.length} génération(s) ajoutée(s) à l’historique`)
   }
 
   const deliveries = result?.channelDeliveries ?? []
@@ -386,28 +604,23 @@ export default function IncentivesPage() {
 
   const historyPager = usePagination(history, { pageSize: 6, resetKey: history[0]?.id })
 
-  const workflowCurrent = useMemo(() => {
-    if (guard) return 4
-    if (result) return 3
-    if ((form.channels?.length ?? 0) > 0 && form.availablePoints >= 0) return 2
-    if (form.userUuid) return 1
-    return 0
-  }, [form.channels, form.availablePoints, form.userUuid, result, guard])
-
-  const workflowDone = useMemo(() => {
-    if (guard) return 4
-    if (result) return 2
-    return Math.max(0, workflowCurrent - 1)
-  }, [guard, result, workflowCurrent])
+  /** Étapes du wizard formulaire (0–2) déjà validées. */
+  const wizardDone = useMemo(() => {
+    if ((form.channels?.length ?? 0) > 0 && form.targetSector && form.languageCode && form.userUuid)
+      return 2
+    if (form.userUuid && form.targetSector && form.languageCode) return 1
+    if (form.userUuid) return 0
+    return -1
+  }, [form.userUuid, form.targetSector, form.languageCode, form.channels])
 
   return (
     <div className="page page-enter page-console">
       <header className="dash-home-head">
         <div className="page-hero page-hero--compact">
-          <p className="page-eyebrow">Pilotage</p>
+          <p className="page-eyebrow">Opérations</p>
           <h1>Incitations</h1>
           <p className="page-subtitle">
-            Règles SI(t), simulateur de profil et génération Zero-PII multi-canaux —{' '}
+            Presets locaux → scénario ou 1-clic → génération Zero-PII multi-canaux —{' '}
             <Link to="/events" className="chat-link">contexte culturel</Link>
             {' · '}
             <Link to="/settings" className="chat-link">guardrails</Link>
@@ -437,7 +650,7 @@ export default function IncentivesPage() {
       </div>
 
       {tab === 'rules' && (
-        <div className="page-body" role="tabpanel">
+        <div className="page-body page-body--rules" role="tabpanel">
           <section className="panel dash-panel">
             <div className="dash-panel-head">
               <h2 className="dash-panel-title">Formule SI(t)</h2>
@@ -511,26 +724,26 @@ export default function IncentivesPage() {
               <span className="dash-panel-meta">Calcul local</span>
             </div>
             <p className="panel-subtitle">
-              Ajustez points, événement et langue — le score SI(t) se met à jour sans appeler l&apos;API.
+              Points, événement et langue — score SI(t) sans appeler l&apos;API.
             </p>
-            <div className="field">
-              <label htmlFor="sim-pts">
-                Points disponibles&nbsp;
-                <span className="field-value">{simPoints.toLocaleString()}</span>
-              </label>
-              <input
-                id="sim-pts"
-                type="range"
-                min={0}
-                max={2000}
-                step={25}
-                className="range-input"
-                value={simPoints}
-                onChange={e => setSimPoints(+e.target.value)}
-              />
-            </div>
-            <div className="field-row gap-md">
-              <div className="field flex-1">
+            <div className="incentive-fields">
+              <div className="field field--full">
+                <label htmlFor="sim-pts">
+                  Points disponibles&nbsp;
+                  <span className="field-value">{simPoints.toLocaleString()}</span>
+                </label>
+                <input
+                  id="sim-pts"
+                  type="range"
+                  min={0}
+                  max={2000}
+                  step={25}
+                  className="range-input"
+                  value={simPoints}
+                  onChange={e => setSimPoints(+e.target.value)}
+                />
+              </div>
+              <div className="field">
                 <label htmlFor="sim-ev">Événement culturel</label>
                 <select
                   id="sim-ev"
@@ -544,7 +757,7 @@ export default function IncentivesPage() {
                   ))}
                 </select>
               </div>
-              <div className="field flex-1">
+              <div className="field">
                 <label htmlFor="sim-lang">Langue</label>
                 <select
                   id="sim-lang"
@@ -559,7 +772,7 @@ export default function IncentivesPage() {
               </div>
             </div>
             <ScoreGauge score={sim.score} />
-            <div className="result-kpi-strip" style={{ marginTop: '0.75rem' }}>
+            <div className="result-kpi-strip">
               <div className="result-kpi">
                 <span>Points</span>
                 <strong>{(sim.pointsF * 100).toFixed(0)} %</strong>
@@ -578,8 +791,7 @@ export default function IncentivesPage() {
               </div>
             </div>
             <p className="sim-note">
-              Score simulé <strong>{sim.score.toFixed(2)}</strong> — miroir du ScoreEngine backend.
-              Passez à l&apos;onglet Génération pour un message réel.
+              Score simulé <strong>{sim.score.toFixed(2)}</strong> — miroir du ScoreEngine.
             </p>
             <button type="button" className="btn btn-primary w-full" onClick={() => {
               setForm(f => ({
@@ -587,54 +799,71 @@ export default function IncentivesPage() {
                 availablePoints: simPoints,
                 languageCode: simLang,
                 userUuid: generateUUID(),
+                fastMode: f.fastMode ?? true,
+                skipRag: f.fastMode !== false,
               }))
+              setPointsDraft(simPoints)
+              setSelectedScenarioId(null)
+              setGenStep(0)
+              setAdvancedOpen(false)
               setTab('generate')
-              toast('Profil transféré vers Génération', 'info')
+              toast('Profil prêt — cliquez Générer', 'info')
+              window.requestAnimationFrame(() => generateBtnRef.current?.focus())
             }}>
               Utiliser ce profil pour générer
             </button>
           </section>
 
-          <section className="panel dash-panel" style={{ gridColumn: '1 / -1' }}>
+          <section className="panel dash-panel incentive-span-full">
             <div className="dash-panel-head">
               <h2 className="dash-panel-title">Presets par secteur</h2>
+              <span className="dash-panel-meta">Canaux &amp; conseils</span>
             </div>
-            <div className="table-scroll">
-              <table className="sector-table">
-                <thead>
-                  <tr>
-                    <th>Secteur</th>
-                    <th>Canaux typiques</th>
-                    <th>Conseil opérateur</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {SECTOR_RULES.map(r => (
-                    <tr key={r.sector}>
-                      <td className="sector-name">{sectorLabel(r.sector)}</td>
-                      <td>
-                        <div className="channel-badges">
-                          {r.channels.map(c => (
-                            <span key={c} className="pill pill-ok">{channelLabel(c)}</span>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="sector-desc">{r.tip}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="incentive-sector-grid">
+              {SECTOR_RULES.map(r => (
+                <article key={r.sector} className="incentive-sector-card">
+                  <h3>{sectorLabel(r.sector)}</h3>
+                  <div className="channel-badges">
+                    {r.channels.map(c => (
+                      <span key={c} className="pill pill-ok">{channelLabel(c)}</span>
+                    ))}
+                  </div>
+                  <p>{r.tip}</p>
+                </article>
+              ))}
             </div>
           </section>
 
-          <section className="panel form-card dash-panel">
+          <section className="panel form-card dash-panel incentive-span-full">
             <div className="dash-panel-head">
               <h2 className="dash-panel-title">Presets opérateur</h2>
-              <span className="dash-panel-meta">localStorage</span>
+              <span className="dash-panel-meta">
+                {presetSyncing ? 'sync…' : presetSourceLabel(presetSource)}
+              </span>
             </div>
-            <form onSubmit={handleSavePresets} noValidate>
-              <div className="field-row gap-md">
-                <div className="field flex-1">
+            <p className="panel-subtitle">
+              Configurer une fois — utilisés par « Générer avec mes presets » dans l&apos;onglet
+              Génération. Source principale : <strong>presets serveur</strong>{' '}
+              (<code>GET/PUT /api/v1/settings/incentive-presets</code>). Le navigateur garde un{' '}
+              <em>cache local</em> hors ligne uniquement.
+            </p>
+            {channelConfig && (
+              <div className="modal-info" role="note" style={{ marginBottom: '0.75rem' }}>
+                <strong>Canaux — {channelConfig.mode}</strong>
+                <br />
+                {channelConfig.hint}
+                {channelConfig.mode === 'local-simulator' && (
+                  <>
+                    {' '}
+                    Démo webhook : <code>scripts\demo-channel-webhook.cmd</code> puis
+                    <code> CHANNEL_WEBHOOK_URL=http://127.0.0.1:9099/webhook</code>.
+                  </>
+                )}
+              </div>
+            )}
+            <form onSubmit={e => void handleSavePresets(e)} noValidate>
+              <div className="incentive-fields">
+                <div className="field">
                   <label htmlFor="r-src">Secteur source</label>
                   <select
                     id="r-src"
@@ -649,7 +878,7 @@ export default function IncentivesPage() {
                     ))}
                   </select>
                 </div>
-                <div className="field flex-1">
+                <div className="field">
                   <label htmlFor="r-tgt">Secteur cible</label>
                   <select
                     id="r-tgt"
@@ -664,27 +893,25 @@ export default function IncentivesPage() {
                     ))}
                   </select>
                 </div>
-              </div>
-              <div className="field">
-                <label htmlFor="r-pts">
-                  Points&nbsp;
-                  <span className="field-value">{defaults.availablePoints.toLocaleString()}</span>
-                </label>
-                <input
-                  id="r-pts"
-                  type="range"
-                  min={0}
-                  max={5000}
-                  step={50}
-                  className="range-input"
-                  value={defaults.availablePoints}
-                  onChange={e =>
-                    setDefaults(d => ({ ...d, availablePoints: +e.target.value }))
-                  }
-                />
-              </div>
-              <div className="field-row gap-md">
-                <div className="field flex-1">
+                <div className="field field--full">
+                  <label htmlFor="r-pts">
+                    Points&nbsp;
+                    <span className="field-value">{defaults.availablePoints.toLocaleString()}</span>
+                  </label>
+                  <input
+                    id="r-pts"
+                    type="range"
+                    min={0}
+                    max={5000}
+                    step={50}
+                    className="range-input"
+                    value={defaults.availablePoints}
+                    onChange={e =>
+                      setDefaults(d => ({ ...d, availablePoints: +e.target.value }))
+                    }
+                  />
+                </div>
+                <div className="field">
                   <label htmlFor="r-lang">Langue</label>
                   <select
                     id="r-lang"
@@ -702,48 +929,89 @@ export default function IncentivesPage() {
                     ))}
                   </select>
                 </div>
-                <div className="field flex-1">
-                  <label htmlFor="r-reg">Région</label>
-                  <input
+                <div className="field">
+                  <label htmlFor="r-reg">Aire culturelle</label>
+                  <select
                     id="r-reg"
                     className="input"
                     value={defaults.region}
-                    maxLength={5}
                     onChange={e => setDefaults(d => ({ ...d, region: e.target.value }))}
-                  />
+                  >
+                    {CULTURAL_AREAS.map(a => (
+                      <option key={a.code} value={a.code}>{a.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <fieldset className="field field--full channel-fieldset">
+                  <legend>Canaux par défaut</legend>
+                  <div className="channel-grid">
+                    {CHANNELS.map(ch => {
+                      const checked = defaults.channels.includes(ch)
+                      return (
+                        <label
+                          key={ch}
+                          className={`channel-check${checked ? ' channel-check--active' : ''}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setDefaults(d => ({
+                                ...d,
+                                channels: toggleChannel(d.channels, ch),
+                              }))
+                            }
+                          />
+                          <span className="channel-check-label">{channelLabel(ch)}</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                </fieldset>
+                <div className="field field--full">
+                  <label className="toggle">
+                    <input
+                      type="checkbox"
+                      checked={!!defaults.fastMode}
+                      onChange={e => {
+                        const on = e.target.checked
+                        setDefaults(d => ({
+                          ...d,
+                          fastMode: on,
+                          skipRag: on ? true : d.skipRag,
+                        }))
+                      }}
+                    />
+                    Mode rapide par défaut (recommandé CPU)
+                  </label>
+                </div>
+                <div className="field field--full">
+                  <label className="toggle">
+                    <input
+                      type="checkbox"
+                      checked={!!defaults.skipRag || !!defaults.fastMode}
+                      disabled={!!defaults.fastMode}
+                      onChange={e => setDefaults(d => ({ ...d, skipRag: e.target.checked }))}
+                    />
+                    Skip RAG par défaut
+                    {defaults.fastMode ? ' (inclus dans mode rapide)' : ''}
+                  </label>
                 </div>
               </div>
-              <fieldset className="field channel-fieldset">
-                <legend>Canaux par défaut</legend>
-                <div className="channel-grid">
-                  {CHANNELS.map(ch => {
-                    const checked = defaults.channels.includes(ch)
-                    return (
-                      <label
-                        key={ch}
-                        className={`channel-check${checked ? ' channel-check--active' : ''}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setDefaults(d => ({
-                              ...d,
-                              channels: toggleChannel(d.channels, ch),
-                            }))
-                          }
-                        />
-                        <span className="channel-check-label">{channelLabel(ch)}</span>
-                      </label>
-                    )
-                  })}
-                </div>
-              </fieldset>
-              <div className="field-row gap-md">
-                <button type="submit" className="btn btn-primary flex-1">
-                  {saved ? 'Enregistré' : 'Enregistrer les presets'}
+              <div className="parcours-nav" style={{ borderTop: 'none', paddingTop: 'var(--space-2)' }}>
+                <button type="submit" className="btn btn-primary" disabled={presetSyncing}>
+                  {saved
+                    ? 'Enregistré'
+                    : presetSyncing
+                      ? 'Enregistrement…'
+                      : 'Enregistrer les presets serveur'}
                 </button>
-                <button type="button" className="btn btn-ghost" onClick={handleResetPresets}>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => void handleResetPresets()}
+                  disabled={presetSyncing}
+                >
                   Réinitialiser
                 </button>
               </div>
@@ -753,454 +1021,660 @@ export default function IncentivesPage() {
       )}
 
       {tab === 'generate' && (
-        <div className="page-body" role="tabpanel">
-          <section className="panel form-card dash-panel" style={{ gridColumn: '1 / -1' }}>
+        <div className="page-body page-body--incentives" role="tabpanel">
+          <section className="panel form-card dash-panel parcours-panel incentive-ops">
             <div className="dash-panel-head">
-              <h2 className="dash-panel-title">Pipeline opérateur</h2>
-              <span className="dash-panel-meta">Profil → Contexte → Canaux → Génération → Contrôle</span>
-            </div>
-            <WorkflowSteps
-              current={workflowCurrent}
-              completedThrough={workflowDone}
-              steps={[
-                { id: 'profil', label: 'Profil', hint: 'UUID Zero-PII' },
-                { id: 'contexte', label: 'Contexte', hint: 'Secteur / langue' },
-                { id: 'canaux', label: 'Canaux', hint: 'SMS · WA · Push' },
-                { id: 'gen', label: 'Génération', hint: 'SI(t) + message' },
-                { id: 'ctrl', label: 'Contrôle', hint: 'Guardrails' },
-              ]}
-            />
-          </section>
-
-          <section className="panel form-card dash-panel">
-            <div className="dash-panel-head">
-              <h2 className="dash-panel-title">Parcours de génération</h2>
+              <h2 className="dash-panel-title">Génération ops</h2>
               <span className="dash-panel-meta">POST /api/v1/incentive</span>
             </div>
 
-            <div className="scenario-row" aria-label="Scénarios prêts">
-              {SCENARIOS.map(s => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className="filter-chip"
-                  onClick={() => applyScenario(s)}
+            <div className="parcours-status" aria-live="polite">
+              <span className={`parcours-status-pill${result ? ' is-ok' : loading ? ' is-pending' : ''}`}>
+                {loading
+                  ? `Génération… ${loadElapsedSec}s`
+                  : result
+                    ? 'Message généré'
+                    : selectedScenarioId
+                      ? 'Scénario prêt'
+                      : 'Prêt · presets serveur'}
+              </span>
+              {result && (
+                <span
+                  className={`parcours-status-pill${
+                    guardLoading
+                      ? ' is-pending'
+                      : guard
+                        ? guard.blocked
+                          ? ' is-warn'
+                          : ' is-ok'
+                        : ''
+                  }`}
                 >
-                  {s.label}
-                </button>
-              ))}
+                  {guardLoading
+                    ? 'Contrôle…'
+                    : guard
+                      ? guard.blocked
+                        ? 'Guardrails · blocage'
+                        : 'Guardrails OK'
+                      : 'Contrôle non vérifié'}
+                </span>
+              )}
+              {form.fastMode && (
+                <span className="parcours-status-pill is-ok" title="RAG off · few-shots réduits · tokens bas">
+                  Mode rapide
+                </span>
+              )}
+              <span className="parcours-status-pill" title="Presets stockés sur cet appareil">
+                Presets locaux
+              </span>
             </div>
 
-            <form onSubmit={e => void handleGenerate(e)} noValidate>
-              <div className="step-block">
-                <div className="step-head">
-                  <span className="step-num">1</span>
-                  <h3 className="step-title">Profil client (Zero-PII)</h3>
-                  <span className="step-sub">UUID anonyme</span>
-                </div>
-                <div className="field">
-                  <label htmlFor="uuid">UUID utilisateur</label>
-                  <div className="field-row">
-                    <input
-                      id="uuid"
-                      type="text"
-                      readOnly
-                      value={form.userUuid}
-                      className="input input-mono"
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => {
-                        setForm(f => ({ ...f, userUuid: generateUUID() }))
-                        setResult(null)
-                        setGuard(null)
-                      }}
-                    >
-                      Nouveau
-                    </button>
-                  </div>
-                </div>
-                <div className="field">
-                  <label htmlFor="points">
-                    Points&nbsp;
-                    <span className="field-value">{form.availablePoints.toLocaleString()}</span>
-                  </label>
-                  <input
-                    id="points"
-                    type="range"
-                    min={0}
-                    max={5000}
-                    step={50}
-                    value={form.availablePoints}
-                    onChange={e => setForm(f => ({ ...f, availablePoints: +e.target.value }))}
-                    className="range-input"
-                  />
-                </div>
-                <div className="field-row gap-md">
-                  <div className="field flex-1">
-                    <label htmlFor="sex">Sexe</label>
-                    <select
-                      id="sex"
-                      className="input"
-                      value={form.sex ?? 'NA'}
-                      onChange={e => setForm(f => ({ ...f, sex: e.target.value as Sex }))}
-                    >
-                      {SEXES.map(s => (
-                        <option key={s} value={s}>{sexLabel(s)}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field flex-1">
-                    <label htmlFor="ageBucket">Tranche d&apos;âge</label>
-                    <select
-                      id="ageBucket"
-                      className="input"
-                      value={form.ageBucket ?? 'NA'}
-                      onChange={e => setForm(f => ({ ...f, ageBucket: e.target.value as AgeBucket }))}
-                    >
-                      {AGE_BUCKETS.map(a => (
-                        <option key={a} value={a}>{ageBucketLabel(a)}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <span className="field-hint">
-                  Buckets Zero-PII — pilotent la civilité ([CIVILITE]) et le registre, et modulent le
-                  score SI(t). « Non précisé » = neutre.
-                </span>
-                <div className="field" style={{ marginTop: '0.75rem' }}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={!!form.tontineMember}
-                      onChange={e =>
-                        setForm(f => ({
-                          ...f,
-                          tontineMember: e.target.checked,
-                          tontinePhase: e.target.checked ? (f.tontinePhase ?? 'COTISATION') : undefined,
-                          tontineFreq: e.target.checked ? (f.tontineFreq ?? 'HEBDO') : undefined,
-                        }))
-                      }
-                    />
-                    {' '}Membre tontine (Zero-PII)
-                  </label>
-                </div>
-                {form.tontineMember && (
-                  <div className="field-row gap-md">
-                    <div className="field flex-1">
-                      <label htmlFor="tontinePhase">Phase</label>
-                      <select
-                        id="tontinePhase"
-                        className="input"
-                        value={form.tontinePhase ?? 'NEUTRE'}
-                        onChange={e =>
-                          setForm(f => ({ ...f, tontinePhase: e.target.value as TontinePhase }))
-                        }
-                      >
-                        {TONTINE_PHASES.map(p => (
-                          <option key={p} value={p}>{TONTINE_PHASE_LABELS[p]}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field flex-1">
-                      <label htmlFor="tontineFreq">Fréquence</label>
-                      <select
-                        id="tontineFreq"
-                        className="input"
-                        value={form.tontineFreq ?? 'HEBDO'}
-                        onChange={e =>
-                          setForm(f => ({ ...f, tontineFreq: e.target.value as TontineFreq }))
-                        }
-                      >
-                        {TONTINE_FREQS.map(p => (
-                          <option key={p} value={p}>{TONTINE_FREQ_LABELS[p]}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field flex-1">
-                      <label htmlFor="daysToNextTontine">Jours → cotisation</label>
-                      <input
-                        id="daysToNextTontine"
-                        type="number"
-                        className="input"
-                        min={0}
-                        max={14}
-                        value={form.daysToNextTontine ?? 0}
-                        onChange={e =>
-                          setForm(f => ({ ...f, daysToNextTontine: +e.target.value }))
-                        }
-                      />
-                    </div>
-                  </div>
-                )}
-                <div className="field" style={{ marginTop: '1rem' }}>
-                  <span className="field-hint" style={{ display: 'block', marginBottom: '0.5rem' }}>
-                    Signaux étendus (Zero-PII) — buckets, jamais de montants FCFA ni compteurs exacts obligatoires.
-                  </span>
-                  <div className="field-row gap-md">
-                    <div className="field flex-1">
-                      <label htmlFor="persona">Persona</label>
-                      <select
-                        id="persona"
-                        className="input"
-                        value={form.persona ?? 'NA'}
-                        onChange={e =>
-                          setForm(f => ({ ...f, persona: e.target.value as Persona }))
-                        }
-                      >
-                        {PERSONAS.map(p => (
-                          <option key={p} value={p}>{PERSONA_LABELS[p]}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field flex-1">
-                      <label htmlFor="pastPurchasesBucket">Achats passés</label>
-                      <select
-                        id="pastPurchasesBucket"
-                        className="input"
-                        value={form.pastPurchasesBucket ?? ''}
-                        onChange={e =>
-                          setForm(f => ({
-                            ...f,
-                            pastPurchasesBucket: (e.target.value || undefined) as
-                              | PastPurchasesBucket
-                              | undefined,
-                          }))
-                        }
-                      >
-                        <option value="">—</option>
-                        {PAST_PURCHASES_BUCKETS.map(b => (
-                          <option key={b} value={b}>{PAST_PURCHASES_LABELS[b]}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field flex-1">
-                      <label htmlFor="avgBasketTier">Panier moyen</label>
-                      <select
-                        id="avgBasketTier"
-                        className="input"
-                        value={form.avgBasketTier ?? ''}
-                        onChange={e =>
-                          setForm(f => ({
-                            ...f,
-                            avgBasketTier: (e.target.value || undefined) as AvgBasketTier | undefined,
-                          }))
-                        }
-                      >
-                        <option value="">—</option>
-                        {AVG_BASKET_TIERS.map(t => (
-                          <option key={t} value={t}>{AVG_BASKET_LABELS[t]}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="field-row gap-md" style={{ marginTop: '0.5rem' }}>
-                    <div className="field flex-1">
-                      <label htmlFor="timeOfDayBucket">Moment de la journée</label>
-                      <select
-                        id="timeOfDayBucket"
-                        className="input"
-                        value={form.timeOfDayBucket ?? ''}
-                        onChange={e =>
-                          setForm(f => ({
-                            ...f,
-                            timeOfDayBucket: (e.target.value || undefined) as
-                              | TimeOfDayBucket
-                              | undefined,
-                          }))
-                        }
-                      >
-                        <option value="">—</option>
-                        {TIME_OF_DAY_BUCKETS.map(t => (
-                          <option key={t} value={t}>{TIME_OF_DAY_LABELS[t]}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field flex-1">
-                      <label htmlFor="rewardTypePreference">Préf. récompense</label>
-                      <select
-                        id="rewardTypePreference"
-                        className="input"
-                        value={form.rewardTypePreference ?? 'NA'}
-                        onChange={e =>
-                          setForm(f => ({
-                            ...f,
-                            rewardTypePreference: e.target.value as RewardTypePreference,
-                          }))
-                        }
-                      >
-                        {REWARD_TYPE_PREFERENCES.map(r => (
-                          <option key={r} value={r}>{REWARD_TYPE_LABELS[r]}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field flex-1">
-                      <label htmlFor="availabilityWindow">Disponibilité</label>
-                      <select
-                        id="availabilityWindow"
-                        className="input"
-                        value={form.availabilityWindow ?? ''}
-                        onChange={e =>
-                          setForm(f => ({
-                            ...f,
-                            availabilityWindow: (e.target.value || undefined) as
-                              | AvailabilityWindow
-                              | undefined,
-                          }))
-                        }
-                      >
-                        <option value="">—</option>
-                        {AVAILABILITY_WINDOWS.map(a => (
-                          <option key={a} value={a}>{AVAILABILITY_LABELS[a]}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="field-row gap-md" style={{ marginTop: '0.5rem' }}>
-                    <div className="field flex-1">
-                      <label htmlFor="deviceType">Appareil</label>
-                      <select
-                        id="deviceType"
-                        className="input"
-                        value={form.deviceType ?? 'NA'}
-                        onChange={e =>
-                          setForm(f => ({ ...f, deviceType: e.target.value as DeviceType }))
-                        }
-                      >
-                        {DEVICE_TYPES.map(d => (
-                          <option key={d} value={d}>{DEVICE_TYPE_LABELS[d]}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field flex-1">
-                      <label htmlFor="daysSinceLastRedeem">Jours depuis dernière redemption</label>
-                      <input
-                        id="daysSinceLastRedeem"
-                        type="number"
-                        className="input"
-                        min={0}
-                        max={365}
-                        placeholder="optionnel"
-                        value={form.daysSinceLastRedeem ?? ''}
-                        onChange={e =>
-                          setForm(f => ({
-                            ...f,
-                            daysSinceLastRedeem:
-                              e.target.value === '' ? null : Math.min(365, Math.max(0, +e.target.value)),
-                          }))
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
+            <div className="incentive-ops-block">
+              <p className="incentive-ops-label">Scénarios</p>
+              <p className="incentive-ops-hint">
+                Un clic charge le formulaire (mode rapide ON) — puis Générer.
+              </p>
+              <div className="scenario-row" aria-label="Scénarios prêts">
+                {SCENARIOS.map(s => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`filter-chip${selectedScenarioId === s.id ? ' is-active' : ''}`}
+                    onClick={() => applyScenario(s)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
               </div>
+            </div>
 
-              <div className="step-block">
-                <div className="step-head">
-                  <span className="step-num">2</span>
-                  <h3 className="step-title">Contexte</h3>
-                  <span className="step-sub">Secteurs · langue · région</span>
-                </div>
-                <div className="field-row gap-md">
-                  <div className="field flex-1">
-                    <label htmlFor="sourceSector">Secteur source</label>
-                    <select
-                      id="sourceSector"
-                      className="input"
-                      value={form.sourceSector}
-                      onChange={e => setForm(f => ({ ...f, sourceSector: e.target.value as Sector }))}
-                    >
-                      {SECTORS.map(s => (
-                        <option key={s} value={s}>{sectorLabel(s)}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field flex-1">
-                    <label htmlFor="targetSector">Secteur cible</label>
-                    <select
-                      id="targetSector"
-                      className="input"
-                      value={form.targetSector}
-                      onChange={e => setForm(f => ({ ...f, targetSector: e.target.value as Sector }))}
-                    >
-                      {SECTORS.map(s => (
-                        <option key={s} value={s}>{sectorLabel(s)}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div className="field">
-                  <span className="field-label-text">Langue</span>
-                  <div className="lang-chip-row" role="group">
-                    {LANGUAGES.map(l => (
-                      <button
-                        key={l.code}
-                        type="button"
-                        className={`lang-chip${form.languageCode === l.code ? ' is-active' : ''}`}
-                        onClick={() => setForm(f => ({ ...f, languageCode: l.code }))}
-                      >
-                        {l.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="field">
-                  <label htmlFor="region">Région</label>
-                  <input
-                    id="region"
-                    type="text"
-                    className="input"
-                    value={form.region ?? 'CM'}
-                    onChange={e => setForm(f => ({ ...f, region: e.target.value }))}
-                    maxLength={5}
-                  />
-                </div>
-              </div>
-
-              <div className="step-block">
-                <div className="step-head">
-                  <span className="step-num">3</span>
-                  <h3 className="step-title">Canaux</h3>
-                </div>
-                <fieldset className="field channel-fieldset">
-                  <legend>Diffusion</legend>
-                  <div className="channel-grid">
-                    {CHANNELS.map(ch => {
-                      const checked = (form.channels ?? []).includes(ch)
-                      return (
-                        <label
-                          key={ch}
-                          className={`channel-check${checked ? ' channel-check--active' : ''}`}
-                          htmlFor={`ch-${ch}`}
-                        >
-                          <input
-                            id={`ch-${ch}`}
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              setForm(f => ({ ...f, channels: toggleChannel(f.channels, ch) }))
-                            }
-                          />
-                          <span className="channel-check-label">{channelLabel(ch)}</span>
-                        </label>
-                      )
-                    })}
-                  </div>
-                </fieldset>
-              </div>
-
-              <button type="submit" className="btn btn-primary w-full" disabled={loading}>
+            <div className="incentive-ops-cta">
+              <button
+                ref={generateBtnRef}
+                type="button"
+                className="btn btn-primary btn-lg"
+                disabled={loading}
+                aria-busy={loading}
+                onClick={() => {
+                  if (selectedScenarioId || advancedOpen) {
+                    void handleGenerate()
+                  } else {
+                    void handleGenerateWithPresets()
+                  }
+                }}
+              >
                 {loading ? (
                   <>
                     <span className="spinner" aria-hidden />
-                    Génération…
+                    Génération… {loadElapsedSec}s
                   </>
+                ) : selectedScenarioId || advancedOpen ? (
+                  'Générer'
                 ) : (
-                  'Générer le message'
+                  'Générer avec mes presets'
                 )}
               </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={loading}
+                onClick={() => setBatchOpen(true)}
+              >
+                <IconUpload size={15} />
+                Importer un lot
+              </button>
+              <div className="incentive-ops-cta-alt">
+                <p className="incentive-ops-hint">
+                  {selectedScenarioId
+                    ? 'Scénario actif — génération avec les paramètres affichés.'
+                    : '1-clic : recharge les presets serveur (Règles) puis POST. Ou importez un CSV / saisie manuelle.'}
+                </p>
+                {(selectedScenarioId || advancedOpen) && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    disabled={loading}
+                    onClick={() => void handleGenerateWithPresets()}
+                  >
+                    Réappliquer presets
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="incentive-preset-summary" aria-label="Résumé des paramètres actifs">
+              <p className="incentive-ops-label">Paramètres actifs</p>
+              <div className="incentive-preset-chips">
+                <span className="incentive-preset-chip">
+                  <strong>{sectorLabel(form.sourceSector)}</strong>
+                  → {sectorLabel(form.targetSector)}
+                </span>
+                <span className="incentive-preset-chip">
+                  <strong>{pointsDraft.toLocaleString()}</strong> pts
+                </span>
+                <span className="incentive-preset-chip">
+                  {(LANGUAGES.find(l => l.code === form.languageCode)?.label) ?? form.languageCode}
+                </span>
+                <span className="incentive-preset-chip">{form.region ?? 'CM'}</span>
+                {(form.channels ?? []).map(ch => (
+                  <span key={ch} className="incentive-preset-chip">{channelLabel(ch)}</span>
+                ))}
+                {form.fastMode && (
+                  <span className="incentive-preset-chip">
+                    <strong>Fast</strong>
+                  </span>
+                )}
+              </div>
+              <div className="incentive-preset-foot">
+                <span>Presets enregistrés sur cet appareil</span>
+                <button type="button" className="btn btn-ghost btn-xs" onClick={() => setTab('rules')}>
+                  Modifier dans Règles →
+                </button>
+              </div>
+            </div>
+
+            <details
+              className="parcours-more incentive-ops-advanced"
+              open={advancedOpen}
+              onToggle={e => setAdvancedOpen((e.target as HTMLDetailsElement).open)}
+            >
+              <summary>Options avancées — ajuster manuellement</summary>
+              <div className="parcours-more-body">
+                <WorkflowSteps
+                  className="workflow-steps--wizard"
+                  current={genStep}
+                  completedThrough={wizardDone}
+                  onStepClick={i => {
+                    if (i <= 2) setGenStep(i)
+                  }}
+                  steps={[
+                    { id: 'profil', label: 'Profil', hint: 'UUID · points' },
+                    { id: 'contexte', label: 'Contexte', hint: 'Secteur · langue' },
+                    { id: 'canaux', label: 'Canaux', hint: 'Diffusion' },
+                  ]}
+                />
+
+            <form className="parcours-form" onSubmit={e => void handleGenerate(e)} noValidate>
+              <div className="parcours-wizard" key={genStep}>
+                {genStep === 0 && (
+                  <>
+                    <h3 className="parcours-step-title">Profil client</h3>
+                    <p className="parcours-step-hint">
+                      Identifiant Zero-PII, solde points et signaux démographiques.
+                    </p>
+                    <div className="incentive-fields">
+                      <div className="field field--full">
+                        <label htmlFor="uuid">UUID utilisateur</label>
+                        <div className="field-row">
+                          <input
+                            id="uuid"
+                            type="text"
+                            readOnly
+                            value={form.userUuid}
+                            className="input input-mono"
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            onClick={() => {
+                              setForm(f => ({ ...f, userUuid: generateUUID() }))
+                              setResult(null)
+                              setGuard(null)
+                            }}
+                          >
+                            Nouveau
+                          </button>
+                        </div>
+                      </div>
+                      <div className="field field--full">
+                        <label htmlFor="points">
+                          Points&nbsp;
+                          <span className="field-value">{pointsDraft.toLocaleString()}</span>
+                        </label>
+                        <input
+                          id="points"
+                          type="range"
+                          min={0}
+                          max={5000}
+                          step={50}
+                          value={pointsDraft}
+                          onChange={e => {
+                            const v = +e.target.value
+                            setPointsDraft(v)
+                            startTransition(() => {
+                              setForm(f => ({ ...f, availablePoints: v }))
+                            })
+                          }}
+                          className="range-input"
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="sex">Sexe</label>
+                        <select
+                          id="sex"
+                          className="input"
+                          value={form.sex ?? 'NA'}
+                          onChange={e => setForm(f => ({ ...f, sex: e.target.value as Sex }))}
+                        >
+                          {SEXES.map(s => (
+                            <option key={s} value={s}>{sexLabel(s)}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label htmlFor="ageBucket">Tranche d&apos;âge</label>
+                        <select
+                          id="ageBucket"
+                          className="input"
+                          value={form.ageBucket ?? 'NA'}
+                          onChange={e => setForm(f => ({ ...f, ageBucket: e.target.value as AgeBucket }))}
+                        >
+                          {AGE_BUCKETS.map(a => (
+                            <option key={a} value={a}>{ageBucketLabel(a)}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field field--full">
+                        <label className="toggle">
+                          <input
+                            type="checkbox"
+                            checked={!!form.tontineMember}
+                            onChange={e =>
+                              setForm(f => ({
+                                ...f,
+                                tontineMember: e.target.checked,
+                                tontinePhase: e.target.checked ? (f.tontinePhase ?? 'COTISATION') : undefined,
+                                tontineFreq: e.target.checked ? (f.tontineFreq ?? 'HEBDO') : undefined,
+                              }))
+                            }
+                          />
+                          Membre tontine (Zero-PII)
+                        </label>
+                      </div>
+                      {form.tontineMember && (
+                        <>
+                          <div className="field">
+                            <label htmlFor="tontinePhase">Phase</label>
+                            <select
+                              id="tontinePhase"
+                              className="input"
+                              value={form.tontinePhase ?? 'NEUTRE'}
+                              onChange={e =>
+                                setForm(f => ({ ...f, tontinePhase: e.target.value as TontinePhase }))
+                              }
+                            >
+                              {TONTINE_PHASES.map(p => (
+                                <option key={p} value={p}>{TONTINE_PHASE_LABELS[p]}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="tontineFreq">Fréquence</label>
+                            <select
+                              id="tontineFreq"
+                              className="input"
+                              value={form.tontineFreq ?? 'HEBDO'}
+                              onChange={e =>
+                                setForm(f => ({ ...f, tontineFreq: e.target.value as TontineFreq }))
+                              }
+                            >
+                              {TONTINE_FREQS.map(p => (
+                                <option key={p} value={p}>{TONTINE_FREQ_LABELS[p]}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field field--full">
+                            <label htmlFor="daysToNextTontine">Jours → cotisation</label>
+                            <input
+                              id="daysToNextTontine"
+                              type="number"
+                              className="input"
+                              min={0}
+                              max={14}
+                              value={form.daysToNextTontine ?? 0}
+                              onChange={e =>
+                                setForm(f => ({ ...f, daysToNextTontine: +e.target.value }))
+                              }
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                    <details className="parcours-more">
+                      <summary>Signaux étendus (optionnel)</summary>
+                      <div className="parcours-more-body">
+                        <div className="incentive-fields">
+                          <div className="field">
+                            <label htmlFor="persona">Persona</label>
+                            <select
+                              id="persona"
+                              className="input"
+                              value={form.persona ?? 'NA'}
+                              onChange={e =>
+                                setForm(f => ({ ...f, persona: e.target.value as Persona }))
+                              }
+                            >
+                              {PERSONAS.map(p => (
+                                <option key={p} value={p}>{PERSONA_LABELS[p]}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="pastPurchasesBucket">Achats passés</label>
+                            <select
+                              id="pastPurchasesBucket"
+                              className="input"
+                              value={form.pastPurchasesBucket ?? ''}
+                              onChange={e =>
+                                setForm(f => ({
+                                  ...f,
+                                  pastPurchasesBucket: (e.target.value || undefined) as
+                                    | PastPurchasesBucket
+                                    | undefined,
+                                }))
+                              }
+                            >
+                              <option value="">—</option>
+                              {PAST_PURCHASES_BUCKETS.map(b => (
+                                <option key={b} value={b}>{PAST_PURCHASES_LABELS[b]}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="avgBasketTier">Panier moyen</label>
+                            <select
+                              id="avgBasketTier"
+                              className="input"
+                              value={form.avgBasketTier ?? ''}
+                              onChange={e =>
+                                setForm(f => ({
+                                  ...f,
+                                  avgBasketTier: (e.target.value || undefined) as AvgBasketTier | undefined,
+                                }))
+                              }
+                            >
+                              <option value="">—</option>
+                              {AVG_BASKET_TIERS.map(t => (
+                                <option key={t} value={t}>{AVG_BASKET_LABELS[t]}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="timeOfDayBucket">Moment</label>
+                            <select
+                              id="timeOfDayBucket"
+                              className="input"
+                              value={form.timeOfDayBucket ?? ''}
+                              onChange={e =>
+                                setForm(f => ({
+                                  ...f,
+                                  timeOfDayBucket: (e.target.value || undefined) as
+                                    | TimeOfDayBucket
+                                    | undefined,
+                                }))
+                              }
+                            >
+                              <option value="">—</option>
+                              {TIME_OF_DAY_BUCKETS.map(t => (
+                                <option key={t} value={t}>{TIME_OF_DAY_LABELS[t]}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="rewardTypePreference">Préf. récompense</label>
+                            <select
+                              id="rewardTypePreference"
+                              className="input"
+                              value={form.rewardTypePreference ?? 'NA'}
+                              onChange={e =>
+                                setForm(f => ({
+                                  ...f,
+                                  rewardTypePreference: e.target.value as RewardTypePreference,
+                                }))
+                              }
+                            >
+                              {REWARD_TYPE_PREFERENCES.map(r => (
+                                <option key={r} value={r}>{REWARD_TYPE_LABELS[r]}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="availabilityWindow">Disponibilité</label>
+                            <select
+                              id="availabilityWindow"
+                              className="input"
+                              value={form.availabilityWindow ?? ''}
+                              onChange={e =>
+                                setForm(f => ({
+                                  ...f,
+                                  availabilityWindow: (e.target.value || undefined) as
+                                    | AvailabilityWindow
+                                    | undefined,
+                                }))
+                              }
+                            >
+                              <option value="">—</option>
+                              {AVAILABILITY_WINDOWS.map(a => (
+                                <option key={a} value={a}>{AVAILABILITY_LABELS[a]}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="deviceType">Appareil</label>
+                            <select
+                              id="deviceType"
+                              className="input"
+                              value={form.deviceType ?? 'NA'}
+                              onChange={e =>
+                                setForm(f => ({ ...f, deviceType: e.target.value as DeviceType }))
+                              }
+                            >
+                              {DEVICE_TYPES.map(d => (
+                                <option key={d} value={d}>{DEVICE_TYPE_LABELS[d]}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="daysSinceLastRedeem">Jours depuis redemption</label>
+                            <input
+                              id="daysSinceLastRedeem"
+                              type="number"
+                              className="input"
+                              min={0}
+                              max={365}
+                              placeholder="optionnel"
+                              value={form.daysSinceLastRedeem ?? ''}
+                              onChange={e =>
+                                setForm(f => ({
+                                  ...f,
+                                  daysSinceLastRedeem:
+                                    e.target.value === '' ? null : Math.min(365, Math.max(0, +e.target.value)),
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </details>
+                  </>
+                )}
+
+                {genStep === 1 && (
+                  <>
+                    <h3 className="parcours-step-title">Contexte</h3>
+                    <p className="parcours-step-hint">
+                      Secteurs, langue et région pour le message culturellement adapté.
+                    </p>
+                    <div className="incentive-fields">
+                      <div className="field">
+                        <label htmlFor="sourceSector">Secteur source</label>
+                        <select
+                          id="sourceSector"
+                          className="input"
+                          value={form.sourceSector}
+                          onChange={e => setForm(f => ({ ...f, sourceSector: e.target.value as Sector }))}
+                        >
+                          {SECTORS.map(s => (
+                            <option key={s} value={s}>{sectorLabel(s)}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label htmlFor="targetSector">Secteur cible</label>
+                        <select
+                          id="targetSector"
+                          className="input"
+                          value={form.targetSector}
+                          onChange={e => setForm(f => ({ ...f, targetSector: e.target.value as Sector }))}
+                        >
+                          {SECTORS.map(s => (
+                            <option key={s} value={s}>{sectorLabel(s)}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field field--full">
+                        <span className="field-label-text">Langue</span>
+                        <div className="lang-chip-row" role="group">
+                          {LANGUAGES.map(l => (
+                            <button
+                              key={l.code}
+                              type="button"
+                              className={`lang-chip${form.languageCode === l.code ? ' is-active' : ''}`}
+                              onClick={() => setForm(f => ({ ...f, languageCode: l.code }))}
+                            >
+                              {l.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="field">
+                        <label htmlFor="region">Aire culturelle</label>
+                        <select
+                          id="region"
+                          className="input"
+                          value={form.region ?? 'CM'}
+                          onChange={e => setForm(f => ({ ...f, region: e.target.value }))}
+                        >
+                          {CULTURAL_AREAS.map(a => (
+                            <option key={a.code} value={a.code}>{a.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {genStep === 2 && (
+                  <>
+                    <h3 className="parcours-step-title">Canaux de diffusion</h3>
+                    <p className="parcours-step-hint">
+                      Sélectionnez un ou plusieurs canaux — l&apos;inférence SLM reste unique ;
+                      le dispatch multi-canaux s&apos;applique ensuite.
+                      {channelConfig
+                        ? ` Mode actuel : ${channelConfig.mode} (${channelConfig.webhookConfigured ? 'webhook' : 'simulateur local'}).`
+                        : ' Sans CHANNEL_WEBHOOK_URL → simulateur local Zero-PII.'}
+                    </p>
+                    <fieldset className="field channel-fieldset">
+                      <legend>Diffusion</legend>
+                      <div className="channel-grid">
+                        {CHANNELS.map(ch => {
+                          const checked = (form.channels ?? []).includes(ch)
+                          return (
+                            <label
+                              key={ch}
+                              className={`channel-check${checked ? ' channel-check--active' : ''}`}
+                              htmlFor={`ch-${ch}`}
+                            >
+                              <input
+                                id={`ch-${ch}`}
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  patchForm({ channels: toggleChannel(form.channels, ch) })
+                                }
+                              />
+                              <span className="channel-check-label">{channelLabel(ch)}</span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </fieldset>
+                    <div className="incentive-fields" style={{ marginTop: '1rem' }}>
+                      <div className="field field--full">
+                        <label className="toggle">
+                          <input
+                            type="checkbox"
+                            checked={!!form.fastMode}
+                            onChange={e => {
+                              const on = e.target.checked
+                              patchForm({
+                                fastMode: on,
+                                skipRag: on ? true : form.skipRag,
+                              })
+                            }}
+                          />
+                          Mode rapide (recommandé CPU) — skip RAG, few-shots réduits, tokens bas
+                        </label>
+                      </div>
+                      <div className="field field--full">
+                        <label className="toggle">
+                          <input
+                            type="checkbox"
+                            checked={!!form.skipRag || !!form.fastMode}
+                            disabled={!!form.fastMode}
+                            onChange={e => patchForm({ skipRag: e.target.checked })}
+                          />
+                          Skip enrichissement RAG
+                          {form.fastMode ? ' (inclus dans mode rapide)' : ''}
+                        </label>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="parcours-nav">
+                {genStep > 0 ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => setGenStep(s => Math.max(0, s - 1))}
+                  >
+                    ← Précédent
+                  </button>
+                ) : (
+                  <span className="parcours-nav-spacer" />
+                )}
+                <span className="parcours-nav-spacer" />
+                {genStep < 2 ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => setGenStep(s => Math.min(2, s + 1))}
+                  >
+                    Suivant →
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={loading}
+                    aria-busy={loading}
+                  >
+                    {loading ? (
+                      <>
+                        <span className="spinner" aria-hidden />
+                        Génération… {loadElapsedSec}s
+                      </>
+                    ) : (
+                      'Générer avec ces overrides'
+                    )}
+                  </button>
+                )}
+              </div>
             </form>
+              </div>
+            </details>
           </section>
 
           <section className="panel result-card dash-panel" aria-live="polite">
@@ -1213,23 +1687,42 @@ export default function IncentivesPage() {
 
             {error && (
               <div className="alert alert-error" role="alert">
-                <strong>Erreur</strong> — {error}
+                <strong>Génération indisponible</strong>
+                <span className="alert-hint">
+                  {error.includes('502') || error.includes('fetch') || error.toLowerCase().includes('network')
+                    ? 'Le service AI ou l’API ne répond pas. Réessayez dans un instant.'
+                    : error}
+                </span>
               </div>
             )}
 
             {loading && !result && (
               <div className="loading-state" role="status">
                 <span className="spinner spinner--lg" aria-hidden />
-                <p>Génération de l&apos;incitation…</p>
+                <p>
+                  Génération en cours… {loadElapsedSec}s
+                  {form.fastMode ? ' · mode rapide' : ''}
+                </p>
+                <p className="empty-hint">
+                  Attente typique : {form.fastMode ? '10–45 s' : '20–90 s'} selon le warm-up.
+                  Un seul appel SLM — les canaux ne multiplient pas l&apos;inférence.
+                </p>
+              </div>
+            )}
+
+            {loading && result && (
+              <div className="loading-state" role="status" style={{ padding: '1rem' }}>
+                <span className="spinner" aria-hidden />
+                <p>Nouvelle génération en cours… {loadElapsedSec}s</p>
               </div>
             )}
 
             {!result && !error && !loading && (
-              <div className="empty-state">
+              <div className="incentive-result-empty">
                 <span className="empty-icon" aria-hidden>◇</span>
-                <p>Choisissez un scénario ou lancez la génération</p>
+                <p>Prêt à générer</p>
                 <p className="empty-hint">
-                  Le message s&apos;affiche dans une maquette téléphone avec compteur SMS.
+                  Choisissez un scénario puis Générer, ou utilisez « Générer avec mes presets ».
                 </p>
               </div>
             )}
@@ -1394,7 +1887,7 @@ export default function IncentivesPage() {
           </section>
 
           {history.length > 0 && (
-            <section className="panel dash-panel" style={{ gridColumn: '1 / -1' }}>
+            <section className="panel dash-panel incentive-history">
               <div className="dash-panel-head">
                 <h2 className="dash-panel-title">Historique de session</h2>
                 <span className="dash-panel-meta">{history.length} génération(s)</span>
@@ -1452,6 +1945,13 @@ export default function IncentivesPage() {
           )}
         </div>
       )}
+
+      <BatchIncentiveModal
+        open={batchOpen}
+        onClose={() => setBatchOpen(false)}
+        defaults={defaults}
+        onBatchComplete={handleBatchComplete}
+      />
     </div>
   )
 }

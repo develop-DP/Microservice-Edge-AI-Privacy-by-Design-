@@ -1,74 +1,219 @@
 {
   "meta": {
-    "purpose": "Few-shot Zero-PII pour prompts runtime (sector × langue × événement)",
-    "max_inject": 10
+    "purpose": "Few-shot Zero-PII pour prompts runtime (sector x langue x evenement x lifecycle x reward)",
+    "max_inject": 4,
+    "coverage": "7 secteurs x 4 langues x 7 evenements (base) + lifecycle/reward/cross overlays"
   },
   "examples": [
     {
       "sector": "RETAIL",
       "language": "fr",
       "event_type": "PAYDAY",
-      "template": "[CIVILITE], après la paie vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]."
-    },
-    {
-      "sector": "RETAIL",
-      "language": "camfranglais",
-      "event_type": "PAYDAY",
-      "template": "[CIVILITE], mon frère — [SOLDE_POINTS] points dey ready chez [NOM_SECTEUR], on est là!"
-    },
-    {
-      "sector": "HEALTH",
-      "language": "fr",
-      "event_type": "PAYDAY",
-      "template": "[CIVILITE], pensez à la famille : [SOLDE_POINTS] points bien-être chez [NOM_SECTEUR]."
-    },
-    {
-      "sector": "TRANSPORT",
-      "language": "pidgin",
-      "event_type": "PAYDAY",
-      "template": "[CIVILITE], salary don enter — [SOLDE_POINTS] points fit soft your ride with [NOM_SECTEUR]."
-    },
-    {
-      "sector": "RETAIL",
-      "language": "camfranglais",
-      "event_type": "MARKET_DAY",
-      "template": "[CIVILITE], marché day — go use [SOLDE_POINTS] points for panier chez [NOM_SECTEUR]."
+      "template": "[CIVILITE], apres la paie vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]."
     },
     {
       "sector": "RETAIL",
       "language": "fr",
       "event_type": "MARKET_DAY",
-      "template": "[CIVILITE], jour de marché : [SOLDE_POINTS] points utilisables chez [NOM_SECTEUR]."
-    },
-    {
-      "sector": "HEALTH",
-      "language": "fr",
-      "event_type": "TONTINE",
-      "template": "[CIVILITE], on gère — quand vous serez prêt, [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+      "template": "[CIVILITE], jour de marche : [SOLDE_POINTS] points utilisables chez [NOM_SECTEUR] des aujourd'hui."
     },
     {
       "sector": "RETAIL",
-      "language": "camfranglais",
-      "event_type": "TONTINE",
-      "template": "[CIVILITE], njangi day — on se débrouille ; [SOLDE_POINTS] points soft chez [NOM_SECTEUR]."
-    },
-    {
-      "sector": "TRANSPORT",
-      "language": "pidgin",
-      "event_type": "TONTINE",
-      "template": "[CIVILITE], tontine day — we dey manage; [SOLDE_POINTS] points wait for [NOM_SECTEUR]."
-    },
-    {
-      "sector": "HEALTH",
       "language": "fr",
-      "event_type": "FUNERAL",
-      "template": "[CIVILITE], nous pensons à vous. Quand vous serez prêt : [SOLDE_POINTS] pts chez [NOM_SECTEUR]."
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], votre tontine approche — quand vous serez pret, [SOLDE_POINTS] points chez [NOM_SECTEUR]."
     },
     {
       "sector": "RETAIL",
       "language": "fr",
       "event_type": "FESTIVAL",
-      "template": "[CIVILITE], bonne fête ! Profitez de [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+      "template": "[CIVILITE], bonne fete ! Profitez de [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], nous pensons a vous. Vos [SOLDE_POINTS] points chez [NOM_SECTEUR] vous attendent sans pression."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], vos [SOLDE_POINTS] points sont disponibles chez [NOM_SECTEUR] a votre convenance."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], mon frere — [SOLDE_POINTS] points dey ready chez [NOM_SECTEUR], on est la!"
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], marche day — go use [SOLDE_POINTS] points for panier chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], njangi day — on se debrouille ; [SOLDE_POINTS] points soft chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], saison sweet — go celebrate avec [SOLDE_POINTS] points chez [NOM_SECTEUR]!"
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], on est avec vous — quand tu ready, [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], ton solde dey — [SOLDE_POINTS] points wait for you chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], salary don enter — [SOLDE_POINTS] points dey for you at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — go use [SOLDE_POINTS] points for shop at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine day — no rush, [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], we dey with you — when you ready, [SOLDE_POINTS] points dey at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] points don wait for you at [NOM_SECTEUR]. Make e soft!"
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], payday is here — your [SOLDE_POINTS] points are ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], happy celebrations! Use your [SOLDE_POINTS] points at [NOM_SECTEUR] today."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] points are waiting at [NOM_SECTEUR]. Enjoy!"
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], pensez a la famille : [SOLDE_POINTS] points bien-etre chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], on gere — quand vous serez pret, [SOLDE_POINTS] points sante chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], nous pensons a vous. Quand vous serez pret : [SOLDE_POINTS] pts chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], profitez de la fete en bonne sante : [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], vos [SOLDE_POINTS] points bien-etre sont prets chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "camfranglais",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], body fine? Apres salary, [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "camfranglais",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], njangi day — soft; quand tu ready, [SOLDE_POINTS] pts sante chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "pidgin",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], how body? [SOLDE_POINTS] points fit for wellness at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "en",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], care for your family — [SOLDE_POINTS] wellness points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "en",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] wellness points are ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "fr",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], allegez le billet : [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "fr",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], jour de marche — vos [SOLDE_POINTS] points couvrent le trajet chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "fr",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine bientot — [SOLDE_POINTS] points pour alleger le deplacement chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], vos [SOLDE_POINTS] points couvrent votre prochain trajet chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "camfranglais",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], apres salary — [SOLDE_POINTS] points fit cover ton trajet chez [NOM_SECTEUR]!"
     },
     {
       "sector": "TRANSPORT",
@@ -77,16 +222,1083 @@
       "template": "[CIVILITE], saison sweet — [SOLDE_POINTS] points fit trajet chez [NOM_SECTEUR]!"
     },
     {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], salary don enter — [SOLDE_POINTS] points fit soft your ride with [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine day — we dey manage; [SOLDE_POINTS] points wait for [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "en",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], payday bonus — [SOLDE_POINTS] points cover your next trip with [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "en",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] points cover your next trip with [NOM_SECTEUR]!"
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], fin de mois : [SOLDE_POINTS] points bancaires allegent vos frais chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], votre tontine approche — [SOLDE_POINTS] points mobilisables chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], vos [SOLDE_POINTS] points banque peuvent alleger vos frais chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "camfranglais",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], apres salary — [SOLDE_POINTS] points banque fit soft tes frais chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "camfranglais",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], njangi day — [SOLDE_POINTS] points fit aider chez [NOM_SECTEUR], soft."
+    },
+    {
+      "sector": "BANKING",
+      "language": "pidgin",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], salary enter — [SOLDE_POINTS] bank points fit soft fees at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "en",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], payday is here — use [SOLDE_POINTS] points to cut fees at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "en",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] bank points can soften fees at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], rechargez malin : [SOLDE_POINTS] points data chez [NOM_SECTEUR] ce fin de mois."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], restez connecte : [SOLDE_POINTS] points boostent votre forfait chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], boostez votre forfait : [SOLDE_POINTS] points attendent chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], go boost data — apres salary, [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], go boost data — [SOLDE_POINTS] points dey wait chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "pidgin",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], boost data — [SOLDE_POINTS] points dey wait for [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "en",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], payday special — [SOLDE_POINTS] points boost your data at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "en",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], boost your plan — [SOLDE_POINTS] points await at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "fr",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], investissez dans l'avenir : [SOLDE_POINTS] points formation chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "fr",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], nouvelle saison, nouvelles competences — [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], vos [SOLDE_POINTS] points formation soutiennent votre prochaine inscription chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "camfranglais",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], go learn — [SOLDE_POINTS] points ecole fit help inscription chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "pidgin",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] school points fit help registration for [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "en",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] learning points support enrollment at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "fr",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], celebrez en grand : [SOLDE_POINTS] points sejour chez [NOM_SECTEUR] vous attendent."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "fr",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], meritez une pause : [SOLDE_POINTS] points allegeront votre sejour chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], vos [SOLDE_POINTS] points sejour allegent votre prochaine reservation chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "camfranglais",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], saison de fete — [SOLDE_POINTS] points fit soft booking chez [NOM_SECTEUR]!"
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "en",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], celebrate in style — [SOLDE_POINTS] stay points at [NOM_SECTEUR] await you."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "en",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] stay points soften your next booking at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "lifecycle": "VIP",
+      "template": "[CIVILITE], en tant que client privilegie : vos [SOLDE_POINTS] points exclusifs chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "lifecycle": "AT_RISK",
+      "template": "[CIVILITE], vos [SOLDE_POINTS] points expirent bientot — profitez-en chez [NOM_SECTEUR] des maintenant."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "lifecycle": "DORMANT",
+      "template": "[CIVILITE], vos [SOLDE_POINTS] points vous attendent toujours chez [NOM_SECTEUR]. On vous a manque ?"
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "NORMAL",
+      "lifecycle": "DORMANT",
+      "template": "[CIVILITE], weh — [SOLDE_POINTS] points don wait too long chez [NOM_SECTEUR]. Come back!"
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "NORMAL",
+      "lifecycle": "AT_RISK",
+      "template": "[CIVILITE], your [SOLDE_POINTS] points go expire soon — use am fast at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "lifecycle": "DORMANT",
+      "template": "[CIVILITE], vous nous manquez — [SOLDE_POINTS] points data vous attendent chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "reward": "CASHBACK",
+      "template": "[CIVILITE], convertissez [SOLDE_POINTS] points en cashback sur votre prochain achat chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "reward": "VOUCHER",
+      "template": "[CIVILITE], echangez [SOLDE_POINTS] points contre un bon de reduction chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "reward": "DISCOUNT",
+      "template": "[CIVILITE], [SOLDE_POINTS] points = reduction immediate sur votre prochaine commande chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "reward": "POINTS",
+      "template": "[CIVILITE], cumulez encore : [SOLDE_POINTS] points multiplient vos avantages chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "PAYDAY",
+      "cross_sector": "HEALTH",
+      "template": "[CIVILITE], vos points banque financent votre sante : [SOLDE_POINTS] pts utilisables chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "NORMAL",
+      "cross_sector": "RETAIL",
+      "template": "[CIVILITE], tes points telco fit go chez [NOM_SECTEUR] — [SOLDE_POINTS] points ready!"
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "PAYDAY",
+      "cross_sector": "TRANSPORT",
+      "template": "[CIVILITE], convertissez [SOLDE_POINTS] points shopping en reduction trajet chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], fin de mois et tontine : apres la cotisation, [SOLDE_POINTS] points restent chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary + njangi day — soft d'abord, puis [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], paie et cotisation : [SOLDE_POINTS] points banque disponibles apres votre njangi chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], apres cotisation, pensez famille : [SOLDE_POINTS] points sante chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], payday meets tontine day — after dues, [SOLDE_POINTS] points await at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary and tontine same day — settle first, then [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "lifecycle": "VIP",
+      "template": "[CIVILITE], privilege client : [SOLDE_POINTS] points banque exclusifs chez [NOM_SECTEUR]."
+    },
+    {
       "sector": "HEALTH",
       "language": "fr",
       "event_type": "NORMAL",
-      "template": "[CIVILITE], vos [SOLDE_POINTS] points bien-être sont prêts chez [NOM_SECTEUR]."
+      "lifecycle": "AT_RISK",
+      "template": "[CIVILITE], ne laissez pas expirer [SOLDE_POINTS] points sante chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "NORMAL",
+      "lifecycle": "DORMANT",
+      "template": "[CIVILITE], we missed you — your [SOLDE_POINTS] points still wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "NORMAL",
+      "reward": "CASHBACK",
+      "template": "[CIVILITE], turn [SOLDE_POINTS] points into cashback on your next purchase at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "en",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day data boost — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "camfranglais",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], apres salary — [SOLDE_POINTS] points ecole fit help inscription chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "pidgin",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] stay points fit soft booking for [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine soon — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], thinking of you. [SOLDE_POINTS] points at [NOM_SECTEUR] whenever ready."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], celebrate! [SOLDE_POINTS] points dey at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], jour de marche — [SOLDE_POINTS] points utilisables chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "en",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "en",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine soon — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "en",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], happy celebrations! [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "en",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], thinking of you. [SOLDE_POINTS] points at [NOM_SECTEUR] whenever ready."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "en",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], payday meets tontine — after dues, [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "camfranglais",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], marche day — go use [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "camfranglais",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], saison sweet — [SOLDE_POINTS] points chez [NOM_SECTEUR]!"
+    },
+    {
+      "sector": "HEALTH",
+      "language": "camfranglais",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], on est avec vous — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "camfranglais",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], ton solde dey — [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "camfranglais",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary + njangi — soft d'abord, puis [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "pidgin",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — go use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "pidgin",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine day — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "pidgin",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], celebrate! [SOLDE_POINTS] points dey at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "pidgin",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], we dey with you — [SOLDE_POINTS] points at [NOM_SECTEUR] when ready."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "pidgin",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] points don wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "pidgin",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary and tontine same day — settle first, then [SOLDE_POINTS] points at [NOM_SECTEUR]."
     },
     {
       "sector": "TRANSPORT",
       "language": "fr",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], bonne fete ! [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "fr",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], nous pensons a vous. [SOLDE_POINTS] points chez [NOM_SECTEUR] sans pression."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "fr",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], paie et tontine : apres cotisation, [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "en",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "en",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine soon — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "en",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], happy celebrations! [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "en",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], thinking of you. [SOLDE_POINTS] points at [NOM_SECTEUR] whenever ready."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "en",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], payday meets tontine — after dues, [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "camfranglais",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], marche day — go use [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "camfranglais",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], njangi day — soft; [SOLDE_POINTS] points wait chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "camfranglais",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], on est avec vous — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "camfranglais",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], ton solde dey — [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "camfranglais",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary + njangi — soft d'abord, puis [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — go use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], celebrate! [SOLDE_POINTS] points dey at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], we dey with you — [SOLDE_POINTS] points at [NOM_SECTEUR] when ready."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] points don wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary and tontine same day — settle first, then [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], jour de marche — [SOLDE_POINTS] points utilisables chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], bonne fete ! [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], nous pensons a vous. [SOLDE_POINTS] points chez [NOM_SECTEUR] sans pression."
+    },
+    {
+      "sector": "BANKING",
+      "language": "en",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "en",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine soon — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "en",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], happy celebrations! [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "en",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], thinking of you. [SOLDE_POINTS] points at [NOM_SECTEUR] whenever ready."
+    },
+    {
+      "sector": "BANKING",
+      "language": "en",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], payday meets tontine — after dues, [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "camfranglais",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], marche day — go use [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "camfranglais",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], saison sweet — [SOLDE_POINTS] points chez [NOM_SECTEUR]!"
+    },
+    {
+      "sector": "BANKING",
+      "language": "camfranglais",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], on est avec vous — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "camfranglais",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], ton solde dey — [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "camfranglais",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary + njangi — soft d'abord, puis [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "pidgin",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — go use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "pidgin",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine day — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "pidgin",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], celebrate! [SOLDE_POINTS] points dey at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "pidgin",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], we dey with you — [SOLDE_POINTS] points at [NOM_SECTEUR] when ready."
+    },
+    {
+      "sector": "BANKING",
+      "language": "pidgin",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] points don wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "pidgin",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary and tontine same day — settle first, then [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine approche — [SOLDE_POINTS] points chez [NOM_SECTEUR] quand vous etes pret."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], bonne fete ! [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], nous pensons a vous. [SOLDE_POINTS] points chez [NOM_SECTEUR] sans pression."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], paie et tontine : apres cotisation, [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "en",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine soon — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "en",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], happy celebrations! [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "en",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], thinking of you. [SOLDE_POINTS] points at [NOM_SECTEUR] whenever ready."
+    },
+    {
+      "sector": "TELCO",
+      "language": "en",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], payday meets tontine — after dues, [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], marche day — go use [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], njangi day — soft; [SOLDE_POINTS] points wait chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], saison sweet — [SOLDE_POINTS] points chez [NOM_SECTEUR]!"
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], on est avec vous — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary + njangi — soft d'abord, puis [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "pidgin",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — go use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "pidgin",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine day — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "pidgin",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], celebrate! [SOLDE_POINTS] points dey at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "pidgin",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], we dey with you — [SOLDE_POINTS] points at [NOM_SECTEUR] when ready."
+    },
+    {
+      "sector": "TELCO",
+      "language": "pidgin",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], your [SOLDE_POINTS] points don wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "pidgin",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary and tontine same day — settle first, then [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "fr",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], jour de marche — [SOLDE_POINTS] points utilisables chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "fr",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine approche — [SOLDE_POINTS] points chez [NOM_SECTEUR] quand vous etes pret."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "fr",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], nous pensons a vous. [SOLDE_POINTS] points chez [NOM_SECTEUR] sans pression."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "fr",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], paie et tontine : apres cotisation, [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "en",
       "event_type": "PAYDAY",
-      "template": "[CIVILITE], allégez le billet : [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+      "template": "[CIVILITE], payday is here — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "en",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "en",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine soon — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "en",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], happy celebrations! [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "en",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], thinking of you. [SOLDE_POINTS] points at [NOM_SECTEUR] whenever ready."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "en",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], payday meets tontine — after dues, [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "camfranglais",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], marche day — go use [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "camfranglais",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], njangi day — soft; [SOLDE_POINTS] points wait chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "camfranglais",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], saison sweet — [SOLDE_POINTS] points chez [NOM_SECTEUR]!"
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "camfranglais",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], on est avec vous — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "camfranglais",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary + njangi — soft d'abord, puis [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "pidgin",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], salary don enter — [SOLDE_POINTS] points dey at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "pidgin",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — go use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "pidgin",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine day — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "pidgin",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], celebrate! [SOLDE_POINTS] points dey at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "pidgin",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], we dey with you — [SOLDE_POINTS] points at [NOM_SECTEUR] when ready."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "pidgin",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary and tontine same day — settle first, then [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "fr",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], jour de marche — [SOLDE_POINTS] points utilisables chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "fr",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine approche — [SOLDE_POINTS] points chez [NOM_SECTEUR] quand vous etes pret."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "fr",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], nous pensons a vous. [SOLDE_POINTS] points chez [NOM_SECTEUR] sans pression."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "fr",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], paie et tontine : apres cotisation, [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "en",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], payday is here — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "en",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "en",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine soon — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "en",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], thinking of you. [SOLDE_POINTS] points at [NOM_SECTEUR] whenever ready."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "en",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], payday meets tontine — after dues, [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "camfranglais",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], apres salary — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]!"
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "camfranglais",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], marche day — go use [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "camfranglais",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], njangi day — soft; [SOLDE_POINTS] points wait chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "camfranglais",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], on est avec vous — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "camfranglais",
+      "event_type": "NORMAL",
+      "template": "[CIVILITE], ton solde dey — [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "camfranglais",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary + njangi — soft d'abord, puis [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "pidgin",
+      "event_type": "PAYDAY",
+      "template": "[CIVILITE], salary don enter — [SOLDE_POINTS] points dey at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "pidgin",
+      "event_type": "MARKET_DAY",
+      "template": "[CIVILITE], market day — go use [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "pidgin",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], tontine day — [SOLDE_POINTS] points wait at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "pidgin",
+      "event_type": "FESTIVAL",
+      "template": "[CIVILITE], celebrate! [SOLDE_POINTS] points dey at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "pidgin",
+      "event_type": "FUNERAL",
+      "template": "[CIVILITE], we dey with you — [SOLDE_POINTS] points at [NOM_SECTEUR] when ready."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "pidgin",
+      "event_type": "PAYDAY_TONTINE",
+      "template": "[CIVILITE], salary and tontine same day — settle first, then [SOLDE_POINTS] points at [NOM_SECTEUR]."
     }
   ]
 }
