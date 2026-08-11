@@ -15,7 +15,7 @@ Monorepo production-ready : micro-incitations de fidélité multicanales via SLM
        │ (profil)                            │                     GGUF / stub │ Qdrant
 ```
 
-Binôme PFE — [`docs/roles.md`](docs/roles.md) : **Ndinga** (console / frontend) · **Kouang** (plateforme / backend + AI).  
+Binôme PFE : **Ndinga** (console / frontend) · **Kouang** (plateforme / backend + AI).  
 Infra / docs / Compose : responsabilité partagée.
 
 ## Structure (source de vérité)
@@ -25,13 +25,11 @@ Infra / docs / Compose : responsabilité partagée.
 | **`backend-service/`** | Spring Boot Java 21 — API, pipeline, Zero-PII | Plateforme (Kouang) |
 | **`ai-service/`** | FastAPI — GGUF, RAG, guardrails, SSE chat | Plateforme (Kouang) |
 | **`frontend/`** | React — console (Auth → Audit, référence NACAM…), JWT / session démo | Console (Ndinga) |
-| `frontend/Front-End/` | **Hors scope jury** — app RegTech séparée (ne pas ouvrir) | — |
 | `infra/` | Keycloak realm, gateway nginx, OTEL collector | Partagé |
 | `docs/` | Guides, checklist, livrables académiques | Partagé |
 | `docker-compose.yml` | Stack + profils | Partagé |
 
-> **Jury :** démarrer uniquement `frontend/` (`DEMO-REAL.cmd` / `DEV-HOST.cmd`).  
-> Ne **pas** ouvrir `frontend/Front-End` (RegTech) — dossier nested hors démo EdgeIA ; voir [`frontend/Front-End/README-JURY.md`](frontend/Front-End/README-JURY.md).
+> **Jury :** démarrer uniquement `frontend/` (`DEMO-REAL.cmd` / `DEV-HOST.cmd`).
 
 ## Démarrage
 
@@ -157,7 +155,7 @@ Un besoin = une commande. La logique vit dans `scripts/*.sh` ; les `.cmd` racine
 | Besoin | Commande (local) |
 |--------|------------------|
 | **Stack GGUF + Qdrant** | `DEMO-REAL.cmd` ou `./scripts/demo.sh real` |
-| **Sans Docker du tout** | `SETUP-LLAMA-HOST.cmd` puis `DEV-NODOCKER.cmd` (H2, pas PG/Redis) |
+| **Sans Docker du tout** | `SETUP-PY312-GGUF.cmd` puis `DEV-NODOCKER.cmd` (H2, pas PG/Redis) |
 | **Hybride host GGUF** | `DEV-HOST.cmd` (auto Python 3.12 + xgboost ; Docker = PG+Redis) |
 | **Mesures CPU réelles** | `CAPTURE-MESURES.cmd` → `docs/mesures-runtime.md` |
 | **Diag RAG (lexique vs Qdrant)** | `CHECK-RAG.cmd` |
@@ -194,7 +192,6 @@ Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
 | `RUN-P1-P3.cmd` | Parcours démo P1 à P3 |
 | `RUN-UNIT-TESTS.cmd` | Lancement tests unitaires |
 | `SEED-OUTCOMES-FEEDBACK.cmd` | Seed des labels outcomes pour entraînement |
-| `SETUP-LLAMA-HOST.cmd` | Setup llama-cpp host (legacy ; préférer SETUP-PY312) |
 | `SETUP-PY312-GGUF.cmd` | Setup Python 3.12 + llama-cpp + xgboost (intégré à DEV-HOST) |
 | `SMOKE-PBD.cmd` | Smoke test Privacy-by-Design |
 | `STOP-HOST.cmd` | Arrêt mode hybride host |
@@ -209,12 +206,10 @@ Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
 | `docs/research/parse_classeur1.py` | Régénère `cameroon-departments.json` depuis l'export Excel |
 | `scripts/demo-channel-webhook.cmd` | Simulateur webhook multicanal local |
 | `scripts/untrack-ignored-launchers.cmd` | Variante helper untrack launchers |
-| `RUN-PROPENSITY-TRAIN.cmd` | Train logreg propensity (dossier training) |
-| `RUN-PROPENSITY-XGB.cmd` | Train XGBoost propensity (optionnel) |
-| `IMPORT-DATASETS.cmd` | Import datasets pour module import |
-| `IMPORT-DATASETS-INSPECT.cmd` | Inspection imports avant/pendant pipeline |
-| `RUN-PROPENSITY-TESTS.cmd` | Tests du module propensity AI |
-| `EXTRACT-REGTECH-FRAMES.cmd` | Outil annexe frontend RegTech (hors jury) |
+| `ai-service/training/RUN-PROPENSITY-TRAIN.cmd` | Train logreg propensity |
+| `ai-service/IMPORT-DATASETS.cmd` | Import datasets pour module import |
+| `ai-service/IMPORT-DATASETS-INSPECT.cmd` | Inspection imports avant/pendant pipeline |
+| `ai-service/RUN-PROPENSITY-TESTS.cmd` | Tests du module propensity AI |
 
 ### Notes ML (sans entraînement obligatoire)
 
@@ -226,11 +221,10 @@ Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
 
 ## Documentation
 
-- [**Rôles binôme**](docs/roles.md) (Kouang · Ndinga) · [**Scénario soutenance**](docs/scenario-demo.md) · [Outline slides](docs/soutenance-slides.md)
 - [**Sprints**](docs/sprints.md) · [Checklist](docs/CHECKLIST.md)
 - [Runbook jury](docs/runbook-jury.md) · [Runbook démo](docs/demo-runbook.md) · [Mesures CPU](docs/checklist-mesures-cpu.md) · [Mesures runtime](docs/mesures-runtime.md)
 - [Multicanal](docs/multichannel-sectors.md) · [NACAM ↔ EdgeIA](docs/research/nacam-edgeia-analyse.md) · [Départements Cameroun (Classeur1)](docs/research/cameroon-departments.json) · [RAG Qdrant](docs/rag-qdrant.md) · [Training LoRA](ai-service/training/README.md) · [Export GGUF](ai-service/training/export_gguf.md)
-- [API versioning policy](docs/api-versioning.md) · Cahiers Word : [docs/livrables/](docs/livrables/README.md)
+- Cahiers Word (livrables académiques) : générés en local via `GENERATE-LIVRABLES.cmd` (dossier machine-local `docs/livrables/`, non versionné)
 
 ### CORS / prod-like
 

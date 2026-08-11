@@ -1,6 +1,6 @@
 /* ════════════════════════════════════════════════════════════════════════════
    LoyaltySwitch Edge-AI  ·  Design Tokens
-   Inspiré de frontend/Front-End (RegTech) — light-first, Space Grotesk, primary #7a5af8
+   Design system hérité RegTech — light-first, Space Grotesk, primary #7a5af8
    ════════════════════════════════════════════════════════════════════════════ */
 
 /* ── Google Fonts ────────────────────────────────────────────────────────── */
@@ -24,7 +24,7 @@ body {
 img, svg { display: block; max-width: 100%; }
 button, input, select, textarea { font-family: inherit; }
 
-/* ── Light tokens (défaut — aligné Front-End) ─────────────────────────────── */
+/* ── Light tokens (défaut) ────────────────────────────────────────────────── */
 :root {
   --bg:          #f0f4ff;
   --bg-gradient: linear-gradient(180deg, #f0f4ff 0%, #ffffff 42%, #ffffff 100%);

@@ -78,15 +78,7 @@ docs/*
 !docs/mesures-runtime.md
 !docs/checklist-mesures-cpu.md
 !docs/multichannel-sectors.md
-
-# ── Frontend RegTech (hors parcours jury Edge-AI) ───────────
-# Conservé hors démo : ne pas ouvrir devant le jury.
-# Voir frontend/Front-End/README-JURY.md
-frontend/Front-End/node_modules/
-frontend/Front-End/dist/
-frontend/Front-End/.env
-frontend/Front-End/.env.local
-frontend/Front-End
+!docs/runbook-jury.md
 
 # ── Lanceurs Windows + helpers git (machine-local) ──────────
 # Les .cmd racine restent utiles en local (double-clic) mais ne polluent plus git.

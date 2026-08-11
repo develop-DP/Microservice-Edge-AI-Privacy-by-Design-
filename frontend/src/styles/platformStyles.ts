@@ -1,5 +1,5 @@
 /**
- * Platform design tokens — alignés sur frontend/Front-End/platformStyles.ts (RegTech).
+ * Platform design tokens — hérités du design system RegTech (app retirée du repo).
  * Retourne des noms de classes CSS custom (variables :root) — pas de Tailwind.
  * Utilisé par DashboardLayout et les composants shell.
  */

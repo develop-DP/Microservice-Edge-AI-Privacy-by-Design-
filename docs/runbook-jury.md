@@ -1,0 +1,63 @@
+# Runbook jury EdgeIA (Surface CPU)
+
+Objectif : démo **fluide** (incitations mode rapide) + **une** preuve GGUF préparée — jamais du chat interactif concurrent.
+
+## Ordre de boot
+
+1. Docker Desktop démarré  
+2. `DEV-HOST.cmd` **ou** `DEV-HOST.cmd qdrant`  
+   - Postgres → Redis → (Qdrant si arg) → AI GGUF → Backend → Frontend  
+3. Attendre `generation_ready=true` sur `http://127.0.0.1:8000/health`  
+   - Warm-up CPU : **jusqu’à 30–45 min** la première fois  
+4. UI jury : **`http://127.0.0.1:5173`** (pas `localhost` — cookies / HMR)
+
+### RAG : Qdrant vs lexicon
+
+| Commande | `rag_backend` attendu | Discours oral |
+|----------|----------------------|---------------|
+| `DEV-HOST.cmd` | `lexicon-local` | Lexique ethno local, pas Qdrant |
+| `DEV-HOST.cmd qdrant` | `qdrant` | Vectoriel Qdrant (+ embeddings hash 64D si BGE absent) |
+
+Ne pas revendiquer Qdrant sans le profil `qdrant`.
+
+## Parcours démo recommandé
+
+1. **Incentives → Mode rapide ON** — few-shot instantané, **sans GGUF** (~1–5 s)  
+   - Smoke : `scripts\VERIFY-FAST-INCENTIVE.cmd`  
+2. Montrer score SI hybride (`propensityModel`, rule/ml) + Zero-PII  
+3. **Une seule** génération qualité ou Chat après warm-up (preuve edge offline)  
+4. Ne pas lancer Chat + incentive qualité + smoke GGUF en parallèle → **503 SLM occupé**
+
+Règle d’or : **une requête GGUF à la fois** (`inference_busy` / `busy_ms` sur `/health`).
+
+## Discours PFE (fast / GGUF / LoRA)
+
+| Couche | Rôle | Latence |
+|--------|------|---------|
+| **Mode rapide** | Few-shot + SI (règles + XGB/logreg) | 1–5 s |
+| **Mode qualité / Chat** | SLM GGUF local Zero-PII | minutes sur CPU 7B |
+| **LoRA** | Fine-tune Colab → export GGUF optionnel | Qualité SMS, **pas** latence CPU |
+| Benchmark &lt;200 ms | Mock / IT | Ne pas confondre avec GGUF |
+
+## Recovery Postgres / Flyway
+
+Si le backend échoue au démarrage (`Read timed out`, Hikari `total=0`) :
+
+```bat
+docker compose restart postgres
+timeout /t 8
+docker exec loyalty_postgres pg_isready -U loyalty_user -d loyaltyswitch
+REM puis relancer la fenêtre EdgeIA-Backend
+```
+
+Éviter GGUF + `mvn spring-boot:run` + smoke lourds simultanés sur Surface.
+
+## Checklist santé avant entrée salle
+
+```bat
+curl -s http://127.0.0.1:8000/health
+curl -s http://127.0.0.1:8080/actuator/health
+scripts\VERIFY-FAST-INCENTIVE.cmd
+```
+
+Attendu AI : `stub_mode=false`, `model_loaded=true`, `generation_ready=true`, `inference_busy=false`.

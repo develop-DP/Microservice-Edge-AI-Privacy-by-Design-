@@ -23,7 +23,7 @@ backend-service/          ← source de vérité unique
 
 Fallback Zero-PII si l'AI service est injoignable — **ne pas modifier** les guardrails Java sans revue plateforme.
 
-Catalogue NACAM (`GET /api/v1/nacam/**`) : données INS statiques, **public** (permitAll) même en profil JWT — voir [docs/roles.md](../docs/roles.md) et threat model.
+Catalogue NACAM (`GET /api/v1/nacam/**`) : données INS statiques, **public** (permitAll) même en profil JWT — voir le [threat model](../docs/research/threat_model_zeropii.md).
 
 ## Commandes
 
