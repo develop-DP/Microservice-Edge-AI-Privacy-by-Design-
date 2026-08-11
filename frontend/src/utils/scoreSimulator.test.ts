@@ -27,4 +27,14 @@ describe('simulateScore', () => {
     })
     expect(cross.score).toBeGreaterThan(same.score)
   })
+
+  it('blends liquidity self-report into score', () => {
+    const tight = simulateScore(200, 'fr', 'PAYDAY', null, { liquiditySelfReport: 1 })
+    const easy = simulateScore(200, 'fr', 'FUNERAL', null, { liquiditySelfReport: 5 })
+    const funeral = simulateScore(200, 'fr', 'FUNERAL', null)
+    const baseline = simulateScore(200, 'fr', 'PAYDAY', null)
+    expect(tight.liquidityFactor).toBeLessThan(baseline.liquidityFactor)
+    expect(easy.liquidityFactor).toBeGreaterThan(funeral.liquidityFactor)
+    expect(easy.score).toBeGreaterThan(funeral.score)
+  })
 })

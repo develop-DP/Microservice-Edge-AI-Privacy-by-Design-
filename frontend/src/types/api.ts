@@ -77,6 +77,18 @@ export interface IncentiveRequest {
   daysSinceLastRedeem?: number | null
   /** Section NACAM (A–U). Absent / vide → null (dérivé du secteur cible si mapping 1:1). */
   nacamSection?: string | null
+  /**
+   * Métadonnées abstraites Zero-PII (collecte progressive).
+   * `liquiditySelfReport` : 1 = très tendu, 5 = très à l'aise.
+   */
+  abstractMetadata?: {
+    preferredLanguage?: string
+    culturalArea?: string
+    channelPreference?: Channel
+    personaTag?: Persona
+    rewardTypePreference?: RewardTypePreference
+    liquiditySelfReport?: 1 | 2 | 3 | 4 | 5
+  }
 }
 
 export interface ChannelDeliveryResult {

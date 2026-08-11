@@ -45,6 +45,8 @@ export type SimulateScoreOptions = {
   secondaryEvent?: SimEventType | null
   tontineMember?: boolean | null
   personaBoost?: number
+  /** 1 = très tendu, 5 = très à l'aise — miroir ScoreEngine.blendLiquiditySelfReport */
+  liquiditySelfReport?: number | null
 }
 
 const DEFAULT_WEIGHTS = {
@@ -143,6 +145,17 @@ function tontineFactor(
   return 0.92 + 0.16 * affinity
 }
 
+/** Miroir ScoreEngine.blendLiquiditySelfReport */
+export function blendLiquiditySelfReport(
+  eventLiquidity: number,
+  selfReport: number | null | undefined,
+): number {
+  if (selfReport == null) return eventLiquidity
+  const clamped = Math.max(1, Math.min(5, Math.round(selfReport)))
+  const reported = 0.15 + (clamped - 1) * 0.2
+  return Math.min(1, Math.max(0, 0.6 * eventLiquidity + 0.4 * reported))
+}
+
 /** Estimation client-side de SI(t) — alignée sur ScoreEngine backend. */
 export function simulateScore(
   availablePoints: number,
@@ -161,6 +174,7 @@ export function simulateScore(
     secondaryEvent = null,
     tontineMember = null,
     personaBoost,
+    liquiditySelfReport = null,
   } = options
 
   const thresholdHigh = config?.pointsThresholdHigh ?? DEFAULT_WEIGHTS.pointsThresholdHigh
@@ -174,7 +188,10 @@ export function simulateScore(
   const liqMap = config?.liquidityFactors ?? DEFAULT_WEIGHTS.liquidityFactors
   const composite = resolveComposite(eventType, secondaryEvent)
   const calendarFactor = calendarScore(calMap, composite)
-  const liquidityFactor = liquidityScore(liqMap, composite)
+  const liquidityFactor = blendLiquiditySelfReport(
+    liquidityScore(liqMap, composite),
+    liquiditySelfReport,
+  )
 
   const vernacular = config?.vernacularLanguages ?? DEFAULT_WEIGHTS.vernacularLanguages
   const boostBase = config?.vernacularBoost ?? DEFAULT_WEIGHTS.vernacularBoost

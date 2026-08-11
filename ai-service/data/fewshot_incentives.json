@@ -2,7 +2,7 @@
   "meta": {
     "purpose": "Few-shot Zero-PII pour prompts runtime (sector x langue x evenement x lifecycle x reward)",
     "max_inject": 4,
-    "coverage": "7 secteurs x 4 langues x 7 evenements (base) + lifecycle/reward/cross overlays"
+    "coverage": "7 secteurs x 4 langues x 11 evenements (base) + lifecycle/reward/cross overlays"
   },
   "examples": [
     {
@@ -1325,6 +1325,678 @@
       "language": "fr",
       "event_type": "TONTINE",
       "template": "[CIVILITE], votre petite tontine personnelle : [SOLDE_POINTS] points economises vous attendent chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree scolaire — [SOLDE_POINTS] points pour les fournitures chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], apres la recolte : [SOLDE_POINTS] points a valoriser chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], pendant le Ramadan — [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], a votre rythme."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], bon retour — [SOLDE_POINTS] points pour les retrouvailles chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], back to school — [SOLDE_POINTS] points for supplies at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], during Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], at your pace."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "en",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points for reunions at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree dey — [SOLDE_POINTS] points pour les cahiers chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], recolte done — [SOLDE_POINTS] points a go use chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], Ramadan soft — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points pour la famille chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], school dey start — [SOLDE_POINTS] points for books at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], for Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], take am soft."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "pidgin",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back home — [SOLDE_POINTS] points at [NOM_SECTEUR] for family."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree scolaire — [SOLDE_POINTS] points pour les fournitures chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], apres la recolte : [SOLDE_POINTS] points a valoriser chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], pendant le Ramadan — [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], a votre rythme."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "fr",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], bon retour — [SOLDE_POINTS] points pour les retrouvailles chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "en",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], back to school — [SOLDE_POINTS] points for supplies at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "en",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "en",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], during Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], at your pace."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "en",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points for reunions at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "camfranglais",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree dey — [SOLDE_POINTS] points pour les cahiers chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "camfranglais",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], recolte done — [SOLDE_POINTS] points a go use chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "camfranglais",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], Ramadan soft — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "camfranglais",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points pour la famille chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "pidgin",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], school dey start — [SOLDE_POINTS] points for books at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "pidgin",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "pidgin",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], for Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], take am soft."
+    },
+    {
+      "sector": "HEALTH",
+      "language": "pidgin",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back home — [SOLDE_POINTS] points at [NOM_SECTEUR] for family."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "fr",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree scolaire — [SOLDE_POINTS] points pour les fournitures chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "fr",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], apres la recolte : [SOLDE_POINTS] points a valoriser chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "fr",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], pendant le Ramadan — [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], a votre rythme."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "fr",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], bon retour — [SOLDE_POINTS] points pour les retrouvailles chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "en",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], back to school — [SOLDE_POINTS] points for supplies at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "en",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "en",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], during Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], at your pace."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "en",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points for reunions at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "camfranglais",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree dey — [SOLDE_POINTS] points pour les cahiers chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "camfranglais",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], recolte done — [SOLDE_POINTS] points a go use chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "camfranglais",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], Ramadan soft — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "camfranglais",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points pour la famille chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], school dey start — [SOLDE_POINTS] points for books at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], for Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], take am soft."
+    },
+    {
+      "sector": "TRANSPORT",
+      "language": "pidgin",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back home — [SOLDE_POINTS] points at [NOM_SECTEUR] for family."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree scolaire — [SOLDE_POINTS] points pour les fournitures chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], apres la recolte : [SOLDE_POINTS] points a valoriser chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], pendant le Ramadan — [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], a votre rythme."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], bon retour — [SOLDE_POINTS] points pour les retrouvailles chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "en",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], back to school — [SOLDE_POINTS] points for supplies at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "en",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "en",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], during Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], at your pace."
+    },
+    {
+      "sector": "BANKING",
+      "language": "en",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points for reunions at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "camfranglais",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree dey — [SOLDE_POINTS] points pour les cahiers chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "camfranglais",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], recolte done — [SOLDE_POINTS] points a go use chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "camfranglais",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], Ramadan soft — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "camfranglais",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points pour la famille chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "pidgin",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], school dey start — [SOLDE_POINTS] points for books at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "pidgin",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "pidgin",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], for Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], take am soft."
+    },
+    {
+      "sector": "BANKING",
+      "language": "pidgin",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back home — [SOLDE_POINTS] points at [NOM_SECTEUR] for family."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree scolaire — [SOLDE_POINTS] points pour les fournitures chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], apres la recolte : [SOLDE_POINTS] points a valoriser chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], pendant le Ramadan — [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], a votre rythme."
+    },
+    {
+      "sector": "TELCO",
+      "language": "fr",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], bon retour — [SOLDE_POINTS] points pour les retrouvailles chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "en",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], back to school — [SOLDE_POINTS] points for supplies at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "en",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "en",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], during Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], at your pace."
+    },
+    {
+      "sector": "TELCO",
+      "language": "en",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points for reunions at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree dey — [SOLDE_POINTS] points pour les cahiers chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], recolte done — [SOLDE_POINTS] points a go use chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], Ramadan soft — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "camfranglais",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points pour la famille chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "pidgin",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], school dey start — [SOLDE_POINTS] points for books at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "pidgin",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "TELCO",
+      "language": "pidgin",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], for Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], take am soft."
+    },
+    {
+      "sector": "TELCO",
+      "language": "pidgin",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back home — [SOLDE_POINTS] points at [NOM_SECTEUR] for family."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "fr",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree scolaire — [SOLDE_POINTS] points pour les fournitures chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "fr",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], apres la recolte : [SOLDE_POINTS] points a valoriser chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "fr",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], pendant le Ramadan — [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], a votre rythme."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "fr",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], bon retour — [SOLDE_POINTS] points pour les retrouvailles chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "en",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], back to school — [SOLDE_POINTS] points for supplies at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "en",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "en",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], during Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], at your pace."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "en",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points for reunions at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "camfranglais",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree dey — [SOLDE_POINTS] points pour les cahiers chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "camfranglais",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], recolte done — [SOLDE_POINTS] points a go use chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "camfranglais",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], Ramadan soft — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "camfranglais",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points pour la famille chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "pidgin",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], school dey start — [SOLDE_POINTS] points for books at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "pidgin",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "pidgin",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], for Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], take am soft."
+    },
+    {
+      "sector": "EDUCATION",
+      "language": "pidgin",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back home — [SOLDE_POINTS] points at [NOM_SECTEUR] for family."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "fr",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree scolaire — [SOLDE_POINTS] points pour les fournitures chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "fr",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], apres la recolte : [SOLDE_POINTS] points a valoriser chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "fr",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], pendant le Ramadan — [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], a votre rythme."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "fr",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], bon retour — [SOLDE_POINTS] points pour les retrouvailles chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "en",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], back to school — [SOLDE_POINTS] points for supplies at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "en",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "en",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], during Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], at your pace."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "en",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points for reunions at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "camfranglais",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], rentree dey — [SOLDE_POINTS] points pour les cahiers chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "camfranglais",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], recolte done — [SOLDE_POINTS] points a go use chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "camfranglais",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], Ramadan soft — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "camfranglais",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back — [SOLDE_POINTS] points pour la famille chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "pidgin",
+      "event_type": "BACK_TO_SCHOOL",
+      "template": "[CIVILITE], school dey start — [SOLDE_POINTS] points for books at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "pidgin",
+      "event_type": "HARVEST",
+      "template": "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "pidgin",
+      "event_type": "RAMADAN",
+      "template": "[CIVILITE], for Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], take am soft."
+    },
+    {
+      "sector": "HOSPITALITY",
+      "language": "pidgin",
+      "event_type": "DIASPORA_RETURN",
+      "template": "[CIVILITE], welcome back home — [SOLDE_POINTS] points at [NOM_SECTEUR] for family."
     }
   ]
 }

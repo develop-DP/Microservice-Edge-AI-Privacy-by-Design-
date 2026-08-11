@@ -288,6 +288,28 @@ class ScoreEngineTest {
         assertThat(rentree).isLessThan(payday);
     }
 
+    @Test
+    void blendLiquiditySelfReport_nullKeepsEventFactor() {
+        assertThat(ScoreEngine.blendLiquiditySelfReport(0.7, null)).isEqualTo(0.7);
+    }
+
+    @Test
+    void blendLiquiditySelfReport_mapsScaleAndBlends() {
+        // 1 → 0.15, blend 0.6*1.0 + 0.4*0.15 = 0.66
+        assertThat(ScoreEngine.blendLiquiditySelfReport(1.0, 1)).isCloseTo(0.66, within(1e-9));
+        // 5 → 0.95, blend 0.6*0.2 + 0.4*0.95 = 0.5
+        assertThat(ScoreEngine.blendLiquiditySelfReport(0.2, 5)).isCloseTo(0.5, within(1e-9));
+    }
+
+    @Test
+    void compute_raisesScore_whenSelfReportHighDuringStressEvent() {
+        double without = scoreEngine.compute(200, List.of(ctx("FUNERAL", "EMPATHETIC")), "fr",
+                Sex.NA, AgeBucket.NA, Persona.NA, null, null, null, null, null, null);
+        double withEase = scoreEngine.compute(200, List.of(ctx("FUNERAL", "EMPATHETIC")), "fr",
+                Sex.NA, AgeBucket.NA, Persona.NA, null, null, null, null, null, 5);
+        assertThat(withEase).isGreaterThan(without);
+    }
+
     private CulturalContext ctx(String eventType, String tone) {
         CulturalContext c = new CulturalContext();
         c.setEventType(eventType);

@@ -42,6 +42,7 @@ public class IncentiveOrchestrator {
 
         outcomeService.upsertTontineFromRequest(request);
 
+        Integer liquiditySelfReport = null;
         if (request.getAbstractMetadata() != null) {
             String culturalArea = request.getAbstractMetadata().getCulturalArea();
             if (culturalArea != null && guardrailService.check(culturalArea).blocked()) {
@@ -51,6 +52,7 @@ public class IncentiveOrchestrator {
             if (prefLang != null && guardrailService.check(prefLang).blocked()) {
                 throw new IllegalArgumentException("PII or forbidden content detected in preferredLanguage");
             }
+            liquiditySelfReport = request.getAbstractMetadata().getLiquiditySelfReport();
         }
 
         PropensityFeatures features = PropensityFeatures.from(request, activeEvents);
@@ -64,6 +66,7 @@ public class IncentiveOrchestrator {
                 request.getTontineMember(),
                 request.getSourceSector(),
                 request.getTargetSector(),
+                liquiditySelfReport,
                 features);
 
         boolean fast = Boolean.TRUE.equals(request.getFastMode());

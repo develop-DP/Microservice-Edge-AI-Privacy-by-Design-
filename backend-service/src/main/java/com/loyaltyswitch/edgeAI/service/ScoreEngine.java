@@ -114,9 +114,18 @@ public class ScoreEngine {
                           Sex sex, AgeBucket ageBucket, Persona persona, Boolean tontineMember,
                           LifecycleSegment lifecycle, Integer daysSinceLastRedeem,
                           Sector sourceSector, Sector targetSector) {
+        return compute(availablePoints, activeEvents, languageCode, sex, ageBucket, persona,
+                tontineMember, lifecycle, daysSinceLastRedeem, sourceSector, targetSector, null);
+    }
+
+    public double compute(int availablePoints, List<CulturalContext> activeEvents, String languageCode,
+                          Sex sex, AgeBucket ageBucket, Persona persona, Boolean tontineMember,
+                          LifecycleSegment lifecycle, Integer daysSinceLastRedeem,
+                          Sector sourceSector, Sector targetSector, Integer liquiditySelfReport) {
         double pointsFactor = normalizePoints(availablePoints);
         double calendarFactor = computeCalendarFactor(activeEvents);
-        double liquidityFactor = computeLiquidityFactor(activeEvents);
+        double liquidityFactor = blendLiquiditySelfReport(
+                computeLiquidityFactor(activeEvents), liquiditySelfReport);
         double linguisticBoost = "camfranglais".equals(languageCode) || "pidgin".equals(languageCode) ? 1.1 : 1.0;
         double demographicModifier = ageModifier(ageBucket) * sexModifier(sex);
         double tontineFactor = resolveTontineFactor(sex, ageBucket, persona, tontineMember);
@@ -141,6 +150,20 @@ public class ScoreEngine {
         }
         return Math.min(1.0, raw * linguisticBoost * demographicModifier * tontineFactor
                 * lifecycleMod * urgencyBoost * crossBoost);
+    }
+
+    /**
+     * Fusionne la liquidité dérivée du calendrier ethno avec un self-report optionnel
+     * (1 = très tendu → 5 = très à l'aise). Absent → facteur calendrier inchangé.
+     * Mapping linéaire : 1→0.15, 2→0.35, 3→0.55, 4→0.75, 5→0.95 ; poids 40 % self-report.
+     */
+    public static double blendLiquiditySelfReport(double eventLiquidity, Integer selfReport) {
+        if (selfReport == null) {
+            return eventLiquidity;
+        }
+        int clamped = Math.max(1, Math.min(5, selfReport));
+        double reported = 0.15 + (clamped - 1) * 0.20;
+        return Math.min(1.0, Math.max(0.0, 0.6 * eventLiquidity + 0.4 * reported));
     }
 
     public HybridScore computeHybrid(int availablePoints,
@@ -175,6 +198,21 @@ public class ScoreEngine {
                                      Sector sourceSector,
                                      Sector targetSector,
                                      PropensityFeatures features) {
+        return computeHybrid(availablePoints, activeEvents, languageCode, sex, ageBucket,
+                persona, tontineMember, sourceSector, targetSector, null, features);
+    }
+
+    public HybridScore computeHybrid(int availablePoints,
+                                     List<CulturalContext> activeEvents,
+                                     String languageCode,
+                                     Sex sex,
+                                     AgeBucket ageBucket,
+                                     Persona persona,
+                                     Boolean tontineMember,
+                                     Sector sourceSector,
+                                     Sector targetSector,
+                                     Integer liquiditySelfReport,
+                                     PropensityFeatures features) {
         LifecycleSegment lifecycle = null;
         if (features.lifecycleSegment() != null && !features.lifecycleSegment().isBlank()) {
             try {
@@ -184,7 +222,8 @@ public class ScoreEngine {
             }
         }
         double rule = compute(availablePoints, activeEvents, languageCode, sex, ageBucket, persona,
-                tontineMember, lifecycle, features.daysSinceLastRedeem(), sourceSector, targetSector);
+                tontineMember, lifecycle, features.daysSinceLastRedeem(), sourceSector, targetSector,
+                liquiditySelfReport);
         double alpha = propensityProperties.getBlendAlpha();
 
         String modelId = logisticPropensityScorer.getModelId();

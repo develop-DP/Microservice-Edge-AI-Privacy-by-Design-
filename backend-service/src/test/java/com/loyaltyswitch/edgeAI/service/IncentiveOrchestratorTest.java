@@ -74,7 +74,7 @@ class IncentiveOrchestratorTest {
     }
 
     private void stubHappyPath(double score) {
-        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any(), any(), any(), any(), any()))
+        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(hybrid(score));
         when(ragContextService.retrieveContext(any(), anyString(), anyInt())).thenReturn(List.of("chunk-rag"));
         when(ragContextService.buildEnrichedPrompt(
@@ -137,7 +137,7 @@ class IncentiveOrchestratorTest {
 
         when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
                 .thenReturn(List.of());
-        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any(), any(), any(), any(), any()))
+        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(hybrid(0.5));
         when(fewShotLibrary.pickBest(any(), anyString(), any(), any(), any(), any()))
                 .thenReturn("[CIVILITE] fewshot [SOLDE_POINTS] [NOM_SECTEUR]");
@@ -194,12 +194,31 @@ class IncentiveOrchestratorTest {
 
         verify(scoreEngine).computeHybrid(
                 eq(250), anyList(), eq("fr"), eq(Sex.F), eq(AgeBucket.AGE_26_35),
-                any(), any(), any(), any(), any());
+                any(), any(), any(), any(), isNull(), any());
         ArgumentCaptor<String> profileCaptor = ArgumentCaptor.forClass(String.class);
         verify(ragContextService).buildEnrichedPrompt(
                 any(), anyString(), anyList(), anyDouble(), anyList(), profileCaptor.capture(),
                 anyBoolean(), any(), any(), any());
         assertThat(profileCaptor.getValue()).contains("sexe=F", "age=26-35");
+    }
+
+    @Test
+    void process_passesLiquiditySelfReport_toScoreEngine() {
+        IncentiveRequest request = request();
+        IncentiveRequest.AbstractMetadata meta = new IncentiveRequest.AbstractMetadata();
+        meta.setLiquiditySelfReport(2);
+        request.setAbstractMetadata(meta);
+
+        when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
+                .thenReturn(List.of());
+        stubHappyPath(0.55);
+        when(ragContextService.resolveTone(anyList())).thenReturn("NEUTRAL");
+
+        orchestrator.process(request);
+
+        verify(scoreEngine).computeHybrid(
+                eq(250), anyList(), eq("fr"), any(), any(),
+                any(), any(), any(), any(), eq(2), any());
     }
 
     @Test

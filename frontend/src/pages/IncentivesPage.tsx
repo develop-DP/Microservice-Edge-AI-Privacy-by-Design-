@@ -1508,6 +1508,34 @@ export default function IncentivesPage() {
                             </select>
                           </div>
                           <div className="field">
+                            <label htmlFor="liquiditySelfReport">Liquidité ressentie (1–5)</label>
+                            <select
+                              id="liquiditySelfReport"
+                              className="input"
+                              value={form.abstractMetadata?.liquiditySelfReport ?? ''}
+                              onChange={e => {
+                                const raw = e.target.value
+                                const liquiditySelfReport = raw
+                                  ? (Number(raw) as 1 | 2 | 3 | 4 | 5)
+                                  : undefined
+                                setForm(f => ({
+                                  ...f,
+                                  abstractMetadata: {
+                                    ...f.abstractMetadata,
+                                    liquiditySelfReport,
+                                  },
+                                }))
+                              }}
+                            >
+                              <option value="">— (calendrier seul)</option>
+                              <option value={1}>1 — très tendu</option>
+                              <option value={2}>2 — tendu</option>
+                              <option value={3}>3 — neutre</option>
+                              <option value={4}>4 — à l&apos;aise</option>
+                              <option value={5}>5 — très à l&apos;aise</option>
+                            </select>
+                          </div>
+                          <div className="field">
                             <label htmlFor="availabilityWindow">Disponibilité</label>
                             <select
                               id="availabilityWindow"

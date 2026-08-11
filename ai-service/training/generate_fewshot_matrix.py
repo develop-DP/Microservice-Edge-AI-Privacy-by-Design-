@@ -48,7 +48,19 @@ def _safe_write(path: Path, text: str) -> None:
 
 SECTORS = ["RETAIL", "HEALTH", "TRANSPORT", "BANKING", "TELCO", "EDUCATION", "HOSPITALITY"]
 LANGS = ["fr", "en", "camfranglais", "pidgin"]
-EVENTS = ["PAYDAY", "MARKET_DAY", "TONTINE", "FESTIVAL", "FUNERAL", "NORMAL", "PAYDAY_TONTINE"]
+EVENTS = [
+    "PAYDAY",
+    "MARKET_DAY",
+    "TONTINE",
+    "FESTIVAL",
+    "FUNERAL",
+    "NORMAL",
+    "PAYDAY_TONTINE",
+    "BACK_TO_SCHOOL",
+    "HARVEST",
+    "RAMADAN",
+    "DIASPORA_RETURN",
+]
 
 # Templates de base par (langue, événement) — placeholders littéraux
 _TEMPLATES: dict[tuple[str, str], str] = {
@@ -59,6 +71,10 @@ _TEMPLATES: dict[tuple[str, str], str] = {
     ("fr", "FUNERAL"): "[CIVILITE], nous pensons a vous. [SOLDE_POINTS] points chez [NOM_SECTEUR] sans pression.",
     ("fr", "NORMAL"): "[CIVILITE], vos [SOLDE_POINTS] points sont disponibles chez [NOM_SECTEUR].",
     ("fr", "PAYDAY_TONTINE"): "[CIVILITE], paie et tontine : apres cotisation, [SOLDE_POINTS] points chez [NOM_SECTEUR].",
+    ("fr", "BACK_TO_SCHOOL"): "[CIVILITE], rentree scolaire — [SOLDE_POINTS] points pour les fournitures chez [NOM_SECTEUR].",
+    ("fr", "HARVEST"): "[CIVILITE], apres la recolte : [SOLDE_POINTS] points a valoriser chez [NOM_SECTEUR].",
+    ("fr", "RAMADAN"): "[CIVILITE], pendant le Ramadan — [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], a votre rythme.",
+    ("fr", "DIASPORA_RETURN"): "[CIVILITE], bon retour — [SOLDE_POINTS] points pour les retrouvailles chez [NOM_SECTEUR].",
     ("en", "PAYDAY"): "[CIVILITE], payday is here — [SOLDE_POINTS] points ready at [NOM_SECTEUR].",
     ("en", "MARKET_DAY"): "[CIVILITE], market day — use [SOLDE_POINTS] points at [NOM_SECTEUR].",
     ("en", "TONTINE"): "[CIVILITE], tontine soon — [SOLDE_POINTS] points wait at [NOM_SECTEUR].",
@@ -66,6 +82,10 @@ _TEMPLATES: dict[tuple[str, str], str] = {
     ("en", "FUNERAL"): "[CIVILITE], thinking of you. [SOLDE_POINTS] points at [NOM_SECTEUR] whenever ready.",
     ("en", "NORMAL"): "[CIVILITE], your [SOLDE_POINTS] points are available at [NOM_SECTEUR].",
     ("en", "PAYDAY_TONTINE"): "[CIVILITE], payday meets tontine — after dues, [SOLDE_POINTS] points at [NOM_SECTEUR].",
+    ("en", "BACK_TO_SCHOOL"): "[CIVILITE], back to school — [SOLDE_POINTS] points for supplies at [NOM_SECTEUR].",
+    ("en", "HARVEST"): "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR].",
+    ("en", "RAMADAN"): "[CIVILITE], during Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], at your pace.",
+    ("en", "DIASPORA_RETURN"): "[CIVILITE], welcome back — [SOLDE_POINTS] points for reunions at [NOM_SECTEUR].",
     ("camfranglais", "PAYDAY"): "[CIVILITE], apres salary — [SOLDE_POINTS] points dey chez [NOM_SECTEUR]!",
     ("camfranglais", "MARKET_DAY"): "[CIVILITE], marche day — go use [SOLDE_POINTS] points chez [NOM_SECTEUR].",
     ("camfranglais", "TONTINE"): "[CIVILITE], njangi day — soft; [SOLDE_POINTS] points wait chez [NOM_SECTEUR].",
@@ -73,6 +93,10 @@ _TEMPLATES: dict[tuple[str, str], str] = {
     ("camfranglais", "FUNERAL"): "[CIVILITE], on est avec vous — [SOLDE_POINTS] points dey chez [NOM_SECTEUR].",
     ("camfranglais", "NORMAL"): "[CIVILITE], ton solde dey — [SOLDE_POINTS] points chez [NOM_SECTEUR].",
     ("camfranglais", "PAYDAY_TONTINE"): "[CIVILITE], salary + njangi — soft d'abord, puis [SOLDE_POINTS] points chez [NOM_SECTEUR].",
+    ("camfranglais", "BACK_TO_SCHOOL"): "[CIVILITE], rentree dey — [SOLDE_POINTS] points pour les cahiers chez [NOM_SECTEUR].",
+    ("camfranglais", "HARVEST"): "[CIVILITE], recolte done — [SOLDE_POINTS] points a go use chez [NOM_SECTEUR].",
+    ("camfranglais", "RAMADAN"): "[CIVILITE], Ramadan soft — [SOLDE_POINTS] points dey chez [NOM_SECTEUR].",
+    ("camfranglais", "DIASPORA_RETURN"): "[CIVILITE], welcome back — [SOLDE_POINTS] points pour la famille chez [NOM_SECTEUR].",
     ("pidgin", "PAYDAY"): "[CIVILITE], salary don enter — [SOLDE_POINTS] points dey at [NOM_SECTEUR].",
     ("pidgin", "MARKET_DAY"): "[CIVILITE], market day — go use [SOLDE_POINTS] points at [NOM_SECTEUR].",
     ("pidgin", "TONTINE"): "[CIVILITE], tontine day — [SOLDE_POINTS] points wait at [NOM_SECTEUR].",
@@ -80,6 +104,10 @@ _TEMPLATES: dict[tuple[str, str], str] = {
     ("pidgin", "FUNERAL"): "[CIVILITE], we dey with you — [SOLDE_POINTS] points at [NOM_SECTEUR] when ready.",
     ("pidgin", "NORMAL"): "[CIVILITE], your [SOLDE_POINTS] points don wait at [NOM_SECTEUR].",
     ("pidgin", "PAYDAY_TONTINE"): "[CIVILITE], salary and tontine same day — settle first, then [SOLDE_POINTS] points at [NOM_SECTEUR].",
+    ("pidgin", "BACK_TO_SCHOOL"): "[CIVILITE], school dey start — [SOLDE_POINTS] points for books at [NOM_SECTEUR].",
+    ("pidgin", "HARVEST"): "[CIVILITE], harvest season — [SOLDE_POINTS] points ready at [NOM_SECTEUR].",
+    ("pidgin", "RAMADAN"): "[CIVILITE], for Ramadan — [SOLDE_POINTS] points at [NOM_SECTEUR], take am soft.",
+    ("pidgin", "DIASPORA_RETURN"): "[CIVILITE], welcome back home — [SOLDE_POINTS] points at [NOM_SECTEUR] for family.",
 }
 
 
