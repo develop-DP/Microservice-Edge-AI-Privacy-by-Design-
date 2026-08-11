@@ -1,1 +1,0 @@
-{"status":"ok","model_loaded":true,"model_path":"./models/Qwen2.5-7B-Instruct-Q4_K_M.gguf","stub_mode":false,"qdrant_connected":true,"rag_backend":"qdrant","n_threads":4,"warmup_inference_ms":1550984,"generation_ready":true,"load_error":null,"model_loading":false}
