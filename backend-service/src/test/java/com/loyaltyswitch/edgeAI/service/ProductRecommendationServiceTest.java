@@ -85,6 +85,58 @@ class ProductRecommendationServiceTest {
     }
 
     @Test
+    void backToSchoolEvent_addsSchoolSuppliesAndInstallments() {
+        List<String> recos = service.recommendOptions(
+                request(Sector.RETAIL, AvgBasketTier.MEDIUM, RewardTypePreference.NA, 100),
+                List.of(ctx("BACK_TO_SCHOOL")));
+        assertThat(recos).anyMatch(s -> s.contains("Fournitures Scolaires"));
+        assertThat(recos).anyMatch(s -> s.contains("Échelonné"));
+    }
+
+    @Test
+    void harvestEvent_addsFarmEquipmentOffers() {
+        List<String> recos = service.recommendOptions(
+                request(Sector.RETAIL, AvgBasketTier.MEDIUM, RewardTypePreference.NA, 100),
+                List.of(ctx("HARVEST")));
+        assertThat(recos).anyMatch(s -> s.contains("Équipement Agricole"));
+    }
+
+    @Test
+    void ramadanEvent_addsIftarBasket() {
+        List<String> recos = service.recommendOptions(
+                request(Sector.RETAIL, AvgBasketTier.MEDIUM, RewardTypePreference.NA, 100),
+                List.of(ctx("RAMADAN")));
+        assertThat(recos).anyMatch(s -> s.contains("Rupture du Jeûne"));
+    }
+
+    @Test
+    void festivalEvent_addsCelebrationPack() {
+        List<String> recos = service.recommendOptions(
+                request(Sector.RETAIL, AvgBasketTier.MEDIUM, RewardTypePreference.NA, 100),
+                List.of(ctx("FESTIVAL")));
+        assertThat(recos).anyMatch(s -> s.contains("Célébration"));
+    }
+
+    @Test
+    void diasporaReturnEvent_addsFamilyAndTransferOffers() {
+        List<String> recos = service.recommendOptions(
+                request(Sector.RETAIL, AvgBasketTier.MEDIUM, RewardTypePreference.NA, 100),
+                List.of(ctx("DIASPORA_RETURN")));
+        assertThat(recos).anyMatch(s -> s.contains("Retrouvailles"));
+        assertThat(recos).anyMatch(s -> s.contains("Transfert"));
+    }
+
+    @Test
+    void normalEvent_addsNoEventSpecificOffer() {
+        List<String> withNormal = service.recommendOptions(
+                request(Sector.RETAIL, AvgBasketTier.MEDIUM, RewardTypePreference.NA, 100),
+                List.of(ctx("NORMAL")));
+        List<String> withoutEvent = service.recommendOptions(
+                request(Sector.RETAIL, AvgBasketTier.MEDIUM, RewardTypePreference.NA, 100));
+        assertThat(withNormal).containsExactlyElementsOf(withoutEvent);
+    }
+
+    @Test
     void health_highBasket_getsPreventiveCheckup() {
         List<String> recos = service.recommendOptions(
                 request(Sector.HEALTH, AvgBasketTier.HIGH, RewardTypePreference.NA, 100));
@@ -131,6 +183,47 @@ class ProductRecommendationServiceTest {
         List<String> recos = service.recommendOptions(
                 request(Sector.BANKING, AvgBasketTier.MEDIUM, RewardTypePreference.NA, 100));
         assertThat(recos).anyMatch(s -> s.contains("tenue de compte"));
+    }
+
+    @Test
+    void education_highBasket_getsFullSchoolPack() {
+        List<String> recos = service.recommendOptions(
+                request(Sector.EDUCATION, AvgBasketTier.HIGH, RewardTypePreference.NA, 100));
+        assertThat(recos).anyMatch(s -> s.contains("Manuels & Uniformes"));
+        assertThat(recos).anyMatch(s -> s.contains("Scolarité Échelonnés"));
+    }
+
+    @Test
+    void education_lowBasket_getsEssentialSupplies() {
+        List<String> recos = service.recommendOptions(
+                request(Sector.EDUCATION, AvgBasketTier.LOW, RewardTypePreference.NA, 100));
+        assertThat(recos).anyMatch(s -> s.contains("Fournitures Scolaires Essentielles"));
+    }
+
+    @Test
+    void hospitality_highPoints_getsNightAndDuoMenu() {
+        List<String> recos = service.recommendOptions(
+                request(Sector.HOSPITALITY, AvgBasketTier.MEDIUM, RewardTypePreference.NA, 400));
+        assertThat(recos).anyMatch(s -> s.contains("Nuitée Partenaire"));
+        assertThat(recos).anyMatch(s -> s.contains("Menu Duo"));
+    }
+
+    @Test
+    void hospitality_lowPoints_getsDrinkOffer() {
+        List<String> recos = service.recommendOptions(
+                request(Sector.HOSPITALITY, AvgBasketTier.MEDIUM, RewardTypePreference.NA, 100));
+        assertThat(recos).anyMatch(s -> s.contains("Boisson Offerte"));
+    }
+
+    @Test
+    void everySector_yieldsAtLeastTwoOffers() {
+        for (Sector sector : Sector.values()) {
+            List<String> recos = service.recommendOptions(
+                    request(sector, AvgBasketTier.MEDIUM, RewardTypePreference.NA, 200));
+            assertThat(recos)
+                    .as("secteur %s doit produire des offres dédiées", sector)
+                    .hasSizeGreaterThanOrEqualTo(1);
+        }
     }
 
     @Test

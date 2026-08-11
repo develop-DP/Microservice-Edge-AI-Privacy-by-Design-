@@ -14,6 +14,10 @@ export type SimEventType =
   | 'TONTINE'
   | 'MARKET_DAY'
   | 'FUNERAL'
+  | 'BACK_TO_SCHOOL'
+  | 'HARVEST'
+  | 'RAMADAN'
+  | 'DIASPORA_RETURN'
   | 'PAYDAY_TONTINE'
 
 export type ScoreBreakdown = {
@@ -44,25 +48,34 @@ export type SimulateScoreOptions = {
 }
 
 const DEFAULT_WEIGHTS = {
-  weightPoints: 0.4,
-  weightCalendar: 0.3,
-  weightLiquidity: 0.3,
+  // Aligné sur ScoreEngine backend (mécanismes psychologiques : w_P=0.2, w_C=0.4, w_Lq=0.4)
+  weightPoints: 0.2,
+  weightCalendar: 0.4,
+  weightLiquidity: 0.4,
   vernacularBoost: 1.1,
   pointsThresholdHigh: 500,
   vernacularLanguages: ['camfranglais', 'pidgin'] as string[],
   calendarFactors: {
     PAYDAY: 1.0,
     FESTIVAL: 0.95,
+    BACK_TO_SCHOOL: 0.85,
+    DIASPORA_RETURN: 0.85,
+    RAMADAN: 0.8,
     MARKET_DAY: 0.75,
+    HARVEST: 0.7,
     TONTINE: 0.45,
     FUNERAL: 0.1,
     DEFAULT: 0.5,
   } as Record<string, number>,
   liquidityFactors: {
     PAYDAY: 1.0,
+    DIASPORA_RETURN: 0.9,
     FESTIVAL: 0.9,
+    HARVEST: 0.8,
     MARKET_DAY: 0.7,
+    RAMADAN: 0.55,
     TONTINE: 0.4,
+    BACK_TO_SCHOOL: 0.35,
     FUNERAL: 0.2,
     DEFAULT: 0.5,
   } as Record<string, number>,
@@ -184,7 +197,14 @@ export function simulateScore(
     sourceSector && targetSector && sourceSector !== targetSector ? 1.05 : 1
   const tFactor = tontineFactor(sex, tontineMember, personaBoost)
 
-  const raw = pointsFactor * wp + calendarFactor * wc + liquidityFactor * wl
+  let raw = pointsFactor * wp + calendarFactor * wc + liquidityFactor * wl
+  // Bonus psychologiques (miroir ScoreEngine) : micro-offre de soulagement en
+  // période de stress, ou offres de valeur post-salaire.
+  if (liquidityFactor < 0.5 && availablePoints < 100) {
+    raw += 0.15
+  } else if (liquidityFactor >= 0.9 && calendarFactor >= 0.9) {
+    raw += 0.1
+  }
   const score = Math.min(
     1,
     raw *

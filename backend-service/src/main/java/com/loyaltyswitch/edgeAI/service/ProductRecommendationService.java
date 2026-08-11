@@ -49,6 +49,26 @@ public class ProductRecommendationService {
             case "MARKET_DAY" -> {
                 recommendations.add("Offre Spéciale Produits Frais & Épicerie du Jour");
             }
+            case "BACK_TO_SCHOOL" -> {
+                recommendations.add("Pack Fournitures Scolaires Rentrée (-20%)");
+                recommendations.add("Facilité Paiement Échelonné Frais de Rentrée");
+            }
+            case "HARVEST" -> {
+                recommendations.add("Offre Équipement Agricole & Stockage Récolte");
+                recommendations.add("Bonus Fidélité Vente Récolte (points x2)");
+            }
+            case "RAMADAN" -> {
+                recommendations.add("Panier Rupture du Jeûne Famille (-15%)");
+                recommendations.add("Offre Épicerie Soirée & Dattes du Mois");
+            }
+            case "FESTIVAL" -> {
+                recommendations.add("Pack Fête & Boissons Célébration (-15%)");
+                recommendations.add("Bon Tenue de Fête chez Partenaire");
+            }
+            case "DIASPORA_RETURN" -> {
+                recommendations.add("Offre Panier Retrouvailles Famille");
+                recommendations.add("Bonus Transfert & Retrait Sans Frais");
+            }
         }
 
         String sector = request.getTargetSector() == null
@@ -94,6 +114,24 @@ public class ProductRecommendationService {
                     recommendations.add("Remise Cashback 2% sur opérations courantes");
                 } else {
                     recommendations.add("Exonération de tenue de compte mensuelle");
+                }
+            }
+            case "EDUCATION" -> {
+                if (basket == AvgBasketTier.HIGH) {
+                    recommendations.add("Pack Rentrée Complet Manuels & Uniformes (-20%)");
+                    recommendations.add("Facilité Frais de Scolarité Échelonnés");
+                } else {
+                    recommendations.add("Bon Fournitures Scolaires Essentielles (-15%)");
+                    recommendations.add("Cahiers & Kit Écriture Offerts dès 3 articles");
+                }
+            }
+            case "HOSPITALITY" -> {
+                if (points >= 300) {
+                    recommendations.add("Nuitée Partenaire (-25%) ou Surclassement");
+                    recommendations.add("Menu Duo Restaurant Points x2");
+                } else {
+                    recommendations.add("Boisson Offerte dès un Plat Commandé");
+                    recommendations.add("Réduction Petit-Déjeuner Maquis Partenaire");
                 }
             }
             default -> {

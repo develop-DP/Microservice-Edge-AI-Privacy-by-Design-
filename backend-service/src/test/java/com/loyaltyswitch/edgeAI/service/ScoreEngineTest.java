@@ -264,6 +264,30 @@ class ScoreEngineTest {
         return r;
     }
 
+    @Test
+    void ethnoCalendarEvents_haveDedicatedScores() {
+        // Rentrée scolaire : forte activité d'achat mais liquidité ménage contrainte
+        assertThat(scoreEngine.computeCalendarFactor(List.of(ctx("BACK_TO_SCHOOL", "PRACTICAL")))).isEqualTo(0.85);
+        assertThat(scoreEngine.computeLiquidityFactor(List.of(ctx("BACK_TO_SCHOOL", "PRACTICAL")))).isEqualTo(0.35);
+        // Récolte : revenus agricoles entrants
+        assertThat(scoreEngine.computeLiquidityFactor(List.of(ctx("HARVEST", "FESTIVE")))).isEqualTo(0.8);
+        // Retour diaspora : transferts, liquidité élevée
+        assertThat(scoreEngine.computeCalendarFactor(List.of(ctx("DIASPORA_RETURN", "FESTIVE")))).isEqualTo(0.85);
+        assertThat(scoreEngine.computeLiquidityFactor(List.of(ctx("DIASPORA_RETURN", "FESTIVE")))).isEqualTo(0.9);
+        // Ramadan : achats du soir, liquidité modérée
+        assertThat(scoreEngine.computeCalendarFactor(List.of(ctx("RAMADAN", "RESPECTFUL")))).isEqualTo(0.8);
+        assertThat(scoreEngine.computeLiquidityFactor(List.of(ctx("RAMADAN", "RESPECTFUL")))).isEqualTo(0.55);
+        // NORMAL reste neutre
+        assertThat(scoreEngine.computeCalendarFactor(List.of(ctx("NORMAL", "NEUTRAL")))).isEqualTo(0.5);
+    }
+
+    @Test
+    void backToSchool_scoresLowerThanPayday_dueToBudgetPressure() {
+        double payday = scoreEngine.compute(200, List.of(ctx("PAYDAY", "URGENT")), "fr");
+        double rentree = scoreEngine.compute(200, List.of(ctx("BACK_TO_SCHOOL", "PRACTICAL")), "fr");
+        assertThat(rentree).isLessThan(payday);
+    }
+
     private CulturalContext ctx(String eventType, String tone) {
         CulturalContext c = new CulturalContext();
         c.setEventType(eventType);

@@ -72,6 +72,10 @@ export const EVENT_LABELS: Record<string, string> = {
   MARKET_DAY: 'Jour de marché',
   TONTINE: 'Tontine (cotisation)',
   FUNERAL: 'Deuil / funérailles',
+  BACK_TO_SCHOOL: 'Rentrée scolaire',
+  HARVEST: 'Récolte (cacao, café…)',
+  RAMADAN: 'Ramadan',
+  DIASPORA_RETURN: 'Retour diaspora',
 }
 
 export const TONTINE_PHASES: TontinePhase[] = ['COTISATION', 'NEUTRE', 'POST_PAYOUT']

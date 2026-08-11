@@ -279,7 +279,11 @@ public class ScoreEngine {
         return switch (eventType.toUpperCase()) {
             case "PAYDAY" -> 1.0;
             case "FESTIVAL" -> 0.95;
+            // Rentrée / retour diaspora : forte activité d'achat ciblée
+            case "BACK_TO_SCHOOL", "DIASPORA_RETURN" -> 0.85;
+            case "RAMADAN" -> 0.8;
             case "MARKET_DAY" -> 0.75;
+            case "HARVEST" -> 0.7;
             case "TONTINE" -> 0.45;
             case "FUNERAL" -> 0.1;
             default -> 0.5;
@@ -290,9 +294,15 @@ public class ScoreEngine {
         if (eventType == null) return 0.5;
         return switch (eventType.toUpperCase()) {
             case "PAYDAY" -> 1.0;
+            // Transferts diaspora / revenus récolte : liquidité entrante
+            case "DIASPORA_RETURN" -> 0.9;
             case "FESTIVAL" -> 0.9;
+            case "HARVEST" -> 0.8;
             case "MARKET_DAY" -> 0.7;
+            case "RAMADAN" -> 0.55;
             case "TONTINE" -> 0.4;
+            // Frais scolaires : budget des ménages sous tension
+            case "BACK_TO_SCHOOL" -> 0.35;
             case "FUNERAL" -> 0.2;
             default -> 0.5;
         };

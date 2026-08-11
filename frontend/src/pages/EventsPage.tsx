@@ -14,7 +14,17 @@ import { useCulturalEventsStore } from '@/store/culturalEventsStore'
 import type { CulturalContextRequest, CulturalContextResponse } from '@/types/api'
 
 const TONES = ['EMPATHETIC', 'FESTIVE', 'NEUTRAL', 'URGENT'] as const
-const TYPES = ['PAYDAY', 'FESTIVAL', 'MARKET_DAY', 'TONTINE', 'FUNERAL'] as const
+const TYPES = [
+  'PAYDAY',
+  'FESTIVAL',
+  'MARKET_DAY',
+  'TONTINE',
+  'FUNERAL',
+  'BACK_TO_SCHOOL',
+  'HARVEST',
+  'RAMADAN',
+  'DIASPORA_RETURN',
+] as const
 
 import { CULTURAL_AREAS, DEPARTMENTS } from '@/constants/options'
 
