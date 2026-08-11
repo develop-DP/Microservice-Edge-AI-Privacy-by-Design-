@@ -45,8 +45,9 @@ class ScoreEngineTest {
 
     @Test
     void score_isBaseline_whenNoPointsAndNoEvent() {
-        // 0 points + calendrier/liquidité défaut 0.5 → 0.4*0 + 0.3*0.5 + 0.3*0.5 = 0.3
-        assertThat(scoreEngine.compute(0, List.of(), "fr")).isEqualTo(0.3);
+        // 0 points + calendrier/liquidité défaut 0.5 → 0.2*0 + 0.4*0.5 + 0.4*0.5 = 0.4
+        // (poids w_P=0.2 / w_C=0.4 / w_Lq=0.4 depuis les mécanismes psychologiques)
+        assertThat(scoreEngine.compute(0, List.of(), "fr")).isEqualTo(0.4);
     }
 
     @Test

@@ -28,7 +28,10 @@ class SlmInferenceServiceTest {
         retryProperties.setMaxRetries(1);
         retryProperties.setInitialBackoffMs(10);
         retryProperties.setMaxBackoffMs(20);
+        // Factory HTTP/1.1 explicite : le client par défaut peut négocier HTTP/2
+        // avec WireMock et échouer en RST_STREAM selon l'environnement.
         RestClient restClient = RestClient.builder()
+                .requestFactory(new org.springframework.http.client.SimpleClientHttpRequestFactory())
                 .baseUrl("http://localhost:" + wireMock.port())
                 .build();
         service = new SlmInferenceService(restClient, counter, retryProperties, new AiServiceStatusTracker());
@@ -37,6 +40,13 @@ class SlmInferenceServiceTest {
     @AfterAll
     static void tearDown() {
         wireMock.stop();
+    }
+
+    @org.junit.jupiter.api.BeforeEach
+    void resetWireMock() {
+        // Isole stubs, scénarios et journal des requêtes entre les tests
+        // (indispensable pour les verify(n, ...) déterministes).
+        wireMock.resetAll();
     }
 
     @Test

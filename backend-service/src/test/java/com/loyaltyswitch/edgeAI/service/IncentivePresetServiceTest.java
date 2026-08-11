@@ -86,7 +86,7 @@ class IncentivePresetServiceTest {
 
     @Test
     void update_rejectsInvalidSector() {
-        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        // Pas de stub repository : la validation du secteur rejette avant tout accès.
         IncentivePresetRequest req = new IncentivePresetRequest(
                 "CRYPTO", "HEALTH", 100, "fr", "CM",
                 List.of("PUSH"), "NA", "NA", false, false

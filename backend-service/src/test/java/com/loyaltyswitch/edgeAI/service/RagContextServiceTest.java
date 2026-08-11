@@ -36,7 +36,10 @@ class RagContextServiceTest {
     @BeforeEach
     void setUp() {
         wireMock.resetAll();
+        // Factory HTTP/1.1 explicite : le client par défaut peut négocier HTTP/2
+        // avec WireMock et échouer en RST_STREAM selon l'environnement.
         RestClient restClient = RestClient.builder()
+                .requestFactory(new org.springframework.http.client.SimpleClientHttpRequestFactory())
                 .baseUrl("http://localhost:" + wireMock.port())
                 .build();
         FewShotLibrary library = new FewShotLibrary(new com.fasterxml.jackson.databind.ObjectMapper());
