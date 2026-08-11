@@ -1299,6 +1299,32 @@
       "language": "pidgin",
       "event_type": "PAYDAY_TONTINE",
       "template": "[CIVILITE], salary and tontine same day — settle first, then [SOLDE_POINTS] points at [NOM_SECTEUR]."
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "NORMAL",
+      "lifecycle": "AT_RISK",
+      "template": "[CIVILITE], aversion a la perte : ne perdez pas vos [SOLDE_POINTS] points chez [NOM_SECTEUR]. Utilisez-les aujourd'hui !"
+    },
+    {
+      "sector": "RETAIL",
+      "language": "camfranglais",
+      "event_type": "NORMAL",
+      "lifecycle": "AT_RISK",
+      "template": "[CIVILITE], no loss : [SOLDE_POINTS] points want expire chez [NOM_SECTEUR]. Faut pas give up ca !"
+    },
+    {
+      "sector": "RETAIL",
+      "language": "fr",
+      "event_type": "SCARCITY",
+      "template": "[CIVILITE], fin de mois difficile ? C'est la periode ou ca serre, profitez vite de [SOLDE_POINTS] points chez [NOM_SECTEUR]."
+    },
+    {
+      "sector": "BANKING",
+      "language": "fr",
+      "event_type": "TONTINE",
+      "template": "[CIVILITE], votre petite tontine personnelle : [SOLDE_POINTS] points economises vous attendent chez [NOM_SECTEUR]."
     }
   ]
 }

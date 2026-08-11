@@ -23,6 +23,7 @@ const IncentivesPage = lazy(() => import('@/pages/IncentivesPage'))
 const LoginPage = lazy(() => import('@/pages/LoginPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const RagExplorerPage = lazy(() => import('@/pages/RagExplorerPage'))
+const NacamPage = lazy(() => import('@/pages/NacamPage'))
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
 const SystemPage = lazy(() => import('@/pages/SystemPage'))
 
@@ -52,6 +53,7 @@ export default function App() {
                     <Route path="rules" element={<Navigate to="/incentives?tab=rules" replace />} />
                     <Route path="chat" element={<ChatPage />} />
                     <Route path="rag" element={<RagExplorerPage />} />
+                    <Route path="nacam" element={<NacamPage />} />
                     <Route path="settings" element={<SettingsPage />} />
                     <Route path="guardrails" element={<Navigate to="/settings" replace />} />
                     <Route path="events" element={<EventsPage />} />

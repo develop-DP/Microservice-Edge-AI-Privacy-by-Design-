@@ -8,27 +8,30 @@ Monorepo production-ready : micro-incitations de fidélité multicanales via SLM
 ┌─────────────┐     /api/v1/*      ┌──────────────────┐   /generate
 │  frontend   │ ─────────────────► │ backend-service  │ ─────────────► ┌────────────┐
 │  React :5173│     /v1/*          │ Java 21 :8080    │   /rag/query   │ ai-service │
-│  (Membre A) │ ─────────────────► │ (Membre B)       │ ◄───────────── │ FastAPI    │
-└─────────────┘                    └────────┬─────────┘                │ :8000 (C)  │
+│  (console)  │ ─────────────────► │ (plateforme)     │ ◄───────────── │ FastAPI    │
+└─────────────┘                    └────────┬─────────┘                │ :8000      │
        ▲                                    │                          └─────┬──────┘
        │ gateway :8088               Postgres│Redis                          │
        │ (profil)                            │                     GGUF / stub │ Qdrant
 ```
 
+Binôme PFE — [`docs/roles.md`](docs/roles.md) : **Ndinga** (console / frontend) · **Kouang** (plateforme / backend + AI).  
+Infra / docs / Compose : responsabilité partagée.
+
 ## Structure (source de vérité)
 
-| Chemin | Rôle | Responsable |
-|--------|------|-------------|
-| **`backend-service/`** | Spring Boot Java 21 — API, pipeline, Zero-PII | **B** |
-| **`ai-service/`** | FastAPI — GGUF, RAG, guardrails, SSE chat | **C** |
-| **`frontend/`** | React — console 8 modules (Auth → Audit), JWT / session démo | **A** |
+| Chemin | Rôle | Piste |
+|--------|------|-------|
+| **`backend-service/`** | Spring Boot Java 21 — API, pipeline, Zero-PII | Plateforme (Kouang) |
+| **`ai-service/`** | FastAPI — GGUF, RAG, guardrails, SSE chat | Plateforme (Kouang) |
+| **`frontend/`** | React — console (Auth → Audit, référence NACAM…), JWT / session démo | Console (Ndinga) |
 | `frontend/Front-End/` | **Hors scope jury** — app RegTech séparée (ne pas ouvrir) | — |
-| `infra/` | Keycloak realm, gateway nginx, OTEL collector | Équipe |
-| `docs/` | Guides, checklist, livrables académiques | Équipe |
-| `docker-compose.yml` | Stack + profils | Équipe |
+| `infra/` | Keycloak realm, gateway nginx, OTEL collector | Partagé |
+| `docs/` | Guides, checklist, livrables académiques | Partagé |
+| `docker-compose.yml` | Stack + profils | Partagé |
 
 > **Jury :** démarrer uniquement `frontend/` (`DEMO-REAL.cmd` / `DEV-HOST.cmd`).  
-> Ne **pas** ouvrir `frontend/Front-End` (RegTech) — voir [`frontend/Front-End/README-JURY.md`](frontend/Front-End/README-JURY.md).
+> Ne **pas** ouvrir `frontend/Front-End` (RegTech) — dossier nested hors démo EdgeIA ; voir [`frontend/Front-End/README-JURY.md`](frontend/Front-End/README-JURY.md).
 
 ## Démarrage
 
@@ -119,7 +122,7 @@ QDRANT_ENABLED=true SPRING_PROFILES_ACTIVE=prod VITE_AUTH_ENABLED=true \
 ```
 
 **Auth** : `dev` = pas de JWT. `prod` + profil `auth` = Keycloak realm `loyaltyswitch`, user `demo` / `demo`.  
-Voir [docs/membre-b.md](docs/membre-b.md) · [docs/gateway.md](docs/gateway.md) · [docs/rag-qdrant.md](docs/rag-qdrant.md).
+Voir [docs/rag-qdrant.md](docs/rag-qdrant.md) · [infra/](infra/) (realm Keycloak, gateway nginx).
 
 ## Validation rapide
 
@@ -201,6 +204,9 @@ Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
 | `scripts/dev-host-backend.cmd` | Terminal backend host (helper `DEV-HOST.cmd`) |
 | `scripts/dev-host-frontend.cmd` | Terminal frontend host (helper `DEV-HOST.cmd`) |
 | `scripts/dev-nodocker-backend.cmd` | Backend helper pour mode no-docker |
+| `scripts/VERIFY-FAST-INCENTIVE.cmd` | Smoke test incitation `fastMode` (&lt;5 s attendu) |
+| `VERIFY-GENERATE.cmd` | Smoke test génération GGUF (une requête qualité) |
+| `docs/research/parse_classeur1.py` | Régénère `cameroon-departments.json` depuis l'export Excel |
 | `scripts/demo-channel-webhook.cmd` | Simulateur webhook multicanal local |
 | `scripts/untrack-ignored-launchers.cmd` | Variante helper untrack launchers |
 | `RUN-PROPENSITY-TRAIN.cmd` | Train logreg propensity (dossier training) |
@@ -220,7 +226,12 @@ Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
 
 ## Documentation
 
-- [Rôles](docs/roles.md) · [**Sprints**](docs/sprints.md) · [Checklist](docs/CHECKLIST.md)
-- [Runbook jury](docs/runbook-jury.md) · [Runbook démo](docs/demo-runbook.md) · [Validate / démo](docs/validate-demo-guide.md) · [Mesures CPU](docs/checklist-mesures-cpu.md) · [Mesures runtime](docs/mesures-runtime.md)
-- [Multicanal](docs/multichannel-sectors.md) · [RAG Qdrant](docs/rag-qdrant.md) · [Training LoRA](ai-service/training/README.md) · [Export GGUF](ai-service/training/export_gguf.md)
-- [API versioning policy](docs/api-versioning.md)
+- [**Rôles binôme**](docs/roles.md) (Kouang · Ndinga) · [**Scénario soutenance**](docs/scenario-demo.md) · [Outline slides](docs/soutenance-slides.md)
+- [**Sprints**](docs/sprints.md) · [Checklist](docs/CHECKLIST.md)
+- [Runbook jury](docs/runbook-jury.md) · [Runbook démo](docs/demo-runbook.md) · [Mesures CPU](docs/checklist-mesures-cpu.md) · [Mesures runtime](docs/mesures-runtime.md)
+- [Multicanal](docs/multichannel-sectors.md) · [NACAM ↔ EdgeIA](docs/research/nacam-edgeia-analyse.md) · [Départements Cameroun (Classeur1)](docs/research/cameroon-departments.json) · [RAG Qdrant](docs/rag-qdrant.md) · [Training LoRA](ai-service/training/README.md) · [Export GGUF](ai-service/training/export_gguf.md)
+- [API versioning policy](docs/api-versioning.md) · Cahiers Word : [docs/livrables/](docs/livrables/README.md)
+
+### CORS / prod-like
+
+En local, `CORS_ORIGINS=*` dans `.env` est acceptable. Pour une démo auth / soutenance « prod-like » : `SPRING_PROFILES_ACTIVE=prod`, `VITE_AUTH_ENABLED=true`, et **liste d’origines explicites** (pas `*`) — voir commentaires dans [`.env.example`](.env.example).

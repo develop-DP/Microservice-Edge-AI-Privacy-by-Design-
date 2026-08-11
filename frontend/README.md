@@ -1,4 +1,4 @@
-# Frontend — Membre A
+# Frontend — piste console
 
 React + TypeScript (Vite) · console Edge-AI Zero-PII.
 
@@ -11,9 +11,11 @@ React + TypeScript (Vite) · console Edge-AI Zero-PII.
 | `/incentives` | Règles SI(t), simulateur et génération |
 | `/chat` | Chat AI SSE |
 | `/rag` | Explorateur RAG |
+| `/nacam` | Catalogue NACAM (référence soutenance — hors nav ; accès via Incitations / recherche) |
 | `/settings` | Paramètres + guardrails |
 | `/events` | Contexte culturel (CRUD) |
 | `/benchmark` | Monitoring latence / PII |
+| `/system` | Santé système |
 | `/audit` | Journaux de session |
 
 Sous PowerShell (GPO AllSigned), utilise **`npm.cmd`** (pas `npm`) :

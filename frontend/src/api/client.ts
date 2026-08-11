@@ -20,6 +20,8 @@ import type {
   GuardrailCheckResponse,
   IncentivePresetDto,
   ChannelConfigResponse,
+  NacamCatalogResponse,
+  NacamSectionDto,
 } from '@/types/api'
 
 const API_BASE = '/api/v1'
@@ -242,6 +244,18 @@ export async function saveIncentivePresets(
     body: JSON.stringify(payload),
   })
   return handleResponse<IncentivePresetDto>(res)
+}
+
+export async function fetchNacamCatalog(): Promise<NacamCatalogResponse> {
+  const res = await fetch(`${API_BASE}/nacam`, { headers: authHeaders() })
+  return handleResponse<NacamCatalogResponse>(res)
+}
+
+export async function fetchNacamSection(section: string): Promise<NacamSectionDto> {
+  const res = await fetch(`${API_BASE}/nacam/${encodeURIComponent(section)}`, {
+    headers: authHeaders(),
+  })
+  return handleResponse<NacamSectionDto>(res)
 }
 
 export async function fetchChannelConfig(): Promise<ChannelConfigResponse> {

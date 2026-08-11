@@ -30,13 +30,24 @@ export const SECTORS: Sector[] = [
 ]
 
 export const SECTOR_LABELS: Record<Sector, string> = {
-  RETAIL: 'Commerce / panier',
-  HEALTH: 'Bien-être / santé',
-  TRANSPORT: 'Mobilité',
-  BANKING: 'Banque / frais',
-  TELCO: 'Opérateur / data',
-  EDUCATION: 'Formation',
-  HOSPITALITY: 'Séjour / hôtel',
+  RETAIL: 'Commerce (NACAM G)',
+  HEALTH: 'Santé (NACAM Q)',
+  TRANSPORT: 'Transport (NACAM H)',
+  BANKING: 'Banque (NACAM K)',
+  TELCO: 'Télécom (NACAM J)',
+  EDUCATION: 'Éducation (NACAM P)',
+  HOSPITALITY: 'Hôtellerie (NACAM I)',
+}
+
+/** Mapping 1:1 EdgeIA → section NACAM (les autres sections INS restent null). */
+export const EDGEIA_NACAM_SECTION: Record<Sector, string> = {
+  RETAIL: 'G',
+  HEALTH: 'Q',
+  TRANSPORT: 'H',
+  BANKING: 'K',
+  TELCO: 'J',
+  EDUCATION: 'P',
+  HOSPITALITY: 'I',
 }
 
 export const CHANNELS: Channel[] = ['SMS', 'WHATSAPP', 'EMAIL', 'PUSH']

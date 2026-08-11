@@ -26,3 +26,24 @@ def test_rag_loads_stats_and_ethno_chunks(monkeypatch):
     assert "ethno" in kinds
     assert any("37,7" in c["text"] or "ECAM" in c["text"] for c in chunks if c["kind"] == "stats")
     assert any("TONTINE" in c["text"] for c in chunks if c["kind"] == "ethno")
+
+
+def test_rag_loads_nacam_chunks(monkeypatch):
+    monkeypatch.setattr(rag_svc, "_chunks", None)
+    chunks = rag_svc._load_lexicon_chunks()
+    nacam = [c for c in chunks if c.get("kind") == "nacam"]
+    assert len(nacam) == 18
+    retail = [c for c in nacam if c.get("sector") == "RETAIL"]
+    assert retail
+    assert any("NACAM G" in c["text"] for c in retail)
+    assert any("edgeia_sector=null" in c["text"] for c in nacam)
+
+
+def test_rag_loads_region_chunks(monkeypatch):
+    """Classeur1 : vecteurs ethno-économiques agrégés par région (Zero-PII)."""
+    monkeypatch.setattr(rag_svc, "_chunks", None)
+    chunks = rag_svc._load_lexicon_chunks()
+    regions = [c for c in chunks if c.get("kind") == "region"]
+    assert len(regions) == 10
+    assert any("Littoral" in c["text"] for c in regions)
+    assert all(c["sector"] == "*" for c in regions)

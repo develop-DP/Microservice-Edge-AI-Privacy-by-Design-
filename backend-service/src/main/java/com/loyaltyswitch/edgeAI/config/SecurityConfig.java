@@ -18,6 +18,8 @@ public class SecurityConfig {
         "/api-docs",
         "/api-docs/**",
         "/api/v1/ai/status",
+        "/api/v1/nacam",
+        "/api/v1/nacam/**",
         "/actuator/health",
         "/actuator/prometheus",
         "/webjars/**"

@@ -4,9 +4,9 @@
 #   Services de base (toujours démarrés) :
 #     postgres   :5432  — base de données Spring
 #     redis      :6379  — cache Spring
-#     ai-service :8000  — FastAPI GGUF/RAG (Membre C)
-#     backend    :8080  — Spring Boot Java 21 (Membre B)
-#     frontend   :5173  — React + nginx (Membre A)
+#     ai-service :8000  — FastAPI GGUF/RAG (piste plateforme)
+#     backend    :8080  — Spring Boot Java 21 (piste plateforme)
+#     frontend   :5173  — React + nginx (piste console)
 #
 #   Profils optionnels (ajoutez --profile <nom>) :
 #     qdrant       → RAG vectoriel Qdrant :6333
@@ -66,7 +66,7 @@ services:
     networks:
       - loyalty_net
 
-  # ── AI Service (Membre C — FastAPI + GGUF/RAG) ─────────────────────────────
+  # ── AI Service (FastAPI + GGUF/RAG) ─────────────────────────────────────────
   # L'image est buildée une seule fois. Pour forcer le rebuild :
   #   docker compose build ai-service
   # Pour la version GGUF (llama-cpp, ~10 min de build) :
@@ -104,6 +104,8 @@ services:
       # Le modèle GGUF est monté en lecture seule depuis l'hôte.
       # Chemin hôte : ./ai-service/models/   Chemin conteneur : /models/
       - ./ai-service/models:/models:ro
+      - ./docs/research/nacam-sectors.json:/app/data/nacam-sectors.json:ro
+      - ./docs/research/cameroon-departments.json:/app/data/cameroon-departments.json:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
       interval: 15s
@@ -113,10 +115,13 @@ services:
     networks:
       - loyalty_net
 
-  # ── Backend (Membre B — Spring Boot Java 21) ───────────────────────────────
+  # ── Backend (Spring Boot Java 21) ──────────────────────────────────────────
 
   backend:
     image: edgeia-backend
+    build:
+      context:    ./backend-service
+      dockerfile: Dockerfile
     container_name: loyalty_backend
     restart:   unless-stopped
     environment:
@@ -155,10 +160,13 @@ services:
     networks:
       - loyalty_net
 
-  # ── Frontend (Membre A — React + nginx) ────────────────────────────────────
+  # ── Frontend (React + nginx) ───────────────────────────────────────────────
 
   frontend:
     image: edgeia-frontend
+    build:
+      context:    ./frontend
+      dockerfile: Dockerfile
     container_name: loyalty_frontend
     restart:   unless-stopped
     ports:

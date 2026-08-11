@@ -1,0 +1,426 @@
+{
+  "title": "NACAM Rév.1 — 18 secteurs d'activité (Cameroun) × EdgeIA",
+  "policy": "Tout champ non spécifié dans les sources = null. Pas d'invention.",
+  "sources": {
+    "pdf": {
+      "path": "c:\\Users\\surface\\Downloads\\Secteurs_Professions_Cameroun_NACAM.pdf",
+      "document": "Nomenclature des Activités et des Produits du Cameroun (NACAM_NPC_Rév.1)",
+      "institute": "Institut National de la Statistique (INS)",
+      "revision": "NACAM Rév.1",
+      "date": "2013-02",
+      "note": "La NACAM classe des activités économiques, pas des professions officielles. Les métiers listés sont des exemples projet."
+    },
+    "classeur1": {
+      "path": "c:\\Users\\surface\\Downloads\\Classeur1.html",
+      "sheet_name": "Feuil1",
+      "sheet_href": "Classeur1_files/sheet001.html",
+      "rows": null,
+      "columns": null,
+      "parsed": false,
+      "reason": "Export Excel frameset sans Classeur1_files/sheet001.html — aucune donnée tabulaire extractible."
+    }
+  },
+  "edgeia_sectors": ["RETAIL", "HEALTH", "TRANSPORT", "BANKING", "TELCO", "EDUCATION", "HOSPITALITY"],
+  "mapping_rule": "edgeia_sector n'est renseigné que pour une correspondance 1:1 avec l'enum CDC. Sinon null. profession n'est jamais persistée (Zero-PII).",
+  "sections": [
+    {
+      "section": "A",
+      "label": "Agriculture, élevage, chasse, sylviculture et exploitation forestière, pêche et aquaculture",
+      "nacam_codes": "001-004",
+      "subsectors": [
+        "Agriculture (céréales, racines et tubercules, bananes, oléagineux, coton, fruits et légumes, horticulture, cacao, café et thé)",
+        "Élevage et chasse (bovins, petits ruminants, porcins, volaille, équins, apiculture, chasse et piégeage)",
+        "Sylviculture et exploitation forestière",
+        "Pêche et aquaculture (pêche artisanale, industrielle, aquaculture)"
+      ],
+      "professions": [
+        "Agriculteur / cultivateur",
+        "Planteur de cacao, café ou coton",
+        "Maraîcher",
+        "Horticulteur",
+        "Éleveur de bovins, ovins, caprins, porcins ou volaille",
+        "Apiculteur",
+        "Chasseur",
+        "Sylviculteur / exploitant forestier",
+        "Pêcheur artisanal ou industriel",
+        "Aquaculteur / pisciculteur"
+      ],
+      "edgeia_sector": null,
+      "classeur1": null
+    },
+    {
+      "section": "B",
+      "label": "Activités extractives",
+      "nacam_codes": "005-006",
+      "subsectors": [
+        "Extraction d'hydrocarbures et d'autres produits énergétiques",
+        "Extraction des minerais métalliques et non métalliques"
+      ],
+      "professions": [
+        "Foreur pétrolier / gazier",
+        "Technicien d'exploitation pétrolière",
+        "Mineur",
+        "Géologue minier",
+        "Exploitant de carrière",
+        "Ouvrier d'extraction minière"
+      ],
+      "edgeia_sector": null,
+      "classeur1": null
+    },
+    {
+      "section": "C",
+      "label": "Activités de fabrication (industries manufacturières)",
+      "nacam_codes": "007-028",
+      "subsectors": [
+        "Industrie de la viande et du poisson",
+        "Travail des grains et produits amylacés",
+        "Industrie du cacao, du café, du thé et du sucre",
+        "Industrie des oléagineux et aliments pour animaux",
+        "Fabrication de produits à base de céréales (pain, pâtes)",
+        "Industrie du lait, des fruits et légumes",
+        "Industrie des boissons et du tabac",
+        "Industries du textile, de la confection, du cuir et des chaussures",
+        "Industries du bois et fabrication de meubles",
+        "Fabrication de papier, carton, imprimerie",
+        "Raffinage du pétrole et cokéfaction",
+        "Fabrication de produits chimiques et pharmaceutiques",
+        "Production de caoutchouc et de matières plastiques",
+        "Fabrication de produits minéraux non métalliques (ciment)",
+        "Métallurgie et ouvrages en métaux",
+        "Fabrication de machines, appareils électriques et matériels",
+        "Fabrication de matériel de transport",
+        "Réparation et installation de machines et équipements"
+      ],
+      "professions": [
+        "Boucher-charcutier",
+        "Poissonnier-transformateur",
+        "Meunier",
+        "Boulanger / pâtissier",
+        "Chocolatier",
+        "Torréfacteur de café",
+        "Sucrier",
+        "Brasseur",
+        "Fabricant de boissons",
+        "Tisserand / couturier-confectionneur",
+        "Tanneur / cordonnier",
+        "Menuisier / ébéniste",
+        "Imprimeur",
+        "Chimiste industriel",
+        "Fabricant de produits pharmaceutiques",
+        "Plasturgiste",
+        "Cimentier",
+        "Métallurgiste / chaudronnier",
+        "Mécanicien de fabrication automobile",
+        "Technicien de maintenance industrielle"
+      ],
+      "edgeia_sector": null,
+      "classeur1": null
+    },
+    {
+      "section": "D",
+      "label": "Production et distribution d'électricité, de gaz et d'air conditionné",
+      "nacam_codes": "029",
+      "subsectors": [
+        "Production, transport et distribution d'énergie électrique",
+        "Production et distribution de gaz et autres énergies non fossiles"
+      ],
+      "professions": [
+        "Électricien réseau",
+        "Technicien de centrale électrique",
+        "Ingénieur énergie",
+        "Technicien de distribution de gaz",
+        "Technicien froid et climatisation"
+      ],
+      "edgeia_sector": null,
+      "classeur1": null
+    },
+    {
+      "section": "E",
+      "label": "Production et distribution d'eau, assainissement et traitement des déchets et dépollution",
+      "nacam_codes": "030",
+      "subsectors": [
+        "Captage, traitement et distribution d'eau",
+        "Collecte et traitement des eaux usées",
+        "Collecte, traitement et élimination des déchets solides",
+        "Dépollution"
+      ],
+      "professions": [
+        "Technicien de traitement d'eau",
+        "Plombier réseau",
+        "Agent d'assainissement",
+        "Agent de collecte des déchets",
+        "Technicien de dépollution"
+      ],
+      "edgeia_sector": null,
+      "classeur1": null
+    },
+    {
+      "section": "F",
+      "label": "Construction",
+      "nacam_codes": "031",
+      "subsectors": [
+        "Préparation des sites et construction d'ouvrages de génie civil et bâtiments",
+        "Travaux d'installation",
+        "Travaux de finition"
+      ],
+      "professions": [
+        "Maçon",
+        "Ingénieur BTP",
+        "Architecte",
+        "Électricien du bâtiment",
+        "Plombier",
+        "Peintre en bâtiment",
+        "Carreleur",
+        "Charpentier",
+        "Conducteur de travaux",
+        "Grutier"
+      ],
+      "edgeia_sector": null,
+      "classeur1": null
+    },
+    {
+      "section": "G",
+      "label": "Commerce de gros et de détail, réparation de véhicules",
+      "nacam_codes": "032",
+      "subsectors": [
+        "Commerce et réparation d'automobiles/motocycles",
+        "Commerce de gros de produits agricoles, alimentaires, matériaux de construction",
+        "Commerce de détail en magasin spécialisé ou non spécialisé",
+        "Commerce de détail hors magasin"
+      ],
+      "professions": [
+        "Commerçant / négociant",
+        "Vendeur en boutique",
+        "Grossiste",
+        "Détaillant",
+        "Garagiste",
+        "Mécanicien automobile (réparation)",
+        "Vendeur de pièces détachées",
+        "Concessionnaire automobile"
+      ],
+      "edgeia_sector": "RETAIL",
+      "classeur1": null
+    },
+    {
+      "section": "H",
+      "label": "Transports et entreposage",
+      "nacam_codes": "034",
+      "subsectors": [
+        "Transport ferroviaire",
+        "Transport par taxis et moto-taxis",
+        "Transport routier de voyageurs et de marchandises",
+        "Transport aérien, fluvial et maritime",
+        "Entreposage et activités auxiliaires des transports",
+        "Activités de poste et de courrier"
+      ],
+      "professions": [
+        "Cheminot",
+        "Chauffeur de taxi",
+        "Conducteur de moto-taxi",
+        "Chauffeur routier (voyageurs ou marchandises)",
+        "Pilote",
+        "Marin / batelier",
+        "Magasinier",
+        "Agent d'entreposage",
+        "Facteur / agent postal",
+        "Agent de messagerie"
+      ],
+      "edgeia_sector": "TRANSPORT",
+      "classeur1": null
+    },
+    {
+      "section": "I",
+      "label": "Hébergement et restauration",
+      "nacam_codes": "033",
+      "subsectors": [
+        "Hébergement (hôtellerie)",
+        "Restauration et débits de boissons"
+      ],
+      "professions": [
+        "Hôtelier",
+        "Réceptionniste d'hôtel",
+        "Restaurateur",
+        "Cuisinier / chef",
+        "Serveur",
+        "Barman",
+        "Gérant de débit de boissons"
+      ],
+      "edgeia_sector": "HOSPITALITY",
+      "classeur1": null
+    },
+    {
+      "section": "J",
+      "label": "Activités d'information et de télécommunication",
+      "nacam_codes": "035",
+      "subsectors": [
+        "Édition",
+        "Production audio et vidéo (télévision, cinéma, son)",
+        "Programmation télévisuelle et radiodiffusion",
+        "Télécommunications",
+        "Activités informatiques (conseil, programmation)",
+        "Activités de fourniture d'information"
+      ],
+      "professions": [
+        "Éditeur",
+        "Journaliste",
+        "Réalisateur audiovisuel",
+        "Technicien son / image",
+        "Animateur radio ou télévision",
+        "Technicien télécom",
+        "Développeur informatique",
+        "Consultant IT",
+        "Analyste de données"
+      ],
+      "edgeia_sector": "TELCO",
+      "classeur1": null
+    },
+    {
+      "section": "K",
+      "label": "Activités financières et d'assurance",
+      "nacam_codes": "036",
+      "subsectors": [
+        "Intermédiation monétaire et financière",
+        "Activités d'assurance",
+        "Activités des auxiliaires financiers et d'assurance",
+        "Activités de microfinance"
+      ],
+      "professions": [
+        "Banquier",
+        "Agent de crédit",
+        "Assureur",
+        "Agent d'assurance",
+        "Courtier",
+        "Agent de microfinance",
+        "Analyste financier"
+      ],
+      "edgeia_sector": "BANKING",
+      "classeur1": null
+    },
+    {
+      "section": "L",
+      "label": "Activités immobilières",
+      "nacam_codes": "037",
+      "subsectors": [
+        "Location immobilière",
+        "Autres activités des agences immobilières"
+      ],
+      "professions": [
+        "Agent immobilier",
+        "Gestionnaire de biens locatifs",
+        "Promoteur immobilier"
+      ],
+      "edgeia_sector": null,
+      "classeur1": null
+    },
+    {
+      "section": "M&N",
+      "label": "Activités fournies principalement aux entreprises",
+      "nacam_codes": "038",
+      "subsectors": [
+        "Activités administratives et d'appui aux entreprises",
+        "Recherche-développement en sciences physiques, naturelles, humaines et sociales",
+        "Activités juridiques et comptables",
+        "Activités vétérinaires",
+        "Autres activités spécialisées, scientifiques et techniques"
+      ],
+      "professions": [
+        "Consultant en gestion",
+        "Chercheur scientifique",
+        "Comptable / expert-comptable",
+        "Avocat d'affaires",
+        "Vétérinaire",
+        "Ingénieur R&D"
+      ],
+      "edgeia_sector": null,
+      "classeur1": null
+    },
+    {
+      "section": "O",
+      "label": "Administrations publiques et sécurité sociale",
+      "nacam_codes": "039",
+      "subsectors": [
+        "Administration publique générale",
+        "Sécurité sociale obligatoire"
+      ],
+      "professions": [
+        "Fonctionnaire d'administration publique",
+        "Agent de sécurité sociale",
+        "Douanier",
+        "Agent des impôts"
+      ],
+      "edgeia_sector": null,
+      "classeur1": null
+    },
+    {
+      "section": "P",
+      "label": "Activités éducatives",
+      "nacam_codes": "040",
+      "subsectors": ["Éducation (tous niveaux)"],
+      "professions": [
+        "Enseignant (primaire, secondaire, supérieur)",
+        "Formateur professionnel",
+        "Directeur d'établissement scolaire",
+        "Conseiller pédagogique"
+      ],
+      "edgeia_sector": "EDUCATION",
+      "classeur1": null
+    },
+    {
+      "section": "Q",
+      "label": "Activité pour la santé humaine et action sociale",
+      "nacam_codes": "041",
+      "subsectors": [
+        "Activités pour la santé humaine",
+        "Activités d'action sociale"
+      ],
+      "professions": [
+        "Médecin",
+        "Infirmier",
+        "Sage-femme",
+        "Pharmacien d'officine",
+        "Dentiste",
+        "Kinésithérapeute",
+        "Travailleur social",
+        "Éducateur spécialisé"
+      ],
+      "edgeia_sector": "HEALTH",
+      "classeur1": null
+    },
+    {
+      "section": "R&S&T",
+      "label": "Autres activités fournies à la collectivité, activités sociales et personnelles",
+      "nacam_codes": "042",
+      "subsectors": [
+        "Activités associatives",
+        "Activités artistiques, récréatives, culturelles et sportives",
+        "Activités personnelles et domestiques",
+        "Réparation d'ordinateurs et de biens personnels"
+      ],
+      "professions": [
+        "Artiste / musicien",
+        "Sportif professionnel",
+        "Animateur associatif",
+        "Coiffeur / esthéticien",
+        "Réparateur d'appareils électroniques",
+        "Employé de maison"
+      ],
+      "edgeia_sector": null,
+      "classeur1": null
+    },
+    {
+      "section": "U",
+      "label": "Activités des organisations et organismes extraterritoriaux",
+      "nacam_codes": "043",
+      "subsectors": [
+        "Activités des organisations et organismes extraterritoriaux"
+      ],
+      "professions": [
+        "Diplomate",
+        "Agent d'organisation internationale",
+        "Fonctionnaire d'ambassade"
+      ],
+      "edgeia_sector": null,
+      "classeur1": null
+    }
+  ]
+}

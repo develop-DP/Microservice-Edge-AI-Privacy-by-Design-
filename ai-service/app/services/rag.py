@@ -126,6 +126,9 @@ def _load_lexicon_chunks() -> list[dict]:
     chunks.extend(glossary_rag_chunks())
     chunks.extend(_load_stats_chunks())
     chunks.extend(_load_ethno_chunks())
+    chunks.extend(_load_nacam_chunks())
+    chunks.extend(_load_department_chunks())
+    chunks.extend(_load_imported_chunks())
 
     _chunks = chunks
     logger.info("RAG lexique chargé: %d chunks", len(chunks))
@@ -208,6 +211,157 @@ def _load_ethno_chunks() -> list[dict]:
     return out
 
 
+def _nacam_catalog_path() -> Path:
+    data_dir = Path(settings.lexicon_path).resolve().parent
+    here = data_dir / "nacam-sectors.json"
+    if here.is_file():
+        return here
+    return data_dir.parent.parent / "docs" / "research" / "nacam-sectors.json"
+
+
+def _load_nacam_chunks() -> list[dict]:
+    """Sections NACAM Rév.1 — activités économiques (pas de PII métier nominatif)."""
+    data = _load_json_file(_nacam_catalog_path())
+    if not data:
+        return []
+    out: list[dict] = []
+    for sec in data.get("sections") or []:
+        if not isinstance(sec, dict):
+            continue
+        code = sec.get("section") or ""
+        label = sec.get("label") or ""
+        edgeia = sec.get("edgeia_sector")
+        sector_tag = str(edgeia).upper() if edgeia else "*"
+        branches = "; ".join(str(b) for b in (sec.get("subsectors") or [])[:4] if b)
+        activities = ", ".join(str(p) for p in (sec.get("professions") or [])[:5] if p)
+        text = (
+            f"NACAM {code} ({sec.get('nacam_codes') or 'null'}): {label}. "
+            f"Branche(s): {branches or 'null'}."
+        )
+        if activities:
+            text += f" Types d'activité (exemples, pas PII): {activities}."
+        if edgeia is None:
+            text += " edgeia_sector=null."
+        out.append(
+            {
+                "text": text,
+                "sector": sector_tag,
+                "kind": "nacam",
+                "language": "fr",
+            }
+        )
+    return out
+
+
+def _departments_catalog_path() -> Path:
+    data_dir = Path(settings.lexicon_path).resolve().parent
+    here = data_dir / "cameroon-departments.json"
+    if here.is_file():
+        return here
+    return data_dir.parent.parent / "docs" / "research" / "cameroon-departments.json"
+
+
+def _load_department_chunks() -> list[dict]:
+    """Vecteurs ethno-économiques régions/départements (Classeur1) — agrégés
+    par région pour rester compacts et Zero-PII (aucune donnée individuelle)."""
+    data = _load_json_file(_departments_catalog_path())
+    if not data:
+        return []
+    by_region: dict[str, list[dict]] = {}
+    for dep in data.get("departments") or []:
+        if isinstance(dep, dict) and dep.get("region"):
+            by_region.setdefault(str(dep["region"]), []).append(dep)
+
+    out: list[dict] = []
+    for region, deps in by_region.items():
+        sectors: list[str] = []
+        languages: list[str] = []
+        tones: list[str] = []
+        tontine_vals: list[float] = []
+        for d in deps:
+            for s in d.get("dominantSectors") or []:
+                if s and s not in sectors:
+                    sectors.append(str(s))
+            for l in d.get("localLanguages") or []:
+                if l and l not in languages:
+                    languages.append(str(l))
+            tone = d.get("preferredTone")
+            if tone and tone not in tones:
+                tones.append(str(tone))
+            ts = d.get("tontineStrength")
+            if isinstance(ts, (int, float)):
+                tontine_vals.append(float(ts))
+        tontine_avg = (
+            f"{sum(tontine_vals) / len(tontine_vals):.2f}" if tontine_vals else "null"
+        )
+        text = (
+            f"Région {region} ({len(deps)} départements): "
+            f"secteurs dominants: {', '.join(sectors[:6]) or 'null'}. "
+            f"Langues locales: {', '.join(languages[:6]) or 'null'}. "
+            f"Ton conseillé: {', '.join(tones[:3]) or 'null'}. "
+            f"Force tontine moyenne: {tontine_avg}."
+        )
+        out.append(
+            {
+                "text": text,
+                "sector": "*",
+                "kind": "region",
+                "language": "*",
+            }
+        )
+    return out
+
+
+def _imported_chunk_paths() -> list[Path]:
+    """Artefacts import scrubés (versionnés sous data/imported + sortie batch)."""
+    here = Path(__file__).resolve()
+    ai_root = here.parents[2]  # ai-service/
+    return [
+        ai_root / "data" / "imported" / "imported_rag_chunks.json",
+        ai_root / "data" / "imported" / "imported_language_chunks.json",
+        ai_root / "imports" / "outputs" / "rag" / "imported_rag_chunks.json",
+        ai_root / "imports" / "outputs" / "rag" / "imported_language_chunks.json",
+    ]
+
+
+def _load_imported_chunks() -> list[dict]:
+    """Chunks issus de base_connaissances_RAG.zip / language zip (Zero-PII scrub)."""
+    out: list[dict] = []
+    seen: set[str] = set()
+    for path in _imported_chunk_paths():
+        if not path.is_file():
+            continue
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Import RAG illisible (%s): %s", path, exc)
+            continue
+        items = raw if isinstance(raw, list) else (raw.get("chunks") or [])
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            text = str(item.get("text") or item.get("content") or "").strip()
+            if len(text) < 12:
+                continue
+            key = text[:160]
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(
+                {
+                    "text": text[:1200],
+                    "sector": str(item.get("sector") or "*"),
+                    "kind": str(item.get("kind") or "imported"),
+                    "language": str(item.get("language") or "*").lower(),
+                }
+            )
+    if out:
+        logger.info("RAG import: %d chunks additionnels", len(out))
+    return out
+
+
 def _lang_match(chunk: dict, language_code: str) -> bool:
     """True si le chunk est utilisable pour la langue demandée (pas de mélange fort)."""
     lang = _normalize_lang(language_code)
@@ -251,6 +405,21 @@ def _score(chunk: dict, query: str, sector: str, language_code: str) -> float:
         )
         if any(t in q for t in ethno_tokens):
             score += 2.0
+    if chunk["kind"] == "nacam":
+        nacam_tokens = (
+            "nacam", "secteur", "activit", "branche", "agriculture", "cacao",
+            "taxi", "microfinance", "tontine", "commerce", "sante", "santé",
+        )
+        if any(t in q for t in nacam_tokens):
+            score += 1.5
+    if chunk["kind"] == "region":
+        region_tokens = (
+            "région", "region", "département", "departement", "douala", "yaound",
+            "bamenda", "buea", "garoua", "maroua", "bafoussam", "bertoua",
+            "ebolowa", "ngaound", "littoral", "adamaoua", "urbain", "rural",
+        )
+        if any(t in q for t in region_tokens):
+            score += 1.5
     return score
 
 

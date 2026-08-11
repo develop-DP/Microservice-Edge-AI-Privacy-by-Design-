@@ -3,7 +3,7 @@
 > **Source de vérité** reconstituée le **2026-07-13**.  
 > Aucun fichier `*sprint*` n’existait dans le repo avant cette date ; le découpage ci-dessous agrège :
 > - piliers CDC A/B/C/D (tests `IncentiveControllerIT`, `ScoreEngineTest`, `GuardrailServiceTest`)
-> - rôles membres A / B / C (`docs/roles.md`)
+> - rôles binôme console / plateforme ([docs/roles.md](roles.md))
 > - backlog d’écarts PFE (auth, gateway, OTEL, Qdrant, SSE, Vitest, JaCoCo, livrables) — session [écarts PFE](71c0e476-d084-4177-86c1-808065880f58)
 > - `docs/CHECKLIST.md` + scénario démo / rapport outline
 
@@ -15,10 +15,10 @@
 
 | ID | Objectif | Statut | Preuve principale |
 |----|----------|--------|-------------------|
-| **S0** | Monorepo A/B/C + Compose + docs | **FAIT** | `README.md`, `docker-compose.yml`, `docs/` |
-| **S1** | Backend B — Zero-PII, pipeline, Postgres/Flyway/Redis | **FAIT** | `backend-service/` + tests Pilier B/C/D |
-| **S2** | AI C — GGUF/stub, RAG, guardrails, `/generate` `/rag` `/v1/chat` | **PARTIEL** | Code + optimisations OK ; **preuve** health GGUF sur machine utilisateur |
-| **S3** | Frontend A — Incitation / Chat / Benchmark + auth UI | **FAIT** | `frontend/src/pages/*`, `auth/` |
+| **S0** | Monorepo + Compose + docs | **FAIT** | `README.md`, `docker-compose.yml`, `docs/` |
+| **S1** | Backend — Zero-PII, pipeline, Postgres/Flyway/Redis | **FAIT** | `backend-service/` + tests Pilier B/C/D |
+| **S2** | AI — GGUF/stub, RAG, guardrails, `/generate` `/rag` `/v1/chat` | **PARTIEL** | Code + optimisations OK ; **preuve** health GGUF sur machine utilisateur |
+| **S3** | Frontend — Incitation / Chat / Benchmark + auth UI | **FAIT** | `frontend/src/pages/*`, `auth/` |
 | **S4** | Intégration — observabilité, gateway, Keycloak, Qdrant | **FAIT** | profils Compose `auth` `gateway` `observability` `qdrant` |
 | **S5** | Qualité — CI, JaCoCo ≥70 %, Vitest, pytest, SSE bout-en-bout UI | **PARTIEL** | Correctifs PII/Testcontainers dans le code ; **re-run `./scripts/validate.sh`** (GPO agent) |
 | **S6** | Soutenance — scénario, mesures CPU, rapport/slides | **PARTIEL** | Runbook + brouillon rapport + notes orateur OK ; **mesures + GGUF + Docker manuel** |
@@ -36,7 +36,7 @@
 | Lexique culturel unique | FAIT | `ai-service/data/cultural_lexicon.json` |
 | Cleanup miroirs `edgeAI/` / `backend/` | FAIT | dossiers legacy retirés |
 
-## S1 — Membre B (backend)
+## S1 — Backend
 
 | Livrable | Statut | Preuve |
 |----------|--------|--------|
@@ -48,7 +48,7 @@
 | JWT prod (`JWT_ISSUER_URI` / JWKS) | FAIT | `SecurityConfig.java` |
 | JaCoCo gate 0.70 | FAIT (config) | `pom.xml`, `docs/jacoco.md` |
 
-## S2 — Membre C (AI)
+## S2 — AI service
 
 | Livrable | Statut | Preuve |
 |----------|--------|--------|
@@ -59,10 +59,10 @@
 | RAG lexique + Qdrant optionnel | FAIT | `rag.py`, `docs/rag-qdrant.md` |
 | Docker targets `stub` / `gguf` | FAIT | `ai-service/Dockerfile` |
 | Optimisation inference (ChatML, warm-up, threads auto) | FAIT | `inference.py`, `/health` |
-| Pipeline LoRA (dataset + train + export doc) | FAIT | `ai-service/training/` |
+| Pipeline LoRA (dataset + train + export **doc**) | **PARTIEL** | Scripts OK ; **pas** d’artefact `loyalty-lora-*.gguf` |
 | Fichier `.gguf` local + health `stub_mode:false` | **PARTIEL** | utilisateur (gitignoré) ; défaut compose = `gguf` |
 
-## S3 — Membre A (frontend)
+## S3 — Frontend
 
 | Livrable | Statut | Preuve |
 |----------|--------|--------|
@@ -93,17 +93,15 @@
 
 ## S6 — Livrables académiques & démo
 
+> Nettoyage 2026-08-11 : les brouillons rapport/slides (`scenario-demo.md`, `rapport-outline.md`, `rapport-pfe-draft.md`, `soutenance-*.md`, `validate-demo-guide.md`, `jacoco.md`) ne sont **plus dans le dépôt**. Les références actives sont ci-dessous.
+
 | Livrable | Statut | Preuve |
 |----------|--------|--------|
-| Scénario démo 10–12 min | FAIT | `docs/scenario-demo.md` |
 | Runbook démo (URLs + curl) | FAIT | `docs/demo-runbook.md` |
-| Outline rapport PFE | FAIT | `docs/rapport-outline.md` |
-| Brouillon rapport (contenu) | FAIT (draft) | `docs/rapport-pfe-draft.md` |
-| Outline slides soutenance | FAIT | `docs/soutenance-slides-outline.md` |
-| Notes orateur slide-by-slide | FAIT | `docs/soutenance-speaker-notes.md` |
+| Runbook jury (Surface CPU, une GGUF à la fois) | FAIT | `docs/runbook-jury.md` |
+| Cahiers Word officiels (charges / analyse / conception) | FAIT | `docs/livrables/` + `GENERATE-LIVRABLES.cmd` |
 | Checklist mesures CPU | PARTIEL | `docs/checklist-mesures-cpu.md` **template OK, chiffres à remplir** |
 | Script download GGUF | FAIT | `scripts/download-gguf.sh` |
-| Guide validate / démo | FAIT | `docs/validate-demo-guide.md` |
 | Captures / preuves latence GGUF | **BLOQUÉ** | nécessite stack + modèle sur machine |
 
 ---
@@ -124,3 +122,13 @@ Ordre : `./scripts/validate.sh` → `./scripts/demo.sh` → (`download-gguf` / `
 | US-F01 : Moduler le SI(t) selon liquidité et biais psychologiques | FAIT | `ScoreEngine.java` |
 | US-F02 : Profilage progressif récompensé (Zero-PII) avec `abstractMetadata` | FAIT | `IncentiveRequest.java`, API |
 | Intégration des biais comportementaux (Scarcity, Loss aversion) | FAIT | `fewshot_incentives.json`, `build_livrables.py` |
+
+## Epic G — Fiabilité CPU + données Cameroun (2026-08)
+
+| Livrable | Statut | Preuve |
+|----------|--------|--------|
+| Timeouts séparés GGUF 90s / propensity-RAG 5s (`aiRestClientQuick`) | FAIT | `AiServiceConfig.java`, `application.properties`, `.env.example` |
+| Lock GGUF + statut `inference_busy` / `busy_ms` sur `/health` | FAIT | `inference.py`, `health.py`, bannière UI Chat |
+| Boot robuste Postgres/Flyway + recovery | FAIT | `DEV-HOST.cmd`, `docs/runbook-jury.md` |
+| Catalogue NACAM Rév.1 (18 sections, non mappé = `null`) | FAIT | `docs/research/nacam-sectors.json`, `/api/v1/nacam`, UI `/nacam`, RAG `kind=nacam` |
+| Départements Cameroun — Classeur1 (59 dép. / 10 régions) | FAIT | `docs/research/cameroon-departments.json`, `parse_classeur1.py`, RAG `kind=region` |

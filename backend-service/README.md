@@ -1,11 +1,11 @@
-# Backend Service — Membre B (canonical)
+# Backend Service — piste plateforme (canonical)
 
 Spring Boot **Java 21** / Spring Boot 3.5 — orchestration Edge-AI Zero-PII.
 
 ```
 backend-service/          ← source de vérité unique
 ├── src/main/java/...     API, config, domain, services
-├── src/main/resources/   application*.properties, Flyway
+├── src/main/resources/   application*.properties, Flyway, nacam-sectors.json
 ├── src/test/             unit + IT (Testcontainers)
 ├── observability/        Prometheus / Grafana
 ├── Dockerfile            multi-stage Maven → JRE 21
@@ -14,14 +14,16 @@ backend-service/          ← source de vérité unique
 
 > Lexique culturel RAG : **`../ai-service/data/cultural_lexicon.json`** (pas de copie ici).
 
-## Contrats AI (Membre C)
+## Contrats AI
 
 | Service Java | Endpoint |
 |--------------|----------|
 | `SlmInferenceService` | `POST {AI_SERVICE_URL}/generate` (timeout `AI_SERVICE_TIMEOUT_MS`) |
 | `RagContextService` | `POST {AI_SERVICE_URL}/rag/query` (lexique local côté AI ; Qdrant optionnel) |
 
-Fallback Zero-PII si l'AI service est injoignable — **ne pas modifier** les guardrails Java sans revue Membre B.
+Fallback Zero-PII si l'AI service est injoignable — **ne pas modifier** les guardrails Java sans revue plateforme.
+
+Catalogue NACAM (`GET /api/v1/nacam/**`) : données INS statiques, **public** (permitAll) même en profil JWT — voir [docs/roles.md](../docs/roles.md) et threat model.
 
 ## Commandes
 
@@ -37,5 +39,3 @@ Docker (depuis la racine) :
 ```bash
 docker compose up --build backend
 ```
-
-Voir [docs/membre-b.md](../docs/membre-b.md).

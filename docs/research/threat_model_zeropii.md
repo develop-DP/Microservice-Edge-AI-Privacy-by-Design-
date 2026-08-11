@@ -33,3 +33,7 @@
 - AHP multi-experts
 - Inférence bayésienne formelle
 - Détection de fraude financière nominative (« détourneur de fonds »)
+
+## Catalogue NACAM public
+
+`GET /api/v1/nacam/**` est **permitAll** (y compris profil JWT) : le payload est un extrait de nomenclature INS Cameroun (sections / branches / types d’activité), sans PII. Risque limité à la divulgation de mapping métier EdgeIA ↔ NACAM — accepté pour la démo / soutenance.

@@ -30,6 +30,7 @@ public class IncentiveOrchestrator {
     private final OutcomeService            outcomeService;
     private final ProductRecommendationService productRecommendationService;
     private final FewShotLibrary            fewShotLibrary;
+    private final NacamCatalog              nacamCatalog;
     private final Counter                   incentiveRequestCounter;
 
     public IncentiveResponse process(IncentiveRequest request) {
@@ -67,6 +68,7 @@ public class IncentiveOrchestrator {
 
         boolean fast = Boolean.TRUE.equals(request.getFastMode());
         boolean skipRag = fast || Boolean.TRUE.equals(request.getSkipRag());
+        String nacamSection = nacamCatalog.resolveSection(request.getNacamSection(), request.getTargetSector());
 
         List<String> ragChunks = skipRag
                 ? List.of()
@@ -99,6 +101,10 @@ public class IncentiveOrchestrator {
                     request.getSourceSector(),
                     request.getLifecycleSegment(),
                     request.getRewardTypePreference());
+            String nacamBlock = nacamCatalog.promptContext(nacamSection, request.getTargetSector());
+            if (!nacamBlock.isBlank()) {
+                prompt = prompt + "\n" + nacamBlock;
+            }
             rawTemplate = slmInferenceService.generate(prompt);
         }
         String safeTemplate = guardrailService.validate(rawTemplate);
@@ -132,6 +138,7 @@ public class IncentiveOrchestrator {
                 .activeEventType(eventType)
                 .processingTimeMs(System.currentTimeMillis() - start)
                 .channelDeliveries(deliveries)
+                .nacamSection(nacamSection)
                 .build();
     }
 }

@@ -117,6 +117,7 @@ public class ScoreEngine {
         double pointsFactor = normalizePoints(availablePoints);
         double calendarFactor = computeCalendarFactor(activeEvents);
         double liquidityFactor = computeLiquidityFactor(activeEvents);
+        liquidityFactor = blendLiquiditySelfReport(liquidityFactor, liquiditySelfReport);
         double linguisticBoost = "camfranglais".equals(languageCode) || "pidgin".equals(languageCode) ? 1.1 : 1.0;
         double demographicModifier = ageModifier(ageBucket) * sexModifier(sex);
         double tontineFactor = resolveTontineFactor(sex, ageBucket, persona, tontineMember);

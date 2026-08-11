@@ -1,0 +1,338 @@
+[
+  {
+    "text": "Exemple style fr: # Jeux de données réels pour l'entraînement multilingue — Guide d'usage",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style camfranglais: ## Important : ce que contient ce dossier, honnêtement",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style fr: Je n'ai **pas d'accès Internet** dans l'environnement où je génère vos fichiers.",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: Je ne peux donc pas télécharger les vrais corpus et vous livrer directement les",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: fichiers `train.jsonl` / `validation.jsonl` / `test.jsonl` remplis de données réelles.",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: Ce que je vous livre à la place, et qui est 100% réel et vérifié (recherche web,",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style camfranglais: juillet 2026) :",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style fr: 1. **`catalogue_datasets_reels.xlsx`** — la liste des vrais jeux de données publics",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style camfranglais: disponibles pour chaque langue/registre du projet, avec identifiants HuggingFace,",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style fr: tailles exactes des splits, licences, et usage recommandé.",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: 2. **`download_and_split_datasets.py`** — un script Python fonctionnel qui, exécuté",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: sur une machine avec Internet, télécharge ces vrais corpus et produit des splits",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: train/validation/test propres, dédupliqués et stratifiés par label.",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: 3. **`requirements.txt`** — dépendances nécessaires.",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style camfranglais: ## Pourquoi pas de vrai corpus Camfranglais / Ewondo / Duala ?",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style fr: Vérifié par recherche : **aucun corpus NLP public n'existe** pour le Camfranglais,",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: l'Ewondo ou le Duala en 2026. Une publication scientifique récente (ARIMA, 2024) le",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: doté d'un premier corpus NER que très récemment (~25 000 tokens).",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: **Solutions concrètes pour votre binôme :**",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: | Besoin | Solution réaliste |",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style camfranglais: |---|---|",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style fr: | Ghomala | Utiliser directement MasakhaNER2 / MasakhaPOS / MAFAND-MT (`bbj`) — corpus réel disponible |",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style camfranglais: | Français / Anglais | Utiliser les datasets du catalogue directement via `datasets.load_dataset(...)` |",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style camfranglais: ## Utilisation du pipeline",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style camfranglais: pip install -r requirements.txt",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style camfranglais: python download_and_split_datasets.py --output ./data --seed 42",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style fr: Sortie générée (par dataset) :",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style camfranglais: fr_intent/{train,validation,test}.jsonl",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style camfranglais: fr_sentiment/{train,validation,test}.jsonl",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style camfranglais: fr_news_topic/{train,validation,test}.jsonl",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style camfranglais: en_intent_banking/{train,validation,test}.jsonl",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style camfranglais: pidgin_camfranglais_proxy_mt/{train,validation,test}.jsonl",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style camfranglais: ghomala_mt/{train,validation,test}.jsonl",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style fr: manifest.json          <- récapitulatif des tailles réelles obtenues",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style camfranglais: Chaque ligne JSONL : `{\"text\": ..., \"label\": ..., \"source_dataset\": ..., \"config\": ..., \"dataset_key\": ...}`",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style fr: Le split est **stratifié par label** quand un label existe (80/10/10), sinon",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: aléatoire simple. Les doublons de texte sont supprimés avant le split, pour éviter",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: toute fuite de données entre train et test.",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: ## Licences — à vérifier avant usage commercial",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style camfranglais: Plusieurs corpus Masakhane (MasakhaNER2, MasakhaPOS, MAFAND-MT) sont sous licence",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style camfranglais: **CC BY 4.0-NC (non-commercial)**. Pour un usage en production chez ENIX SARL,",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style fr: validez chaque licence individuellement avant intégration — voir la colonne",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style camfranglais: « Licence » du catalogue.",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style fr: ## Prochaine étape recommandée",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: 1. Membre B exécute le script sur une machine avec Internet (Semaine 2, en",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: parallèle de l'installation de FastAPI/llama.cpp — voir planning §5.2).",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: 2. Combiner les splits réels obtenus avec la base de connaissances RAG synthétique",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: déjà livrée (`base_connaissances_RAG.zip`) pour le contexte culturel/métier",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: spécifique au projet, qui lui n'existe dans aucun corpus public.",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style camfranglais: 3. Documenter dans le rapport final (§ Rapport final, partie IA/RAG) la",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Exemple style fr: proportion données réelles vs. données de collecte manuelle vs. données",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style fr: synthétiques — un jury de PFE valorise cette transparence méthodologique.",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "fr"
+  },
+  {
+    "text": "Exemple style en: datasets>=2.19.0",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "en"
+  },
+  {
+    "text": "Exemple style en: pandas>=2.0.0",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "en"
+  },
+  {
+    "text": "Exemple style en: scikit-learn>=1.3.0",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "en"
+  },
+  {
+    "text": "Exemple style en: huggingface_hub>=0.23.0",
+    "sector": "*",
+    "kind": "style_example",
+    "language": "en"
+  }
+]

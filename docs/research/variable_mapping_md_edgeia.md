@@ -28,6 +28,9 @@ Table de correspondance entre les variables du document de recherche Privacy-by-
 | AHP expert weights | — | ❌ hors scope | SI hybride règles + logreg/XGB |
 | Bayesian formal posterior | — | ❌ hors scope | Logreg / XGB propensity |
 | Raw basket amounts / carts | — | ❌ hors scope | Identifiants potentiels |
+| Profession / métier NACAM | — | `null` | Analyse INS uniquement ; **pas** persisté (Zero-PII). Mapping : [`nacam-edgeia-analyse.md`](./nacam-edgeia-analyse.md) |
+| Section NACAM hors CDC (A–F, L, M&N, O, R&S&T, U) | `edgeia_sector` | `null` | Pas de Sector inventé |
+| Département / région (Classeur1) | RAG `kind=region` | Agrégé par région | Vecteurs ethno-économiques **collectifs** (indices, langues, tontine) — aucune donnée individuelle. `not specified` → `null` ([`cameroon-departments.json`](./cameroon-departments.json)) |
 
 ## Propagation
 

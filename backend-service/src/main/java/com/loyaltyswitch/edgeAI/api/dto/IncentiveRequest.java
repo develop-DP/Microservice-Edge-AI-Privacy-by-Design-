@@ -135,9 +135,22 @@ public class IncentiveRequest {
 
     private DeviceType deviceType = DeviceType.NA;
 
+    /**
+     * Section NACAM Rév.1 (A–U, M&amp;N, R&amp;S&amp;T). Vide / absent → {@code null}
+     * (le backend dérive G/H/I/J/K/P/Q depuis {@code targetSector} si mapping 1:1).
+     */
+    @Pattern(regexp = "^(A|B|C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|M&N|R&S&T)$")
+    private String nacamSection;
+
     /** Jours depuis dernière redemption (0–365), null = inconnu. */
     @Min(0) @Max(365)
     private Integer daysSinceLastRedeem;
+
+    public void setNacamSection(String nacamSection) {
+        this.nacamSection = (nacamSection == null || nacamSection.isBlank())
+                ? null
+                : nacamSection.trim().toUpperCase();
+    }
 
     /** Champs de profilage progressif (Zero-PII). */
     private AbstractMetadata abstractMetadata;

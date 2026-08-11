@@ -112,6 +112,18 @@ const NAV_GROUPS_BASE: NavGroup[] = [
   },
 ]
 
+/**
+ * Hors nav principale (référence soutenance). Joignable via URL, Incitations, recherche.
+ */
+const NAV_SECONDARY: NavItem[] = [
+  {
+    to: '/nacam',
+    label: 'NACAM (référence)',
+    icon: <IconSearch />,
+    keywords: 'nacam ins secteurs professions cameroun agriculture commerce référence soutenance',
+  },
+]
+
 /** Groupe démo — visible uniquement quand VITE_AUTH_ENABLED=false. */
 const DEMO_MODE =
   String(import.meta.env.VITE_AUTH_ENABLED ?? 'false').toLowerCase() !== 'true'
@@ -134,6 +146,7 @@ const NAV_GROUPS: NavGroup[] = DEMO_MODE
   : NAV_GROUPS_BASE
 
 const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap(g => g.items)
+const SEARCH_ITEMS: NavItem[] = [...NAV_ITEMS, ...NAV_SECONDARY]
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
@@ -187,7 +200,7 @@ export default function DashboardLayout() {
   const searchRef = useRef<HTMLDivElement>(null)
   const notifRef = useRef<HTMLDivElement>(null)
 
-  const currentPage = NAV_ITEMS.find(item =>
+  const currentPage = SEARCH_ITEMS.find(item =>
     item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
   )
 
@@ -226,7 +239,7 @@ export default function DashboardLayout() {
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return []
-    return NAV_ITEMS.filter(
+    return SEARCH_ITEMS.filter(
       item =>
         item.label.toLowerCase().includes(q) || item.keywords.toLowerCase().includes(q),
     ).slice(0, 6)

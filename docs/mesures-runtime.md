@@ -1,7 +1,10 @@
 # Mesures runtime Edge-AI
 
-> Template — **aucune latence inventee**. Relancer `CAPTURE-MESURES.cmd` quand `:8000` et `:8080` repondent.
-> Jury : fast = few-shot (&lt;5 s) ; GGUF = preuve edge (minutes) ; LoRA = qualite SMS Colab. Voir `runbook-jury.md`.
+> Template — **aucune latence inventée**. Relancer `CAPTURE-MESURES.cmd` quand `:8000` et `:8080` répondent.
+> Jury : fast = few-shot (&lt;5 s) ; GGUF = preuve edge (minutes) ; LoRA = qualité SMS Colab **seulement si artefact présent**. Voir `runbook-jury.md` · `scenario-demo.md`.
+
+**Dernière tentative automatisée (agent)** : stack AI/backend **down** — chiffres ci-dessous non mis à jour.  
+**Action binôme** : `DEV-HOST.cmd` → attendre `generation_ready=true` → `CAPTURE-MESURES.cmd`.
 
 - Date tentative : Fri 07/31/2026  4:54:20.85
 - AI HTTP : 000 (attendu 200)

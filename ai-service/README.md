@@ -1,4 +1,4 @@
-# AI Service — Membre C
+# AI Service — piste plateforme
 
 FastAPI : **GGUF** (optionnel), **RAG**, **guardrails Zero-PII**, chat OpenAI-like.
 

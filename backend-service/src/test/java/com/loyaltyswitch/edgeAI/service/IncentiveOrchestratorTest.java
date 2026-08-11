@@ -44,6 +44,7 @@ class IncentiveOrchestratorTest {
     @Mock private OutcomeService outcomeService;
     @Mock private ProductRecommendationService productRecommendationService;
     @Mock private FewShotLibrary fewShotLibrary;
+    @Mock private NacamCatalog nacamCatalog;
 
     private IncentiveOrchestrator orchestrator;
 
@@ -60,9 +61,12 @@ class IncentiveOrchestratorTest {
                 outcomeService,
                 productRecommendationService,
                 fewShotLibrary,
+                nacamCatalog,
                 counter);
         lenient().when(productRecommendationService.recommendOptions(any())).thenReturn(List.of());
         lenient().when(scoreEngine.predictTontineAffinity(any(), any(), any())).thenReturn(0.4);
+        lenient().when(nacamCatalog.resolveSection(any(), any())).thenReturn(null);
+        lenient().when(nacamCatalog.promptContext(any(), any())).thenReturn("");
     }
 
     private static HybridScore hybrid(double score) {
@@ -196,6 +200,24 @@ class IncentiveOrchestratorTest {
                 any(), anyString(), anyList(), anyDouble(), anyList(), profileCaptor.capture(),
                 anyBoolean(), any(), any(), any());
         assertThat(profileCaptor.getValue()).contains("sexe=F", "age=26-35");
+    }
+
+    @Test
+    void process_attachesNacamSection_andEnrichesQualityPrompt() {
+        IncentiveRequest request = request();
+        when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
+                .thenReturn(List.of());
+        stubHappyPath(0.5);
+        when(ragContextService.resolveTone(anyList())).thenReturn("NEUTRAL");
+        when(nacamCatalog.resolveSection(any(), any())).thenReturn("G");
+        when(nacamCatalog.promptContext(eq("G"), any())).thenReturn("Contexte NACAM Rév.1");
+
+        IncentiveResponse response = orchestrator.process(request);
+
+        assertThat(response.getNacamSection()).isEqualTo("G");
+        ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
+        verify(slmInferenceService).generate(promptCaptor.capture());
+        assertThat(promptCaptor.getValue()).contains("Contexte NACAM Rév.1");
     }
 
     private IncentiveRequest request() {

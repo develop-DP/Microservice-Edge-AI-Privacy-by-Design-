@@ -4,6 +4,7 @@ import {
   checkGuardrail,
   fetchChannelConfig,
   fetchIncentivePresets,
+  fetchNacamCatalog,
   fetchScoringConfig,
   generateIncentive,
   saveIncentivePresets,
@@ -42,6 +43,7 @@ import {
   sexLabel,
   CULTURAL_AREAS,
   DEPARTMENTS,
+  EDGEIA_NACAM_SECTION,
 } from '@/constants/options'
 
 import {
@@ -87,6 +89,7 @@ import type {
   PastPurchasesBucket,
   Persona,
   RewardTypePreference,
+  NacamCatalogResponse,
   ScoringConfigResponse,
   Sector,
   Sex,
@@ -263,6 +266,7 @@ export default function IncentivesPage() {
   )
   const [presetSyncing, setPresetSyncing] = useState(false)
   const [channelConfig, setChannelConfig] = useState<ChannelConfigResponse | null>(null)
+  const [nacam, setNacam] = useState<NacamCatalogResponse | null>(null)
   const [saved, setSaved] = useState(false)
 
   const [simPoints, setSimPoints] = useState(500)
@@ -328,6 +332,9 @@ export default function IncentivesPage() {
     fetchChannelConfig()
       .then(setChannelConfig)
       .catch(() => setChannelConfig(null))
+    fetchNacamCatalog()
+      .then(setNacam)
+      .catch(() => setNacam(null))
     setPresetSyncing(true)
     fetchIncentivePresets()
       .then(dto => {
@@ -491,6 +498,7 @@ export default function IncentivesPage() {
         channels: payloadForm.channels?.length ? payloadForm.channels : ['PUSH'],
         skipRag: payloadForm.fastMode ? true : !!payloadForm.skipRag,
         fastMode: !!payloadForm.fastMode,
+        nacamSection: payloadForm.nacamSection || null,
       }
       const resp = await generateIncentive(payload)
       setResult(resp)
@@ -1596,6 +1604,44 @@ export default function IncentivesPage() {
                         </select>
                       </div>
                       <div className="field field--full">
+                        <label htmlFor="nacamSection">Section NACAM (optionnel)</label>
+                        <select
+                          id="nacamSection"
+                          className="input"
+                          value={form.nacamSection ?? ''}
+                          onChange={e =>
+                            setForm(f => ({ ...f, nacamSection: e.target.value || null }))
+                          }
+                        >
+                          <option value="">
+                            Auto ({EDGEIA_NACAM_SECTION[form.targetSector]} depuis secteur cible)
+                          </option>
+                          {(nacam?.sections ?? []).map(s => (
+                            <option key={s.section} value={s.section}>
+                              {s.section} — {s.label}
+                              {s.edgeiaSector ? ` → ${s.edgeiaSector}` : ' → null'}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="field-hint">
+                          Contexte qualité (prompt) — vide = dérivé du secteur cible ; hors mapping = null.
+                          {' '}
+                          <Link to="/nacam" className="chat-link">Référence catalogue INS</Link>
+                        </p>
+                        {(() => {
+                          const key = form.nacamSection || EDGEIA_NACAM_SECTION[form.targetSector]
+                          const sec = nacam?.sections.find(s => s.section === key)
+                          if (!sec) return null
+                          return (
+                            <p className="field-hint">
+                              {sec.nacamCodes ? `Codes ${sec.nacamCodes}. ` : ''}
+                              Branches : {(sec.subsectors ?? []).slice(0, 2).join(' · ') || 'null'}
+                              {sec.edgeiaSector ? '' : ' · edgeia_sector=null'}
+                            </p>
+                          )
+                        })()}
+                      </div>
+                      <div className="field field--full">
                         <span className="field-label-text">Langue</span>
                         <div className="lang-chip-row" role="group">
                           {LANGUAGES.map(l => (
@@ -1854,6 +1900,9 @@ export default function IncentivesPage() {
                     {result.blendAlpha != null ? ` · α=${result.blendAlpha}` : ''}
                   </p>
                 )}
+                <p className="field-hint">
+                  NACAM&nbsp;: {result.nacamSection ?? 'null'}
+                </p>
 
                 <div className="result-template">
                   <div className="result-template-label">

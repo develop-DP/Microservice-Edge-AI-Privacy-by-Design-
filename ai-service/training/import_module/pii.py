@@ -40,6 +40,23 @@ _PHONE_237 = re.compile(r"\+237\d{9}\b")
 _NAME_BIGRAM = re.compile(r"\b[A-Z][a-z]+\s[A-Z][a-z]+\b")
 
 
+def _name_bigram_hits(text: str) -> list[str]:
+    """Bigrammes « Prénom Nom » suspects, en excluant les civilités/salutations
+    (même liste blanche que `guardrails.validate`)."""
+    hits: list[str] = []
+    for match in _NAME_BIGRAM.finditer(text):
+        first, second = match.group(0).split()
+        first_lower, second_lower = first.lower(), second.lower()
+        if (first_lower in guardrails._GREETING_PREFIXES  # noqa: SLF001
+                and second_lower in guardrails._CIVILITY_TITLES):  # noqa: SLF001
+            continue
+        if (first_lower in guardrails._CIVILITY_TITLES  # noqa: SLF001
+                and second_lower in guardrails._CIVILITY_TITLES):  # noqa: SLF001
+            continue
+        hits.append(match.group(0))
+    return hits
+
+
 def find_pii(text: str | None) -> list[str]:
     """Retourne la liste des extraits PII détectés (dé-dupliqués, ordre stable)."""
     if not text:
@@ -54,6 +71,7 @@ def find_pii(text: str | None) -> list[str]:
         digits = re.sub(r"\D", "", token)
         if len(digits) >= 9:
             hits.append(token)
+    hits.extend(_name_bigram_hits(text))
     seen: set[str] = set()
     unique: list[str] = []
     for h in hits:
@@ -74,6 +92,8 @@ def redact_pii(text: str | None, placeholder: str = "[REDACTED]") -> str:
     out = _GUARDRAIL_PII.sub(placeholder, text)
     out = _EMAIL.sub(placeholder, out)
     out = _PHONE_LOOSE.sub(placeholder, out)
+    for hit in _name_bigram_hits(out):
+        out = out.replace(hit, placeholder)
     return out
 
 
@@ -265,8 +285,62 @@ _SECTOR_KEYWORDS: dict[str, str] = {
 }
 
 
+# NACAM Rév.1 (INS, 2013) → enum EdgeIA. Non spécifié / pas de 1:1 CDC = None.
+# Voir docs/research/nacam-sectors.json
+NACAM_TO_EDGEIA: dict[str, str | None] = {
+    "A": None,
+    "B": None,
+    "C": None,
+    "D": None,
+    "E": None,
+    "F": None,
+    "G": "RETAIL",
+    "H": "TRANSPORT",
+    "I": "HOSPITALITY",
+    "J": "TELCO",
+    "K": "BANKING",
+    "L": None,
+    "M": None,
+    "N": None,
+    "M&N": None,
+    "O": None,
+    "P": "EDUCATION",
+    "Q": "HEALTH",
+    "R": None,
+    "S": None,
+    "T": None,
+    "R&S&T": None,
+    "U": None,
+}
+
+
+def map_nacam_section(value: object) -> str | None:
+    """Section NACAM (A–U, y compris M&N / R&S&T) → Sector EdgeIA, sinon None."""
+    if value is None:
+        return None
+    raw = str(value).strip().upper().replace(" ", "")
+    if raw.startswith("NACAM:"):
+        raw = raw[6:]
+    if raw.startswith("SECTION"):
+        raw = raw[7:]
+    return NACAM_TO_EDGEIA.get(raw)
+
+
 def map_sector(value: object) -> str | None:
     """→ nom de Sector valide, ou None si non reconnu."""
+    if value is None:
+        return None
+    nacam = map_nacam_section(value)
+    if nacam is not None:
+        return nacam
+    # Lettre / composite NACAM connu mais non mappé CDC → None (pas de fallback keyword)
+    raw = str(value).strip().upper().replace(" ", "")
+    if raw.startswith("NACAM:"):
+        raw = raw[6:]
+    if raw.startswith("SECTION"):
+        raw = raw[7:]
+    if raw in NACAM_TO_EDGEIA:
+        return None
     norm = normalize(value)
     if not norm:
         return None

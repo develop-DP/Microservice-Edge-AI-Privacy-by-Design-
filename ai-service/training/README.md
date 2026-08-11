@@ -3,6 +3,18 @@
 Pipeline **hors chemin critique CDC** : le produit tourne déjà avec le GGUF Qwen2.5-7B + RAG + **few-shot ethno**.
 Ce dossier permet d’**adapter** le modèle aux SMS fidélité multilingues, puis de **réexporterer un GGUF**.
 
+## État des livrables ML (honnête)
+
+| Piste | Statut |
+|-------|--------|
+| Propensity SI (logreg + XGB) | **Fait** — artefacts dans `ai-service/models/` (+ copie logreg backend) |
+| Few-shot ethno | **Fait** — source `ai-service/data/fewshot_incentives.json` ; sync backend via `sync_fewshot_to_backend.py` (suite train) |
+| Dataset ChatML Zero-PII | **Fait** (volume encore limité) — `training/dataset/` |
+| GGUF **base** Qwen2.5-7B Q4_K_M | **Fait** — runtime démo |
+| QLoRA → `loyalty-lora-*.gguf` | **Non livré** — scripts + notebook OK ; Colab GPU requis |
+
+Ne pas présenter le fine-tune LoRA comme livré tant que `ai-service/models/loyalty-lora-Q4_K_M.gguf` est absent.
+
 ## Prérequis
 
 | Étape | Besoin |

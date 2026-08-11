@@ -90,6 +90,23 @@ def test_map_sector():
     assert pii.map_sector("Santé") == "HEALTH"
     assert pii.map_sector("RETAIL") == "RETAIL"
     assert pii.map_sector("truc inconnu") is None
+    assert pii.map_sector(None) is None
+
+
+def test_map_nacam_section():
+    assert pii.map_nacam_section("G") == "RETAIL"
+    assert pii.map_nacam_section("section H") == "TRANSPORT"
+    assert pii.map_nacam_section("NACAM:I") == "HOSPITALITY"
+    assert pii.map_nacam_section("J") == "TELCO"
+    assert pii.map_nacam_section("K") == "BANKING"
+    assert pii.map_nacam_section("P") == "EDUCATION"
+    assert pii.map_nacam_section("Q") == "HEALTH"
+    assert pii.map_nacam_section("A") is None
+    assert pii.map_nacam_section("M&N") is None
+    assert pii.map_nacam_section("R&S&T") is None
+    assert pii.map_nacam_section(None) is None
+    assert pii.map_sector("A") is None
+    assert pii.map_sector("G") == "RETAIL"
 
 
 def test_pii_detection_and_redaction():

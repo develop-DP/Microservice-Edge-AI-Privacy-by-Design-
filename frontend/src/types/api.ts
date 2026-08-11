@@ -75,6 +75,8 @@ export interface IncentiveRequest {
   availabilityWindow?: AvailabilityWindow
   deviceType?: DeviceType
   daysSinceLastRedeem?: number | null
+  /** Section NACAM (A–U). Absent / vide → null (dérivé du secteur cible si mapping 1:1). */
+  nacamSection?: string | null
 }
 
 export interface ChannelDeliveryResult {
@@ -96,6 +98,24 @@ export interface IncentiveResponse {
   activeEventType: string | null
   processingTimeMs: number
   channelDeliveries?: ChannelDeliveryResult[]
+  /** Section NACAM résolue (null si hors mapping). */
+  nacamSection?: string | null
+}
+
+export interface NacamSectionDto {
+  section: string
+  label: string
+  nacamCodes: string | null
+  subsectors: string[]
+  activityTypes: string[]
+  edgeiaSector: string | null
+  classeur1: null
+}
+
+export interface NacamCatalogResponse {
+  title: string
+  policy: string
+  sections: NacamSectionDto[]
 }
 
 // ── Benchmark (backend) ────────────────────────────────────────────────────

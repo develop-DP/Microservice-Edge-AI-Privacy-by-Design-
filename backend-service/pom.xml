@@ -12,7 +12,7 @@
 	<artifactId>edgeAI</artifactId>
 	<version>1.0.0</version>
 	<name>edgeia-backend</name>
-	<description>LoyaltySwitch Edge-AI backend (extrait edgeia) — Membre B — Java 21</description>
+	<description>LoyaltySwitch Edge-AI backend (extrait edgeia) — piste plateforme — Java 21</description>
 
 	<properties>
 		<java.version>21</java.version>
@@ -148,6 +148,17 @@
 	</dependencies>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<resource>
+				<directory>${project.basedir}/../docs/research</directory>
+				<includes>
+					<include>nacam-sectors.json</include>
+				</includes>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.jacoco</groupId>

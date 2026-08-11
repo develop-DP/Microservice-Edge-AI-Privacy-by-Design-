@@ -24,4 +24,6 @@ public class IncentiveResponse {
     private long processingTimeMs;
     /** Résultats d'envoi multicanal Zero-PII (SMS / WA / email / push). */
     private List<ChannelDeliveryResult> channelDeliveries;
+    /** Section NACAM résolue (null si hors mapping / non spécifiée). */
+    private String nacamSection;
 }

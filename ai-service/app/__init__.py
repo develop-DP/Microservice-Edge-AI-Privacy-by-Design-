@@ -1,1 +1,1 @@
-"""LoyaltySwitch AI Service — Membre C."""
+"""LoyaltySwitch AI Service — piste plateforme."""

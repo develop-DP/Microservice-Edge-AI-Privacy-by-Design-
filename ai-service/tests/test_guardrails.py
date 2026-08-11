@@ -30,7 +30,9 @@ def test_pii_full_name_blocked():
 
 
 def test_civility_pair_not_blocked():
-    t = "Bonjour Monsieur, vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]."
+    # « Bonjour Monsieur » = paire civilité whitelistée (pas un nom propre),
+    # mais les 3 variables obligatoires doivent rester présentes.
+    t = "Bonjour Monsieur, [CIVILITE] vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]."
     result, blocked = validate(t)
     assert result == t
     assert not blocked

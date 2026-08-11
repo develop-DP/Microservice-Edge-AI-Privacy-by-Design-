@@ -3,6 +3,7 @@ package com.loyaltyswitch.edgeAI.service;
 import com.loyaltyswitch.edgeAI.api.dto.IncentiveRequest;
 import com.loyaltyswitch.edgeAI.domain.model.AvgBasketTier;
 import com.loyaltyswitch.edgeAI.domain.model.RewardTypePreference;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -13,7 +14,10 @@ import java.util.List;
  * Aucune donnée nominative de panier brut n'est injectée.
  */
 @Service
+@RequiredArgsConstructor
 public class ProductRecommendationService {
+
+    private final NacamCatalog nacamCatalog;
 
     /**
      * Suggestions d'offres équivalentes / complémentaires selon budget et préférences.
@@ -108,7 +112,19 @@ public class ProductRecommendationService {
 
         // Offres complémentaires DISCOUNT ↔ CASHBACK (catégorie anonyme, Zero-PII)
         appendComplementaryReward(recommendations, reward, basket, points);
+        appendNacamBranchOffers(recommendations, request.getTargetSector());
         return recommendations;
+    }
+
+    /** Branches NACAM (activités), jamais un métier nominatif. */
+    private void appendNacamBranchOffers(List<String> out, com.loyaltyswitch.edgeAI.domain.model.Sector target) {
+        for (String branch : nacamCatalog.offerHints(target)) {
+            if (branch == null || branch.isBlank()) {
+                continue;
+            }
+            String shortBranch = branch.length() > 72 ? branch.substring(0, 71) + "…" : branch;
+            out.add("Avantage branche NACAM : " + shortBranch);
+        }
     }
 
     private void appendComplementaryReward(List<String> out,
