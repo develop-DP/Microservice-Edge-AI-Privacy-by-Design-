@@ -383,7 +383,6 @@ export default function DashboardLayout() {
                   onChange={e => setQuery(e.target.value)}
                   onKeyDown={handleSearchKey}
                   aria-label="Recherche globale"
-                  // eslint-disable-next-line jsx-a11y/no-autofocus
                   autoFocus
                 />
                 {query.trim() && (

@@ -14,7 +14,6 @@ import {
 } from '@/components/icons'
 import { listAuditEntries, type AuditEntry } from '@/utils/auditLog'
 import { useCulturalEventsStore } from '@/store/culturalEventsStore'
-import { useNotifications } from '@/components/NotificationStore'
 import type {
   AiHealthResponse,
   BackendHealthResponse,
@@ -103,8 +102,6 @@ export default function DashboardPage() {
   const [aiLoading, setAiLoading] = useState(true)
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
   const [detailEntry, setDetailEntry] = useState<AuditEntry | null>(null)
-
-  const { pushNotif } = useNotifications()
 
   const refresh = useCallback(async () => {
     const localAudit = listAuditEntries()

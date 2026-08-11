@@ -94,7 +94,7 @@ export default function AuditPage() {
   }, [allEntries])
 
   const entries = useMemo(() => {
-    let list = filter === 'all' ? allEntries : allEntries.filter(e => e.kind === filter)
+    const list = filter === 'all' ? allEntries : allEntries.filter(e => e.kind === filter)
     return sortDesc ? list : [...list].reverse()
   }, [allEntries, filter, sortDesc])
 

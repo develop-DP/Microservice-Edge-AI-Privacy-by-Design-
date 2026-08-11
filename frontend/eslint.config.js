@@ -18,5 +18,16 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // Arguments/variables volontairement ignorés : préfixe _
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+      // Pattern fetch-on-mount assumé (pages console) — règle récente trop stricte ici
+      'react-hooks/set-state-in-effect': 'off',
+      // Providers/contexts exportent hooks + composants dans le même fichier (choix assumé)
+      'react-refresh/only-export-components': 'off',
+    },
   },
 ])

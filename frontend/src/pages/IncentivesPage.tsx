@@ -42,7 +42,6 @@ import {
   sectorLabel,
   sexLabel,
   CULTURAL_AREAS,
-  DEPARTMENTS,
   EDGEIA_NACAM_SECTION,
 } from '@/constants/options'
 
@@ -534,8 +533,7 @@ export default function IncentivesPage() {
       } finally {
         setGuardLoading(false)
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erreur inconnue'
+    } catch {
       pushNotif(
         'warn',
         'Relais Mode Secours (Règles)',
@@ -578,7 +576,7 @@ export default function IncentivesPage() {
   /** 1-clic ops : recharge les presets serveur (fallback cache) puis génère. */
   async function handleGenerateWithPresets() {
     if (loading) return
-    let d = defaults
+    let d: IncentiveDefaults
     try {
       const dto = await fetchIncentivePresets()
       d = defaultsFromPresetDto(dto)

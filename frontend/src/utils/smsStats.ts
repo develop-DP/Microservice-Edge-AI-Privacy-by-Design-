@@ -7,7 +7,7 @@ export function smsStats(text: string): {
   overLimit: boolean
 } {
   const chars = text.length
-  const hasUnicode = /[^\u0000-\u007F]/.test(text)
+  const hasUnicode = Array.from(text).some(c => (c.codePointAt(0) ?? 0) > 0x7f)
   const encoding = hasUnicode ? 'Unicode' : 'GSM-7'
   const single = encoding === 'GSM-7' ? 160 : 70
   const multi = encoding === 'GSM-7' ? 153 : 67
