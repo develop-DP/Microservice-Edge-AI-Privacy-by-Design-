@@ -1,0 +1,1 @@
+{"score":0.5350092649459839,"model":"xgb-v1","version":"1","tontine_probability":0.31}

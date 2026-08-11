@@ -14,7 +14,6 @@ import { useToast } from '@/components/Toast'
 import {
   IconDownload,
   IconLogs,
-  IconSearch,
   IconSort,
   IconTrash,
   IconUpload,
@@ -58,7 +57,6 @@ function fmtJson(obj: unknown): string {
 export default function AuditPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [filter, setFilter] = useState<AuditKind | 'all'>('all')
-  const [search, setSearch] = useState('')
   const [sortDesc, setSortDesc] = useState(true)
   const [tick, setTick] = useState(0)
   const [importOpen, setImportOpen] = useState(false)
@@ -96,21 +94,13 @@ export default function AuditPage() {
   }, [allEntries])
 
   const entries = useMemo(() => {
-    const q = search.trim().toLowerCase()
     let list = filter === 'all' ? allEntries : allEntries.filter(e => e.kind === filter)
-    if (q) {
-      list = list.filter(
-        e =>
-          e.summary.toLowerCase().includes(q) ||
-          (e.detail && JSON.stringify(e.detail).toLowerCase().includes(q)),
-      )
-    }
     return sortDesc ? list : [...list].reverse()
-  }, [allEntries, filter, search, sortDesc])
+  }, [allEntries, filter, sortDesc])
 
   const pager = usePagination(entries, {
     pageSize: 10,
-    resetKey: `${filter}|${search}|${sortDesc}`,
+    resetKey: `${filter}|${sortDesc}`,
   })
 
   function refresh() {
@@ -180,17 +170,6 @@ export default function AuditPage() {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => {
-              setImportMsg(null)
-              setImportOpen(true)
-            }}
-          >
-            <IconUpload size={15} />
-            Importer
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
             onClick={handleExport}
             disabled={allEntries.length === 0}
           >
@@ -211,19 +190,6 @@ export default function AuditPage() {
 
       <section className="panel dash-panel">
         <div className="list-toolbar">
-          <div className="list-search">
-            <span className="list-search-icon" aria-hidden>
-              <IconSearch size={16} />
-            </span>
-            <input
-              type="search"
-              className="input"
-              placeholder="Rechercher dans le journal…"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              aria-label="Rechercher une entrée"
-            />
-          </div>
           <button
             type="button"
             className="btn btn-ghost"
@@ -256,7 +222,7 @@ export default function AuditPage() {
             <p>
               {allEntries.length === 0
                 ? 'Aucune entrée pour cette session'
-                : 'Aucune entrée ne correspond à la recherche ou au filtre'}
+                : 'Aucune entrée ne correspond au filtre'}
             </p>
             {allEntries.length === 0 && (
               <p className="empty-hint">
@@ -267,12 +233,9 @@ export default function AuditPage() {
               <button
                 type="button"
                 className="empty-example"
-                onClick={() => {
-                  setSearch('')
-                  setFilter('all')
-                }}
+                onClick={() => setFilter('all')}
               >
-                Réinitialiser les filtres
+                Réinitialiser le filtre
               </button>
             )}
           </div>

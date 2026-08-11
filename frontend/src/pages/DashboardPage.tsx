@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { fetchAiHealth, fetchBackendHealth } from '@/api/client'
 import { getLastBenchmarkKey } from '@/auth/auth'
 import KpiCard from '@/components/KpiCard'
+import Modal from '@/components/Modal'
 import { KpiSkeleton, PanelSkeleton } from '@/components/Skeleton'
 import {
   IconCalendar,
@@ -101,6 +102,7 @@ export default function DashboardPage() {
   const [audit, setAudit] = useState<AuditEntry[]>([])
   const [aiLoading, setAiLoading] = useState(true)
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
+  const [detailEntry, setDetailEntry] = useState<AuditEntry | null>(null)
 
   const { pushNotif } = useNotifications()
 
@@ -119,7 +121,6 @@ export default function DashboardPage() {
       .then(v => setAi(v))
       .catch(() => {
         setAi(null)
-        pushNotif('warn', 'Service AI hors ligne', 'Chat, RAG et génération SLM sont en pause. Warm-up GGUF CPU peut prendre 10–15 min.')
       })
       .finally(() => setAiLoading(false))
 
@@ -127,11 +128,8 @@ export default function DashboardPage() {
       const be = beR.status === 'fulfilled' ? beR.value : null
       setBackend(be)
       setUpdatedAt(new Date())
-      if (!be || be.status?.toLowerCase() !== 'up') {
-        pushNotif('error', 'API backend indisponible', 'Les modules Incitations, Contexte et Benchmark nécessitent l\'API.')
-      }
     })
-  }, [refreshActive, pushNotif])
+  }, [refreshActive])
 
   useEffect(() => {
     void refresh()
@@ -341,8 +339,8 @@ export default function DashboardPage() {
               icon={<IconClock size={20} />}
               iconTone="blue"
               ok={bench ? bench.report.avgLatencyMs < 200 : undefined}
-              okLabel="Pilier A < 200 ms"
-              warnLabel="Au-dessus (CPU)"
+              okLabel="Pilier A < 200 ms (Mock / Mode Rapide)"
+              warnLabel="Inférence GGUF 7B (CPU 1–6 min)"
               trend={bench ? `P95 ${bench.report.p95LatencyMs.toFixed(0)} ms` : 'Lancer un benchmark'}
               trendPositive={bench ? bench.report.avgLatencyMs < 200 : undefined}
             />
@@ -535,20 +533,79 @@ export default function DashboardPage() {
                     <strong>{e.summary}</strong>
                     <time>{relativeTime(e.at)}</time>
                   </div>
-                  <Link
-                    to={`/audit?entry=${e.id}`}
+                  <button
+                    type="button"
                     className="btn btn-ghost btn-xs"
-                    title="Voir le détail"
+                    title="Consulter les détails"
+                    onClick={() => setDetailEntry(e)}
                     style={{ flexShrink: 0 }}
                   >
                     Détail
-                  </Link>
+                  </button>
                 </li>
               ))}
             </ul>
           )}
         </article>
       </section>
+
+      {/* Modal d'inspection détaillée de l'activité sélectionnée */}
+      <Modal
+        open={detailEntry != null}
+        onClose={() => setDetailEntry(null)}
+        title="Détail de l'activité"
+        width={620}
+        footer={
+          <button type="button" className="btn btn-ghost" onClick={() => setDetailEntry(null)}>
+            Fermer
+          </button>
+        }
+      >
+        {detailEntry && (
+          <div className="audit-detail-body">
+            <div className="audit-detail-meta">
+              <div>
+                <strong>Module / Type :</strong> <code>{detailEntry.kind}</code>
+              </div>
+              <div>
+                <strong>Horodatage :</strong> {new Date(detailEntry.at).toLocaleString('fr-FR')}
+              </div>
+              <div>
+                <strong>ID unique :</strong> <code className="data-table-mono">{detailEntry.id}</code>
+              </div>
+            </div>
+
+            <div className="field" style={{ marginTop: '1rem' }}>
+              <label>Résumé de l&apos;action</label>
+              <div className="input" style={{ background: 'var(--surface-2)', fontWeight: 500 }}>
+                {detailEntry.summary}
+              </div>
+            </div>
+
+            {detailEntry.detail && (
+              <div className="field" style={{ marginTop: '1rem' }}>
+                <label>Payload Zero-PII &amp; Métadonnées</label>
+                <pre
+                  className="data-table-mono"
+                  style={{
+                    background: 'var(--bg-card)',
+                    border: '1px solid var(--border)',
+                    borderRadius: '8px',
+                    padding: '0.8rem',
+                    fontSize: '0.8rem',
+                    maxHeight: '260px',
+                    overflowY: 'auto',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {JSON.stringify(detailEntry.detail, null, 2)}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }

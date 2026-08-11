@@ -107,6 +107,23 @@ public class FewShotLibrary {
                 .toList();
     }
 
+    /**
+     * Meilleur template few-shot pour mode rapide CPU (sans appel GGUF).
+     */
+    public String pickBest(Sector targetSector,
+                           String languageCode,
+                           String eventType,
+                           Sector sourceSector,
+                           LifecycleSegment lifecycle,
+                           RewardTypePreference reward) {
+        List<String> picked = select(targetSector, languageCode, eventType,
+                sourceSector, lifecycle, reward, 1);
+        if (!picked.isEmpty()) {
+            return picked.get(0);
+        }
+        return "[CIVILITE], vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]. Profitez-en!";
+    }
+
     private static int rank(Shot s, String sector, String source, String lang,
                             String event, String lifecycle, String reward, boolean cross) {
         int score = 0;

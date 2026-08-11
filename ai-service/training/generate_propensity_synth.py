@@ -138,17 +138,20 @@ def to_vector(row: dict) -> list[float]:
 
 
 def ethno_label_prob(row: dict, rng: random.Random) -> float:
-    """Probabilité d'engagement positive alignée ethno."""
+    """Probabilité d'engagement positive alignée ethno, liquidité et biais psychologiques."""
     p = 0.35 + 0.45 * float(row.get("points_norm", 0.5))
     ev = row.get("event_type")
+    
+    # Biais du présent / Liquidity stress
     if ev == "PAYDAY":
-        p += 0.35
+        p += 0.35 # High liquidity -> present bias (dépenses élevées)
     elif ev == "FESTIVAL":
         p += 0.30
     elif ev == "MARKET_DAY":
-        p += 0.12
+        p += 0.12 # Tentation jours de marché
     elif ev == "TONTINE":
-        p -= 0.15
+        p -= 0.15 # Scarcity juste avant tontine
+
     elif ev == "FUNERAL":
         p -= 0.40
     if row.get("tontine_phase") == "COTISATION":
@@ -204,6 +207,7 @@ def sample_row(rng: random.Random) -> dict:
         "tontine_freq": rng.choice(_FREQS) if member else None,
         "persona": rng.choice(_PERSONAS),
         "past_purchases_bucket": rng.choice(_PURCH),
+        "num_past_purchases_30d": rng.randint(0, 15),
         "avg_basket_tier": rng.choice(_BASKET),
         "time_of_day_bucket": rng.choice(_TOD),
         "reward_type_preference": rng.choice(_REWARD),

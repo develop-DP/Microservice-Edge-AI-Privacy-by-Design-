@@ -6,8 +6,8 @@ import com.loyaltyswitch.edgeAI.domain.model.RewardTypePreference;
 import com.loyaltyswitch.edgeAI.domain.model.Sector;
 import com.loyaltyswitch.edgeAI.service.dto.AiRagQueryRequest;
 import com.loyaltyswitch.edgeAI.service.dto.AiRagQueryResponse;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -20,11 +20,17 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class RagContextService {
 
-    private final RestClient aiRestClient;
+    private final RestClient aiRestClientQuick;
     private final FewShotLibrary fewShotLibrary;
+
+    public RagContextService(
+            @Qualifier("aiRestClientQuick") RestClient aiRestClientQuick,
+            FewShotLibrary fewShotLibrary) {
+        this.aiRestClientQuick = aiRestClientQuick;
+        this.fewShotLibrary = fewShotLibrary;
+    }
 
     @Cacheable(value = "rag-context", key = "#sector.name() + '-' + #languageCode")
     public List<String> retrieveContext(Sector sector, String languageCode) {
@@ -33,7 +39,7 @@ public class RagContextService {
 
     public List<String> retrieveContext(Sector sector, String languageCode, int topK) {
         try {
-            AiRagQueryResponse response = aiRestClient.post()
+            AiRagQueryResponse response = aiRestClientQuick.post()
                     .uri("/rag/query")
                     .body(new AiRagQueryRequest(
                             "loyalty incentive message tontine payday marché liquidité",
@@ -85,7 +91,8 @@ public class RagContextService {
         String primaryEvent = resolvePrimaryEventForShots(activeEvents);
         String eventsLabel = formatActiveEvents(activeEvents);
 
-        int shotLimit = compact ? 2 : 4;
+        // Prompt compact (compact=true) : 0 few-shot — réduit le temps de prefill GGUF sur CPU.
+        int shotLimit = compact ? 0 : 4;
         List<String> shots = fewShotLibrary.select(
                 targetSector, languageCode, primaryEvent,
                 sourceSector, lifecycle, reward, shotLimit);
@@ -98,7 +105,8 @@ public class RagContextService {
         boolean vernacular = "camfranglais".equalsIgnoreCase(languageCode)
                 || "pidgin".equalsIgnoreCase(languageCode);
         String ragContext;
-        if (chunks.isEmpty()) {
+        if (chunks.isEmpty() || compact) {
+            // compact + skipRag → pas de chunks ; si chunks orphelins, ignore en fast
             ragContext = "";
         } else if (vernacular) {
             List<String> examples = chunks.size() > 2 ? chunks.subList(0, 2) : chunks;
@@ -108,15 +116,32 @@ public class RagContextService {
                         + String.join("\n", chunks.subList(2, chunks.size()));
             }
         } else {
-            List<String> limited = compact && chunks.size() > 1 ? chunks.subList(0, 1) : chunks;
-            ragContext = "\nContexte culturel / ethno:\n" + String.join("\n", limited);
+            ragContext = "\nContexte culturel / ethno:\n" + String.join("\n", chunks);
         }
 
         String eventHint = eventsLabel.isBlank() ? "" : " [Contexte: " + eventsLabel + "]";
         String crossHint = "";
         if (sourceSector != null && targetSector != null && sourceSector != targetSector) {
-            crossHint = "\nFidélité croisée: " + sourceSector.name() + " → " + targetSector.name()
-                    + ". Valorise la conversion inter-secteurs sans inventer de marque.";
+            if (compact) {
+                crossHint = " | Cross: " + sourceSector.name() + "→" + targetSector.name();
+            } else {
+                crossHint = "\nFidélité croisée: " + sourceSector.name() + " → " + targetSector.name()
+                        + ". Valorise la conversion inter-secteurs sans inventer de marque.";
+            }
+        }
+
+        if (compact) {
+            String profileHint = (userProfile == null || userProfile.isBlank())
+                    ? ""
+                    : "\nProfil: " + truncateProfile(userProfile, 160);
+            return String.format("""
+                    SMS fidélité Zero-PII, une seule ligne, max 160 chars.
+                    Placeholders littéraux: [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR].
+                    Ton:%s | Secteur:%s%s%s | Score:%.2f | Langue:%s%s
+                    Aucune PII. Réponds uniquement par le template.
+                    """,
+                    tone, targetSector.name(), eventHint, crossHint, incentiveScore,
+                    languageCode, profileHint);
         }
 
         String profileHint = (userProfile == null || userProfile.isBlank()) ? "" :
@@ -136,6 +161,18 @@ public class RagContextService {
                 """,
                 tone, targetSector.name(), eventHint, crossHint, incentiveScore, profileHint,
                 languageCode, fewShotBlock, ragContext);
+    }
+
+    /** Profil court pour mode rapide — évite d'allonger le prefill CPU. */
+    static String truncateProfile(String profile, int maxChars) {
+        if (profile == null) {
+            return "";
+        }
+        String trimmed = profile.trim();
+        if (trimmed.length() <= maxChars) {
+            return trimmed;
+        }
+        return trimmed.substring(0, Math.max(0, maxChars - 1)) + "…";
     }
 
     /** Événement pour few-shots : composite prioritaire (PAYDAY_TONTINE, FUNERAL, …). */

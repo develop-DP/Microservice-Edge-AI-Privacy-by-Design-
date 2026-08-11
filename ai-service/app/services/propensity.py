@@ -241,6 +241,7 @@ def predict_tontine_probability(payload: dict) -> float:
     age = str(payload.get("age_bucket") or "NA").upper()
     persona = str(payload.get("persona") or "NA").upper()
     freq = str(payload.get("tontine_freq") or "NA").upper()
+    departement = str(payload.get("departement") or "NA").upper()
 
     if sex == "F":
         z += 0.45
@@ -261,6 +262,13 @@ def predict_tontine_probability(payload: dict) -> float:
 
     if freq in ("HEBDO", "MENSUEL"):
         z += 0.3
+
+    # Boost fort pour les départements à forte tradition tontinière (Ouest / Littoral / Nord-Ouest)
+    if departement in ("OUEST", "LITTORAL", "WOURI", "MIFI", "NOUN", "HAUTS-PLATEAUX", "NDÉ", "MENOUA", "BAMBOUTOS", "MEZAM", "BUI"):
+        z += 0.25
+    elif departement != "NA":
+        # Boost léger pour les autres départements connus
+        z += 0.1
 
     return round(_sigmoid(z), 3)
 

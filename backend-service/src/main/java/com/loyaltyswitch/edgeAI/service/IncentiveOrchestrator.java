@@ -29,6 +29,7 @@ public class IncentiveOrchestrator {
     private final ChannelDispatchService    channelDispatchService;
     private final OutcomeService            outcomeService;
     private final ProductRecommendationService productRecommendationService;
+    private final FewShotLibrary            fewShotLibrary;
     private final Counter                   incentiveRequestCounter;
 
     public IncentiveResponse process(IncentiveRequest request) {
@@ -39,6 +40,17 @@ public class IncentiveOrchestrator {
                 .findActiveEvents(LocalDate.now(), request.getRegion());
 
         outcomeService.upsertTontineFromRequest(request);
+
+        if (request.getAbstractMetadata() != null) {
+            String culturalArea = request.getAbstractMetadata().getCulturalArea();
+            if (culturalArea != null && guardrailService.check(culturalArea).blocked()) {
+                throw new IllegalArgumentException("PII or forbidden content detected in culturalArea");
+            }
+            String prefLang = request.getAbstractMetadata().getPreferredLanguage();
+            if (prefLang != null && guardrailService.check(prefLang).blocked()) {
+                throw new IllegalArgumentException("PII or forbidden content detected in preferredLanguage");
+            }
+        }
 
         PropensityFeatures features = PropensityFeatures.from(request, activeEvents);
         HybridScore hybrid = scoreEngine.computeHybrid(
@@ -58,22 +70,37 @@ public class IncentiveOrchestrator {
 
         List<String> ragChunks = skipRag
                 ? List.of()
-                : ragContextService.retrieveContext(request.getTargetSector(), request.getLanguageCode(), fast ? 1 : 3);
-        List<String> recommendations = productRecommendationService.recommendOptions(request, activeEvents);
+                : ragContextService.retrieveContext(request.getTargetSector(), request.getLanguageCode(), 3);
+        // Fast : pas d'options produit dans le profil (prompt plus court → prefill CPU ↓)
+        List<String> recommendations = fast
+                ? List.of()
+                : productRecommendationService.recommendOptions(request, activeEvents);
         double tontineAffinity = scoreEngine.predictTontineAffinity(
                 request.getSex(), request.getAgeBucket(), request.getPersona());
         String userProfile = UserProfileDescriptor.describe(request, recommendations, tontineAffinity);
-        String prompt = ragContextService.buildEnrichedPrompt(
-                request.getTargetSector(), request.getLanguageCode(), activeEvents,
-                hybrid.finalScore(), ragChunks, userProfile, fast,
-                request.getSourceSector(),
-                request.getLifecycleSegment(),
-                request.getRewardTypePreference());
 
-        // Mode rapide : budget tokens plus serré (SMS court, CPU GGUF)
-        String rawTemplate = fast
-                ? slmInferenceService.generate(prompt, 40, 0.1)
-                : slmInferenceService.generate(prompt);
+        // Mode rapide CPU : few-shot instantané (pas de GGUF — timeout AI était 10 min).
+        // Mode qualité : prompt enrichi + SLM GGUF.
+        String rawTemplate;
+        if (fast) {
+            String primaryEvent = RagContextService.resolvePrimaryEventForShots(activeEvents);
+            rawTemplate = fewShotLibrary.pickBest(
+                    request.getTargetSector(),
+                    request.getLanguageCode(),
+                    primaryEvent,
+                    request.getSourceSector(),
+                    request.getLifecycleSegment(),
+                    request.getRewardTypePreference());
+            log.info("Mode rapide: template few-shot (skip GGUF) uuid={}", request.getUserUuid());
+        } else {
+            String prompt = ragContextService.buildEnrichedPrompt(
+                    request.getTargetSector(), request.getLanguageCode(), activeEvents,
+                    hybrid.finalScore(), ragChunks, userProfile, false,
+                    request.getSourceSector(),
+                    request.getLifecycleSegment(),
+                    request.getRewardTypePreference());
+            rawTemplate = slmInferenceService.generate(prompt);
+        }
         String safeTemplate = guardrailService.validate(rawTemplate);
 
         String tone = ragContextService.resolveTone(activeEvents);

@@ -308,7 +308,11 @@ def embed_text(text: str, dim: int = _EMBED_DIM) -> list[float]:
 def _qdrant_client():
     from qdrant_client import QdrantClient
 
-    return QdrantClient(host=settings.qdrant_host, port=settings.qdrant_port)
+    return QdrantClient(
+        host=settings.qdrant_host,
+        port=settings.qdrant_port,
+        timeout=float(settings.qdrant_timeout),
+    )
 
 
 def qdrant_wanted() -> bool:
@@ -369,7 +373,13 @@ def ensure_qdrant_index() -> int:
                     payload=payload,
                 )
             )
-        client.upsert(collection_name=collection, points=points)
+        # Upsert par lots — évite timeout HTTP sous charge CPU (warm-up GGUF)
+        batch_size = 64
+        for start in range(0, len(points), batch_size):
+            client.upsert(
+                collection_name=collection,
+                points=points[start : start + batch_size],
+            )
         logger.info("Qdrant indexé: %d chunks → %s", len(points), collection)
         return len(points)
     except Exception as exc:  # noqa: BLE001
@@ -433,12 +443,11 @@ def _query_qdrant_llamaindex(
         from llama_index.core import StorageContext, VectorStoreIndex
         from llama_index.embeddings.huggingface import HuggingFaceEmbedding
         from llama_index.vector_stores.qdrant import QdrantVectorStore
-        from qdrant_client import QdrantClient
     except ImportError:
         return []
 
     try:
-        client = QdrantClient(host=settings.qdrant_host, port=settings.qdrant_port)
+        client = _qdrant_client()
         # Ne pas forcer LlamaIndex si la collection utilise nos vecteurs hash (dim 64)
         info = client.get_collection(settings.qdrant_collection)
         size = getattr(getattr(info, "config", None), "params", None)

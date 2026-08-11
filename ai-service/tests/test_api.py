@@ -130,7 +130,13 @@ def test_health_endpoint():
     assert "stub_mode" in data
     assert "rag_backend" in data
     assert "n_threads" in data
+    assert "generation_ready" in data
+    assert "inference_busy" in data
     assert isinstance(data["n_threads"], int)
+    assert data["inference_busy"] is False or data["inference_busy"] is True
+    if data.get("status") == "unavailable":
+        assert data["generation_ready"] is False
+        assert data["model_loaded"] is False
 
 
 def test_build_chat_prompt_chatml():

@@ -5,7 +5,7 @@
  * Permet d'injecter / réinitialiser les données de pré-remplissage (audit +
  * benchmark) en un clic, sans redémarrer l'app.
  *
- * Accès : http://localhost:5173/demo-seed
+ * Accès : http://127.0.0.1:5173/demo-seed
  */
 
 import { useState } from 'react'

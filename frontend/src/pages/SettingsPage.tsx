@@ -42,7 +42,6 @@ export default function SettingsPage() {
   const [result, setResult] = useState<GuardrailCheckResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [techOpen, setTechOpen] = useState(false)
 
   useEffect(() => {
     fetchGuardrailConfig()
@@ -165,12 +164,16 @@ export default function SettingsPage() {
                   <span className="dash-svc-badge is-ok">{config.requiredVariables.length} actives</span>
                 </li>
                 <li>
-                  <span>Termes médicaux interdits</span>
-                  <span className="dash-svc-badge is-ok">{config.forbiddenMedicalTerms.length} termes</span>
+                  <span>Termes médicaux</span>
+                  <span className="dash-svc-badge is-ok">Filtre actif</span>
                 </li>
                 <li>
-                  <span>Filtre PII (téléphone, email, nom)</span>
+                  <span>Filtre PII</span>
                   <span className="dash-svc-badge is-ok">Actif</span>
+                </li>
+                <li>
+                  <span>Guardrails</span>
+                  <span className="dash-svc-badge is-ok">Double validation</span>
                 </li>
               </ul>
 
@@ -179,31 +182,6 @@ export default function SettingsPage() {
                   <code key={v} className="placeholder-pill">{v}</code>
                 ))}
               </div>
-
-              {/* Détails techniques sous accordion */}
-              <details
-                className="parcours-more"
-                open={techOpen}
-                onToggle={e => setTechOpen((e.target as HTMLDetailsElement).open)}
-              >
-                <summary>Détails techniques</summary>
-                <div className="parcours-more-body">
-                  <div className="field">
-                    <span className="metric-label">Pattern PII (regex)</span>
-                    <code className="guard-code">{config.piiPattern}</code>
-                  </div>
-                  <div className="field">
-                    <span className="metric-label">Termes médicaux</span>
-                    <p className="sim-note">
-                      {config.forbiddenMedicalTerms.join(', ')}
-                    </p>
-                  </div>
-                  <div className="field">
-                    <span className="metric-label">Template fallback</span>
-                    <blockquote className="result-template-text">{config.fallbackTemplate}</blockquote>
-                  </div>
-                </div>
-              </details>
             </>
           )}
         </section>
@@ -211,16 +189,20 @@ export default function SettingsPage() {
         {/* ── 3. Testeur Guardrails ────────────────────────────────────────── */}
         <section className="panel form-card dash-panel">
           <div className="dash-panel-head">
-            <h2 className="dash-panel-title">Testeur Guardrails</h2>
-            <span className="dash-panel-meta">POST /guardrails/check</span>
+            <h2 className="dash-panel-title">Sandbox Guardrails</h2>
+            <span className="dash-panel-meta">Validation Zero-PII</span>
           </div>
+          <p className="panel-subtitle">
+            Vérifiez qu&apos;un template respecte les variables obligatoires et ne contient
+            ni PII ni termes médicaux interdits.
+          </p>
 
-          <div className="scenario-row">
+          <div className="scenario-row" aria-label="Exemples de templates">
             {SAMPLES.map(s => (
               <button
                 key={s.label}
                 type="button"
-                className="filter-chip"
+                className={`filter-chip${text === s.text ? ' is-active' : ''}`}
                 onClick={() => { setText(s.text); setResult(null) }}
               >
                 {s.label}
@@ -228,13 +210,13 @@ export default function SettingsPage() {
             ))}
           </div>
 
-          <form onSubmit={e => void handleCheck(e)} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <form onSubmit={e => void handleCheck(e)} noValidate className="guard-sandbox-form">
             <div className="field">
-              <label htmlFor="gr-text">Template à tester</label>
+              <label htmlFor="gr-text">Template à valider</label>
               <textarea
                 id="gr-text"
                 className="input textarea"
-                rows={4}
+                rows={3}
                 value={text}
                 onChange={e => setText(e.target.value)}
                 placeholder="Ex. [CIVILITE], vos [SOLDE_POINTS] points chez [NOM_SECTEUR]."
@@ -242,10 +224,10 @@ export default function SettingsPage() {
             </div>
             <button
               type="submit"
-              className="btn btn-primary w-full"
+              className="btn btn-primary"
               disabled={loading || !text.trim()}
             >
-              {loading ? <><span className="spinner" aria-hidden />Analyse…</> : 'Tester'}
+              {loading ? <><span className="spinner" aria-hidden />Analyse…</> : 'Valider le template'}
             </button>
           </form>
 
@@ -264,7 +246,7 @@ export default function SettingsPage() {
             <div className={`guardrail-result result-reveal ${result.blocked ? 'guardrail-result--blocked' : 'guardrail-result--ok'}`}>
               <div className="guardrail-result-head">
                 <span className={`dash-svc-badge ${result.blocked ? 'is-warn' : 'is-ok'}`}>
-                  {result.blocked ? '⚠ Intervention' : '✓ Conforme Zero-PII'}
+                  {result.blocked ? 'Intervention' : 'Conforme Zero-PII'}
                 </span>
                 {result.reason && (
                   <span className="metric-value">{result.reason}</span>

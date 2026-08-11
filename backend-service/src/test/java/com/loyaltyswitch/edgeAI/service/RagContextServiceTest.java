@@ -148,6 +148,23 @@ class RagContextServiceTest {
         assertThat(prompt).doesNotContain("Profil (Zero-PII):");
     }
 
+    @Test
+    void buildEnrichedPrompt_compact_skipsFewShotsAndRag() {
+        String prompt = ragContextService.buildEnrichedPrompt(
+                Sector.HEALTH, "camfranglais", List.of(), 0.7,
+                List.of("lexique-long-qui-doit-disparaitre"),
+                "segment=VIP, solde=HIGH, options_recommandees=[A | B | C]",
+                true, Sector.RETAIL, null, null);
+        assertThat(prompt).doesNotContain("few-shot");
+        assertThat(prompt).doesNotContain("lexique-long");
+        assertThat(prompt).doesNotContain("Contexte culturel");
+        assertThat(prompt).contains("SMS fidélité Zero-PII");
+        assertThat(prompt).contains("Langue:camfranglais");
+        assertThat(prompt).contains("Cross: RETAIL→HEALTH");
+        assertThat(prompt).contains("Profil:");
+        assertThat(prompt.length()).isLessThan(700);
+    }
+
     private CulturalContext ctx(String eventType, String tone) {
         CulturalContext c = new CulturalContext();
         c.setEventType(eventType);

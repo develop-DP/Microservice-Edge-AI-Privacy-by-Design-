@@ -2,6 +2,9 @@
 
 Guide de lancement et de smoke test. Pas de théorie.
 
+Pour la **soutenance Surface CPU** (boot, une GGUF à la fois, recovery Postgres) :  
+→ **[`runbook-jury.md`](./runbook-jury.md)** · smoke fast : `scripts\VERIFY-FAST-INCENTIVE.cmd` · UI : `http://127.0.0.1:5173`
+
 ---
 
 ## 1. Prérequis
@@ -56,7 +59,7 @@ GGUF par défaut si le fichier `.gguf` est présent (sinon stub + avertissement)
 
 | URL | Service |
 |-----|---------|
-| http://localhost:5173 | **Frontend UI** |
+| http://127.0.0.1:5173 | **Frontend UI (Recommandé IPv4 pour HMR)** |
 | http://localhost:8080/swagger-ui.html | Backend OpenAPI |
 | http://localhost:8080/actuator/health | Backend health |
 | http://localhost:8000/docs | AI service OpenAPI |
@@ -216,3 +219,18 @@ cd /d C:\Users\surface\OneDrive\Desktop\edgeIA
 | Backend `unhealthy` au démarrage | Normal — attendre ~90 s (`start_period`) ; vérifier avec `docker logs loyalty_backend` |
 | Auth 401 sur `/api/v1/incentive` | Vérifier `SPRING_PROFILES_ACTIVE=dev` dans `.env` |
 | Docker daemon crashé (EOF) | Redémarrer Docker Desktop (icône systray → Restart) |
+
+---
+
+## 10. Protocole Jury-Safe (Démo à faible risque)
+
+> [!RECOMMENDATION]
+> 1. **Pré-chauffer la veille / avant le passage** : Laisser `scripts\dev-host-ai.cmd` tourner jusqu'à ce que `/health` renvoie `model_loaded: true` et un `warmup_inference_ms` mesuré. Ne jamais démarrer à froid devant le jury.
+> 2. **Navigation conseillée** :
+>    - **Dashboard** : Vérifier le statut vert.
+>    - **Incitations** : Laisser **Mode rapide ON** (réponse instantanée ~1–3s via templates few-shot).
+>    - **RAG Explorer** : Démonstration des chunks/lexique sans sollicitation SLM.
+>    - **Chat AI** : Une seule requête (SSE, RAG off, max_tokens ≤ 80) pour prouver le modèle 7B réel. Prévenir le jury : *"L'inférence SLM 7B sur CPU prend ~1–6 min."*
+>    - **Éviter** la concurrence simultanée Chat + Génération Qualité (Single-Flight Lock 503 `SLM occupé`).
+> 3. **Cible 200 ms** : Expliquer que la cible visualisée < 200 ms s'applique au **Pilier A en mode rapide / mock**, et que les requêtes SLM GGUF 7B sur CPU dépassent sciemment cette latence en raison des contraintes matérielles edge.
+

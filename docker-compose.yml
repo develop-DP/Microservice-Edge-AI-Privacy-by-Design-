@@ -84,10 +84,11 @@ services:
       MODEL_PATH:      ${MODEL_PATH:-/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf}
       MODEL_N_CTX:     ${MODEL_N_CTX:-2048}
       MODEL_N_THREADS: ${MODEL_N_THREADS:-0}
-      MODEL_N_BATCH:   ${MODEL_N_BATCH:-512}
+      MODEL_N_BATCH:   ${MODEL_N_BATCH:-128}
       MODEL_N_GPU_LAYERS: ${MODEL_N_GPU_LAYERS:-0}
       MODEL_USE_MMAP:  ${MODEL_USE_MMAP:-true}
       MODEL_WARMUP:    ${MODEL_WARMUP:-true}
+      MODEL_MAX_TOKENS_SMS: ${MODEL_MAX_TOKENS_SMS:-32}
       MODEL_NAME:      ${MODEL_NAME:-loyalty-local-gguf}
       STUB_MODE_FORCE: ${STUB_MODE_FORCE:-false}
       ALLOW_STUB_FALLBACK: ${ALLOW_STUB_FALLBACK:-true}

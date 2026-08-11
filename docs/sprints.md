@@ -114,3 +114,13 @@
 Reste **hors agent** : validate vert prouvé, Docker Desktop, GGUF, mesures CPU, remote GitHub pushable.
 
 Ordre : `./scripts/validate.sh` → `./scripts/demo.sh` → (`download-gguf` / `demo.sh soutenance`) → commit/push.
+
+---
+
+## Epic F — Psychologie et Profilage Progressif
+
+| Livrable | Statut | Preuve |
+|----------|--------|--------|
+| US-F01 : Moduler le SI(t) selon liquidité et biais psychologiques | FAIT | `ScoreEngine.java` |
+| US-F02 : Profilage progressif récompensé (Zero-PII) avec `abstractMetadata` | FAIT | `IncentiveRequest.java`, API |
+| Intégration des biais comportementaux (Scarcity, Loss aversion) | FAIT | `fewshot_incentives.json`, `build_livrables.py` |

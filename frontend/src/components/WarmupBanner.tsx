@@ -24,11 +24,21 @@ export default function WarmupBanner() {
   if (!ai) return null
   if (ai.stub_mode || ai.model_loaded) return null
 
+  const unavailable = ai.status === 'unavailable' || ai.generation_ready === false
+  const loading = ai.model_loading === true
+
   return (
-    <div className="status-banner status-banner--warn edge-warmup-banner" role="status">
-      <strong>Warm-up GGUF</strong>
+    <div
+      className={`status-banner ${unavailable && !loading ? 'status-banner--error' : 'status-banner--warn'} edge-warmup-banner`}
+      role="status"
+    >
+      <strong>{unavailable && !loading ? 'GGUF indisponible' : 'Warm-up GGUF'}</strong>
       <span>
-        Modèle en cours de chargement — première inférence CPU peut prendre 10–15 min.
+        {unavailable && !loading
+          ? (ai.load_error
+              ? `Génération bloquée : ${ai.load_error}`
+              : 'POST /generate renvoie 503 — vérifiez MODEL_PATH et DOWNLOAD-GGUF.cmd, puis relancez scripts\\dev-host-ai.cmd.')
+          : 'Modèle en cours de chargement — première inférence CPU peut prendre jusqu’à 30–45 min (mesuré ~26 min sur CPU).'}
         {ai.warmup_inference_ms != null
           ? ` Dernier warm-up : ${ai.warmup_inference_ms} ms.`
           : ''}{' '}

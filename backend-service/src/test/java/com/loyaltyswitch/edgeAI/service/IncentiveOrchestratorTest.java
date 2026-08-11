@@ -43,6 +43,7 @@ class IncentiveOrchestratorTest {
     @Mock private ChannelDispatchService channelDispatchService;
     @Mock private OutcomeService outcomeService;
     @Mock private ProductRecommendationService productRecommendationService;
+    @Mock private FewShotLibrary fewShotLibrary;
 
     private IncentiveOrchestrator orchestrator;
 
@@ -58,6 +59,7 @@ class IncentiveOrchestratorTest {
                 channelDispatchService,
                 outcomeService,
                 productRecommendationService,
+                fewShotLibrary,
                 counter);
         lenient().when(productRecommendationService.recommendOptions(any())).thenReturn(List.of());
         lenient().when(scoreEngine.predictTontineAffinity(any(), any(), any())).thenReturn(0.4);
@@ -125,7 +127,7 @@ class IncentiveOrchestratorTest {
     }
 
     @Test
-    void process_skipsRag_whenFastMode() {
+    void process_skipsRagAndSlm_whenFastMode() {
         IncentiveRequest request = request();
         request.setFastMode(true);
 
@@ -133,18 +135,22 @@ class IncentiveOrchestratorTest {
                 .thenReturn(List.of());
         when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(hybrid(0.5));
-        when(ragContextService.buildEnrichedPrompt(
-                any(), anyString(), anyList(), anyDouble(), eq(List.of()), anyString(), eq(true), any(), any(), any()))
-                .thenReturn("prompt-fast");
-        when(slmInferenceService.generate(eq("prompt-fast"), eq(40), eq(0.1))).thenReturn("tmpl");
+        when(fewShotLibrary.pickBest(any(), anyString(), any(), any(), any(), any()))
+                .thenReturn("[CIVILITE] fewshot [SOLDE_POINTS] [NOM_SECTEUR]");
         when(guardrailService.validate(anyString())).thenReturn("[CIVILITE] [SOLDE_POINTS] [NOM_SECTEUR]");
         when(ragContextService.resolveTone(anyList())).thenReturn("NEUTRAL");
         when(channelDispatchService.dispatchAll(any(), anyString(), anyString(), any(), any())).thenReturn(List.of());
 
-        orchestrator.process(request);
+        IncentiveResponse response = orchestrator.process(request);
 
+        assertThat(response.getMessageTemplate()).contains("[CIVILITE]");
         verify(ragContextService, org.mockito.Mockito.never()).retrieveContext(any(), anyString(), anyInt());
-        verify(slmInferenceService).generate(eq("prompt-fast"), eq(40), eq(0.1));
+        verify(productRecommendationService, org.mockito.Mockito.never()).recommendOptions(any(), any());
+        verify(ragContextService, org.mockito.Mockito.never()).buildEnrichedPrompt(
+                any(), anyString(), anyList(), anyDouble(), anyList(), anyString(), anyBoolean(), any(), any(), any());
+        verify(slmInferenceService, org.mockito.Mockito.never()).generate(anyString());
+        verify(slmInferenceService, org.mockito.Mockito.never()).generate(anyString(), anyInt(), anyDouble());
+        verify(fewShotLibrary).pickBest(any(), anyString(), any(), any(), any(), any());
     }
 
     @Test

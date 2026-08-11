@@ -31,10 +31,23 @@ self.addEventListener('activate', event => {
   )
 })
 
+/** Vite HMR / module graph — never cache (breaks token + HMR if SW is active in DEV). */
+function isViteDevRequest(url) {
+  const u = new URL(url)
+  return (
+    u.pathname.startsWith('/@') ||
+    u.pathname.startsWith('/src/') ||
+    u.pathname === '/sw.js' ||
+    u.searchParams.has('token') ||
+    u.searchParams.has('import')
+  )
+}
+
 self.addEventListener('fetch', event => {
   const { request } = event
   if (request.method !== 'GET') return
   if (isDynamic(request.url)) return // laisse passer sans interception
+  if (isViteDevRequest(request.url)) return
 
   event.respondWith(
     caches.match(request).then(cached => {

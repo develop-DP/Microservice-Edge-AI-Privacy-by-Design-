@@ -23,6 +23,10 @@ Ce n’est **pas** un diagnostic médical ni un modèle d’identité.
 Uniquement des **buckets / étiquettes** (persona, achats, panier tier, horaire, device, etc.).  
 Pas de nom, téléphone, email, montant FCFA brut, ni panier détaillé.
 
+### Profilage progressif et champs abstraits
+Conformément à la loi 2024/017 sur la protection des données personnelles (Cameroun) et au principe de minimisation, des champs optionnels abstraits (`preferredLanguage`, `culturalArea`, `channelPreference`, `personaTag`, `rewardTypePreference`, `liquiditySelfReport`) peuvent être collectés progressivement via un parcours récompensé (value exchange).
+Ces champs font l'objet d'un consentement explicite de l'utilisateur. Ils ne sont jamais stockés en clair (Zero-PII) et font l'objet d'une validation stricte au niveau de la passerelle pour bloquer toute donnée sensible.
+
 ## Limites
 
 - Les poids PbD étendus sont **neutres (~0)** jusqu’au retrain (`train_propensity.py`).

@@ -99,11 +99,15 @@ def format_block(
     source_sector: str | None = None,
     lifecycle: str | None = None,
     reward: str | None = None,
+    max_shots: int = _MAX,
 ) -> str:
+    if max_shots <= 0:
+        return ""
     shots = select(
         sector,
         language_code,
         event_type,
+        max_shots=max_shots,
         source_sector=source_sector,
         lifecycle=lifecycle,
         reward=reward,

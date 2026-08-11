@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import threading
 import time
 
 from pathlib import Path
@@ -24,6 +25,19 @@ _effective_n_threads: int = 4
 _warmup_inference_ms: int | None = None
 _warmup_done = False
 _allow_stub_warning_logged = False
+_load_error: str | None = None
+_model_loading = False
+_last_load_attempt_monotonic: float = 0.0
+# Évite un second chargement concurrent / crash llama-cpp non thread-safe
+_load_lock = threading.Lock()
+_infer_lock = threading.Lock()
+# Horodatage monotonic du début de hold sur _infer_lock (health busy_ms)
+_infer_busy_since: float | None = None
+# Re-tente un chargement échoué après ce délai (fichier OneDrive, OOM transitoire, …)
+_LOAD_RETRY_COOLDOWN_S = 15.0
+
+# Racine ai-service/ (parent de app/) — pour résoudre MODEL_PATH relatif même si cwd ≠ ai-service
+_AI_SERVICE_ROOT = Path(__file__).resolve().parent.parent
 
 _KNOWN_LANGS = frozenset({"fr", "en", "camfranglais", "pidgin"})
 
@@ -169,16 +183,42 @@ _STUB_TEMPLATES: dict[str, dict[str, str]] = {
 
 
 def resolve_n_threads() -> int:
-    """0 ou négatif → auto min(CPU, 8) ; sinon valeur forcée."""
+    """0 ou négatif → tous les cœurs dispo ; sinon valeur forcée."""
     configured = settings.model_n_threads
     if configured and configured > 0:
         return configured
-    return max(1, min(os.cpu_count() or 4, 8))
+    # Sur host CPU Windows, plafonner à 8 restait souvent sous-utilisé (4–12 logical).
+    return max(1, os.cpu_count() or 4)
+
+
+def resolved_model_path() -> Path:
+    """Résout MODEL_PATH (absolu ou relatif à ai-service/), même si cwd ≠ ai-service."""
+    raw = Path(settings.model_path)
+    candidates: list[Path] = []
+    if raw.is_absolute():
+        candidates.append(raw)
+    else:
+        candidates.append(Path.cwd() / raw)
+        candidates.append(_AI_SERVICE_ROOT / raw)
+    for cand in candidates:
+        try:
+            resolved = cand.resolve()
+        except OSError:
+            continue
+        if resolved.is_file() and resolved.stat().st_size > 0:
+            return resolved
+    # Dernier recours : chemin configuré tel quel (pour messages d'erreur)
+    if raw.is_absolute():
+        return raw
+    return (_AI_SERVICE_ROOT / raw).resolve(strict=False)
 
 
 def model_file_exists() -> bool:
-    path = Path(settings.model_path)
-    return path.is_file() and path.stat().st_size > 0
+    path = resolved_model_path()
+    try:
+        return path.is_file() and path.stat().st_size > 0
+    except OSError:
+        return False
 
 
 def is_stub_mode() -> bool:
@@ -189,12 +229,200 @@ def is_model_loaded() -> bool:
     return _llm is not None
 
 
+def is_model_loading() -> bool:
+    return _model_loading
+
+
+def is_generation_ready() -> bool:
+    """True si /generate peut produire une réponse (GGUF ou stub autorisé)."""
+    if settings.stub_mode_force or settings.allow_stub_fallback:
+        return True
+    return is_model_loaded()
+
+
 def effective_n_threads() -> int:
     return _effective_n_threads
 
 
 def warmup_inference_ms() -> int | None:
     return _warmup_inference_ms
+
+
+def load_error() -> str | None:
+    return _load_error
+
+
+def is_inference_busy() -> bool:
+    """True si une génération GGUF (generate ou stream) détient le verrou."""
+    return _infer_lock.locked()
+
+
+def inference_busy_ms() -> int | None:
+    if _infer_busy_since is None:
+        return None
+    return max(0, int((time.monotonic() - _infer_busy_since) * 1000))
+
+
+def _mark_infer_busy() -> None:
+    global _infer_busy_since
+    _infer_busy_since = time.monotonic()
+
+
+def _clear_infer_busy() -> None:
+    global _infer_busy_since
+    _infer_busy_since = None
+
+
+def _set_load_error(msg: str | None) -> None:
+    global _load_error
+    _load_error = msg
+
+
+def _stub_allowed() -> bool:
+    return bool(settings.stub_mode_force or settings.allow_stub_fallback)
+
+
+def _generation_unavailable_message() -> str:
+    if _model_loading:
+        return (
+            "SLM GGUF en cours de chargement — réessayez dans quelques secondes. "
+            f"MODEL_PATH={settings.model_path}"
+        )
+    detail = _load_error or (
+        "modèle non chargé (fichier absent, llama-cpp manquant, ou échec Llama())."
+    )
+    return (
+        "SLM GGUF requis (stub désactivé). "
+        f"{detail} "
+        "Vérifiez MODEL_PATH, DOWNLOAD-GGUF.cmd, et les logs « Échec chargement GGUF »."
+    )
+
+
+def get_llm():
+    """Charge le modèle GGUF à la demande. Retourne None en mode stub / si indisponible."""
+    global _llm, _load_attempted, _stub_mode, _effective_n_threads
+    global _allow_stub_warning_logged, _model_loading, _last_load_attempt_monotonic
+
+    if settings.stub_mode_force:
+        _stub_mode = True
+        return None
+
+    if _llm is not None:
+        return _llm
+
+    # Un autre thread charge déjà — ne pas lancer un 2e Llama() concurrent
+    if _model_loading:
+        return None
+
+    with _load_lock:
+        if _llm is not None:
+            return _llm
+        if _model_loading:
+            return None
+
+        # Après un échec, re-tenter après cooldown (évite un 503 permanent jusqu'au restart)
+        now = time.monotonic()
+        if _load_attempted and (now - _last_load_attempt_monotonic) < _LOAD_RETRY_COOLDOWN_S:
+            return None
+
+        _model_loading = True
+        _load_attempted = True
+        _last_load_attempt_monotonic = now
+        _effective_n_threads = resolve_n_threads()
+
+        try:
+            if settings.allow_stub_fallback and not _allow_stub_warning_logged:
+                logger.warning(
+                    "ALLOW_STUB_FALLBACK=true explicitement activé — "
+                    "mode dégradé acceptable uniquement hors prod."
+                )
+                _allow_stub_warning_logged = True
+
+            model_path = resolved_model_path()
+            if not model_path.is_file() or model_path.stat().st_size <= 0:
+                msg = (
+                    f"GGUF introuvable ou vide : configuré={settings.model_path!r} "
+                    f"résolu={str(model_path)!r} cwd={os.getcwd()!r}. "
+                    "Téléchargez via DOWNLOAD-GGUF.cmd puis redémarrez."
+                )
+                _set_load_error(msg)
+                if _stub_allowed():
+                    logger.warning("%s — mode stub Zero-PII actif.", msg)
+                    _stub_mode = True
+                    return None
+                logger.error("%s — ALLOW_STUB_FALLBACK=false : SLM intégré requis.", msg)
+                _stub_mode = False
+                return None
+
+            try:
+                from llama_cpp import Llama  # type: ignore
+            except ImportError:
+                msg = (
+                    "llama-cpp-python non installé. "
+                    "pip install -r requirements-gguf-host.txt (Python 3.12) "
+                    "ou SETUP-PY312-GGUF.cmd"
+                )
+                _set_load_error(msg)
+                if _stub_allowed():
+                    logger.warning("%s — mode stub.", msg)
+                    _stub_mode = True
+                    return None
+                logger.error("%s — ALLOW_STUB_FALLBACK=false : SLM intégré requis.", msg)
+                _stub_mode = False
+                return None
+
+            n_batch = max(1, int(settings.model_n_batch or 128))
+            batch_candidates = [n_batch]
+            if n_batch != 128:
+                batch_candidates.append(128)
+
+            last_exc: Exception | None = None
+            for batch in batch_candidates:
+                try:
+                    logger.info(
+                        "Chargement GGUF: %s (n_ctx=%s n_threads=%s n_batch=%s mmap=%s)",
+                        model_path,
+                        settings.model_n_ctx,
+                        _effective_n_threads,
+                        batch,
+                        settings.model_use_mmap,
+                    )
+                    # n_threads_batch = n_threads : accélère le prefill (sinon souvent mono-thread)
+                    _llm = Llama(
+                        model_path=str(model_path),
+                        n_ctx=settings.model_n_ctx,
+                        n_threads=_effective_n_threads,
+                        n_threads_batch=_effective_n_threads,
+                        n_batch=batch,
+                        n_gpu_layers=settings.model_n_gpu_layers,
+                        use_mmap=settings.model_use_mmap,
+                        use_mlock=settings.model_use_mlock,
+                        verbose=False,
+                    )
+                    _stub_mode = False
+                    _set_load_error(None)
+                    logger.info("Modèle chargé avec succès (n_batch=%s)", batch)
+                    return _llm
+                except Exception as exc:  # noqa: BLE001
+                    last_exc = exc
+                    logger.warning(
+                        "Échec chargement GGUF (n_batch=%s): %s",
+                        batch,
+                        exc,
+                    )
+                    _llm = None
+
+            msg = f"Échec chargement GGUF ({model_path}): {last_exc}"
+            _set_load_error(msg)
+            if _stub_allowed():
+                logger.error("%s — mode stub", msg)
+                _stub_mode = True
+                return None
+            logger.error("%s — ALLOW_STUB_FALLBACK=false", msg)
+            _stub_mode = False
+            return None
+        finally:
+            _model_loading = False
 
 
 def _parse_language(prompt: str) -> str:
@@ -234,94 +462,6 @@ def _stub_generate(prompt: str) -> dict:
     text = templates.get(sector_key) or templates["DEFAULT"]
     tokens = max(1, len(text.split()))
     return {"text": text, "tokens_used": tokens, "inference_ms": 1, "stub": True}
-
-
-def get_llm():
-    """Charge le modèle GGUF à la demande. Retourne None en mode stub."""
-    global _llm, _load_attempted, _stub_mode, _effective_n_threads
-
-    global _allow_stub_warning_logged
-
-    if settings.stub_mode_force:
-        _stub_mode = True
-        return None
-
-    if _llm is not None:
-        return _llm
-
-    if _load_attempted:
-        return None
-
-    _load_attempted = True
-    _effective_n_threads = resolve_n_threads()
-
-    if settings.allow_stub_fallback and not _allow_stub_warning_logged:
-        logger.warning(
-            "ALLOW_STUB_FALLBACK=true explicitement activé — mode dégradé acceptable uniquement hors prod."
-        )
-        _allow_stub_warning_logged = True
-
-    if not model_file_exists():
-        msg = (
-            f"GGUF introuvable à {settings.model_path}. "
-            "Téléchargez via DOWNLOAD-GGUF.cmd puis redémarrez."
-        )
-        if settings.allow_stub_fallback or settings.stub_mode_force:
-            logger.warning("%s — mode stub Zero-PII actif.", msg)
-            _stub_mode = True
-            return None
-        logger.error("%s — ALLOW_STUB_FALLBACK=false : SLM intégré requis.", msg)
-        _stub_mode = True
-        return None
-
-    try:
-        from llama_cpp import Llama  # type: ignore
-    except ImportError:
-        msg = (
-            "llama-cpp-python non installé. "
-            "Build Docker AI_BUILD_TARGET=gguf ou : pip install llama-cpp-python"
-        )
-        if settings.allow_stub_fallback or settings.stub_mode_force:
-            logger.warning("%s — mode stub.", msg)
-            _stub_mode = True
-            return None
-        logger.error("%s — ALLOW_STUB_FALLBACK=false : SLM intégré requis.", msg)
-        _stub_mode = True
-        return None
-
-    try:
-        logger.info(
-            "Chargement GGUF: %s (n_ctx=%s n_threads=%s n_batch=%s mmap=%s)",
-            settings.model_path,
-            settings.model_n_ctx,
-            _effective_n_threads,
-            settings.model_n_batch,
-            settings.model_use_mmap,
-        )
-        _llm = Llama(
-            model_path=settings.model_path,
-            n_ctx=settings.model_n_ctx,
-            n_threads=_effective_n_threads,
-            n_batch=settings.model_n_batch,
-            n_gpu_layers=settings.model_n_gpu_layers,
-            use_mmap=settings.model_use_mmap,
-            use_mlock=settings.model_use_mlock,
-            verbose=False,
-        )
-        _stub_mode = False
-        logger.info("Modèle chargé avec succès")
-        return _llm
-    except Exception as exc:  # noqa: BLE001
-        if settings.allow_stub_fallback or settings.stub_mode_force:
-            logger.error("Échec chargement GGUF: %s — mode stub", exc)
-            _stub_mode = True
-            return None
-        logger.error(
-            "Échec chargement GGUF: %s — ALLOW_STUB_FALLBACK=false",
-            exc,
-        )
-        _stub_mode = True
-        return None
 
 
 # Registre linguistique par tranche d'âge (bucket Zero-PII) et civilité par sexe.
@@ -383,14 +523,16 @@ def _ensure_chatml(prompt: str) -> str:
         or "Contexte ethno" in prompt
         or "Profil (Zero-PII)" in prompt
         or "Score d'incitation" in prompt
+        # Mode rapide backend (prompt compact)
+        or "SMS fidélité Zero-PII" in prompt
+        or "Score:" in prompt
     )
     if already_enriched:
+        # Wrap minimal — le prompt backend contient déjà consignes / few-shots / profil.
+        # Éviter un second system long (prefill CPU ×2).
         return (
             "<|im_start|>system\n"
-            "Tu es un assistant de fidélité Zero-PII. "
-            "Réponds UNIQUEMENT par le template SMS demandé (max 160 chars). "
-            "Placeholders littéraux [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR]. "
-            f"Langue: {lang}<|im_end|>\n"
+            f"SMS Zero-PII, une ligne, placeholders littéraux. Langue: {lang}<|im_end|>\n"
             f"<|im_start|>user\n{prompt}<|im_end|>\n"
             "<|im_start|>assistant\n"
         )
@@ -404,11 +546,8 @@ def _ensure_chatml(prompt: str) -> str:
 def generate(prompt: str, max_tokens: int = 48, temperature: float = 0.15) -> dict:
     llm = get_llm()
     if llm is None:
-        if not (settings.stub_mode_force or settings.allow_stub_fallback):
-            raise RuntimeError(
-                "SLM GGUF requis (stub désactivé). "
-                "Vérifiez MODEL_PATH, AI_BUILD_TARGET=gguf et DOWNLOAD-GGUF.cmd."
-            )
+        if not _stub_allowed():
+            raise RuntimeError(_generation_unavailable_message())
         result = _stub_generate(prompt)
         return {
             "text": result["text"],
@@ -417,14 +556,33 @@ def generate(prompt: str, max_tokens: int = 48, temperature: float = 0.15) -> di
         }
 
     chatml_prompt = _ensure_chatml(prompt)
+    max_chars = settings.generate_max_prompt_chars
+    if len(chatml_prompt) > max_chars:
+        logger.warning(
+            "Prompt tronqué %s→%s chars (prefill CPU)",
+            len(chatml_prompt),
+            max_chars,
+        )
+        chatml_prompt = chatml_prompt[:max_chars]
+    # Stop early : SMS = une ligne ; coupe le decode inutile sur CPU
+    stop = ["</s>", "[INST]", "<|im_end|>", "<|endoftext|>", "\n"]
+
+    # llama-cpp n'est pas thread-safe — une seule génération à la fois.
+    # On rend le verrou bloquant pour créer une file d'attente (queueing).
+    _infer_lock.acquire(blocking=True)
+    _mark_infer_busy()
     t0 = time.monotonic_ns()
-    output = llm(
-        chatml_prompt,
-        max_tokens=max_tokens,
-        temperature=temperature,
-        stop=["</s>", "[INST]", "<|im_end|>", "<|endoftext|>"],
-        echo=False,
-    )
+    try:
+        output = llm(
+            chatml_prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            stop=stop,
+            echo=False,
+        )
+    finally:
+        _clear_infer_busy()
+        _infer_lock.release()
     elapsed_ms = int((time.monotonic_ns() - t0) // 1_000_000)
     text = output["choices"][0]["text"].strip()
     tokens_used = int(output.get("usage", {}).get("completion_tokens", len(text.split())))
@@ -436,33 +594,54 @@ def generate_stream(
 ) -> tuple[object | None, dict]:
     """
     Retourne un itérateur de tokens llama-cpp si disponible.
+    Partage ``_infer_lock`` avec ``generate`` (llama-cpp non thread-safe).
     Fallback: (None, {}) et l'appelant peut streamer en best-effort.
+    Lève RuntimeError si le verrou est déjà pris (503 côté router).
     """
     llm = get_llm()
     if llm is None:
         return None, {}
+    _infer_lock.acquire(blocking=True)
+    _mark_infer_busy()
     try:
+        chatml_prompt = _ensure_chatml(prompt)
+        max_chars = settings.generate_max_prompt_chars
+        if len(chatml_prompt) > max_chars:
+            chatml_prompt = chatml_prompt[:max_chars]
         stream_iter = llm(
-            _ensure_chatml(prompt),
+            chatml_prompt,
             max_tokens=max_tokens,
             temperature=temperature,
-            stop=["</s>", "[INST]", "<|im_end|>", "<|endoftext|>"],
+            stop=["</s>", "[INST]", "<|im_end|>", "<|endoftext|>", "\n"],
             echo=False,
             stream=True,
         )
-        return stream_iter, {"stub": False}
     except TypeError:
+        _clear_infer_busy()
+        _infer_lock.release()
         logger.debug("llama-cpp stream=True non supporté — fallback partial stream")
         return None, {}
     except Exception as exc:  # noqa: BLE001
+        _clear_infer_busy()
+        _infer_lock.release()
         logger.warning("Token streaming indisponible (%s) — fallback partial stream", exc)
         return None, {}
+
+    def _locked_stream():
+        try:
+            yield from stream_iter
+        finally:
+            _clear_infer_busy()
+            _infer_lock.release()
+
+    return _locked_stream(), {"stub": False}
 
 
 def reset_runtime_state_for_tests() -> None:
     """Reset état global pour tests d'intégration GGUF optionnels."""
     global _llm, _load_attempted, _stub_mode, _effective_n_threads
     global _warmup_inference_ms, _warmup_done, _allow_stub_warning_logged
+    global _load_error, _model_loading, _last_load_attempt_monotonic
     _llm = None
     _load_attempted = False
     _stub_mode = True
@@ -470,6 +649,9 @@ def reset_runtime_state_for_tests() -> None:
     _warmup_inference_ms = None
     _warmup_done = False
     _allow_stub_warning_logged = False
+    _load_error = None
+    _model_loading = False
+    _last_load_attempt_monotonic = 0.0
 
 
 def _parse_profile_tags(profile: str) -> dict[str, str]:
@@ -492,6 +674,9 @@ def _parse_profile_tags(profile: str) -> dict[str, str]:
     m_opts = re.search(r"options_recommandees\s*=\s*\[([^\]]+)\]", profile, re.IGNORECASE)
     if m_opts:
         tags["options"] = m_opts.group(1).strip()
+    m_dep = re.search(r"departement\s*=\s*([^\s,]+)", profile, re.IGNORECASE)
+    if m_dep:
+        tags["departement"] = m_dep.group(1).upper()
     return tags
 
 
@@ -519,17 +704,18 @@ def build_chat_prompt(
     pers = persona or tags.get("persona")
     life = tags.get("segment")
     rew = tags.get("reward")
+    dep = tags.get("departement")
     # Multi-events éventuels dans le profil / event_type (PAYDAY+TONTINE)
     ev = event_type
 
     system_parts = [
         "Tu es un assistant de fidélité Zero-PII. "
-        "Génère UNIQUEMENT un template SMS court (max 160 chars). "
+        "Génère UNIQUEMENT un template SMS attrayant et créatif. "
         "Utilise littéralement [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR] "
         "sans les remplacer. N'invente aucune donnée personnelle. "
         "Jamais de vulgarité, sexualité, drogue ou insultes.",
         f"Langue: {lang}",
-        f"Style: {dynamic_style_guideline(lang, age_bucket=age, persona=pers, event_type=ev, lifecycle=life, reward=rew)}",
+        f"Style: {dynamic_style_guideline(lang, age_bucket=age, persona=pers, event_type=ev, lifecycle=life, reward=rew, departement=dep)}",
     ]
     few_block = fewshot_svc.format_block(
         sector,
@@ -594,12 +780,18 @@ def warmup() -> dict:
         _warmup_inference_ms = None
         return warmup_status()
 
-    prompt = build_chat_prompt(
-        [{"role": "user", "content": "SMS retail Zero-PII court"}],
-        language_code="fr",
+    # Warm-up lean (sans few-shots) — sinon prefill seul peut prendre des dizaines de min sur CPU
+    prompt = (
+        "<|im_start|>system\n"
+        "SMS Zero-PII court.<|im_end|>\n"
+        "<|im_start|>user\n"
+        "Langue: fr\nSecteur: RETAIL\n"
+        "Génère 1 ligne avec [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR].\n"
+        "<|im_end|>\n"
+        "<|im_start|>assistant\n"
     )
     try:
-        result = generate(prompt, max_tokens=16, temperature=0.0)
+        result = generate(prompt, max_tokens=12, temperature=0.0)
         _warmup_inference_ms = int(result.get("inference_ms") or 0)
         logger.info("Warm-up GGUF terminé en %sms", _warmup_inference_ms)
     except Exception as exc:  # noqa: BLE001
@@ -612,11 +804,16 @@ def warmup() -> dict:
 def warmup_status() -> dict:
     exists = model_file_exists()
     return {
-        "model_path": settings.model_path,
+        "model_path": str(resolved_model_path()) if exists else settings.model_path,
         "model_file_exists": exists,
         "stub_mode": is_stub_mode(),
         "model_loaded": is_model_loaded(),
+        "model_loading": is_model_loading(),
+        "generation_ready": is_generation_ready(),
+        "load_error": load_error(),
         "n_threads": effective_n_threads(),
         "warmup_inference_ms": warmup_inference_ms(),
+        "inference_busy": is_inference_busy(),
+        "busy_ms": inference_busy_ms(),
         "cwd": os.getcwd(),
     }

@@ -53,7 +53,7 @@ Sans preuve runtime utilisateur, rester sur **~45–50 %**.
 - [x] Health : `n_threads`, `warmup_inference_ms`
 - [x] `.env.example` aligné **7B** ; racine `AI_BUILD_TARGET=gguf`
 - [x] Training : dataset JSONL + `train_lora.py` + `export_gguf.md`
-- [ ] Fichier `.gguf` local présent + health `stub_mode:false` **prouvé**
+- [x] Fichier `.gguf` local présent + health `stub_mode:false` **prouvé** (warm-up mesuré ~1550s / 25.8 min)
 - [ ] `pytest -q` vert **prouvé**
 
 ## Membre A
@@ -76,8 +76,8 @@ Sans preuve runtime utilisateur, rester sur **~45–50 %**.
 
 1. **`SUITE.cmd`** — build + GGUF + Qdrant + health + commit (tout-en-un)
 2. Ou étape par étape : `DEMO-REAL.cmd` puis `COMMIT.cmd`
-3. `curl -s http://localhost:8000/health` → `stub_mode:false`, `qdrant_connected:true`
-4. UI http://localhost:5173 — login **`demo` / `demo`** — parcours 8 modules ([demo-runbook](demo-runbook.md))
+3. `curl -s http://127.0.0.1:8000/health` → `stub_mode:false`, `qdrant_connected:true`
+4. UI **http://127.0.0.1:5173** — login **`demo` / `demo`** — parcours 8 modules ([demo-runbook](demo-runbook.md))
 5. Smoke 4 langues — [checklist-mesures-cpu.md](checklist-mesures-cpu.md)
 6. *(GPU)* LoRA → `MODEL_PATH=.../loyalty-lora-Q4_K_M.gguf`
 7. *(soutenance complète)* `./scripts/demo.sh soutenance`

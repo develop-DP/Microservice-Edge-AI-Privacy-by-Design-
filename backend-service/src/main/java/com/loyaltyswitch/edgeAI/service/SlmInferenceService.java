@@ -29,11 +29,11 @@ public class SlmInferenceService {
     }
 
     /**
-     * SMS Zero-PII ≈ 30–50 tokens ; 48 évite de laisser le GGUF CPU « fill »
+     * SMS Zero-PII ≈ 24–32 tokens ; 32 évite de laisser le GGUF CPU « fill »
      * jusqu'à 100 tokens après le stop naturel.
      */
     public String generate(String prompt) {
-        return generate(prompt, 48, 0.15);
+        return generate(prompt, 32, 0.15);
     }
 
     public String generate(String prompt, int maxTokens, double temperature) {

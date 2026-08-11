@@ -68,7 +68,7 @@ cp .env.example .env   # si besoin
 ./scripts/demo.sh soutenance   # + auth, gateway, observability, qdrant
 ```
 
-Puis ouvre http://localhost:5173 — **Connexion** (`demo` / `demo`) → tableau de bord.
+Puis ouvre **http://127.0.0.1:5173** (privilégier `127.0.0.1` pour éviter les déconnexions HMR WebSocket sous Windows IPv6) — **Connexion** (`demo` / `demo`) → tableau de bord.
 
 ### Build images (par défaut)
 
@@ -91,7 +91,7 @@ Prérequis hôte : **Docker Desktop**, **Git Bash** (optionnel pour les `.sh`).
 
 | URL | Service |
 |-----|---------|
-| http://localhost:5173 | Frontend |
+| http://127.0.0.1:5173 | Frontend (IPv4 recommandé pour HMR) |
 | http://localhost:8080/swagger-ui.html | Backend OpenAPI |
 | http://localhost:8000/docs | AI OpenAPI |
 | http://localhost:8088 | Gateway (profil `gateway`) |
@@ -155,7 +155,7 @@ Un besoin = une commande. La logique vit dans `scripts/*.sh` ; les `.cmd` racine
 |--------|------------------|
 | **Stack GGUF + Qdrant** | `DEMO-REAL.cmd` ou `./scripts/demo.sh real` |
 | **Sans Docker du tout** | `SETUP-LLAMA-HOST.cmd` puis `DEV-NODOCKER.cmd` (H2, pas PG/Redis) |
-| **Hybride host GGUF** | `DEV-HOST.cmd` (Docker = PG+Redis only) |
+| **Hybride host GGUF** | `DEV-HOST.cmd` (auto Python 3.12 + xgboost ; Docker = PG+Redis) |
 | **Mesures CPU réelles** | `CAPTURE-MESURES.cmd` → `docs/mesures-runtime.md` |
 | **Diag RAG (lexique vs Qdrant)** | `CHECK-RAG.cmd` |
 | **Webhook canaux démo** | `scripts\demo-channel-webhook.cmd` (+ `scripts/demo_channel_webhook.py` versionné) |
@@ -182,7 +182,7 @@ Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
 | `CHECK-RAG.cmd` | Diagnostic RAG (lexique local vs Qdrant) |
 | `DEMO-REAL.cmd` | Démo locale principale (GGUF réel) |
 | `DEMO-SOUTENANCE.cmd` | Démo complète auth + observabilité + qdrant |
-| `DEV-HOST.cmd` | Mode hybride (AI+backend+frontend host, DB/cache Docker) |
+| `DEV-HOST.cmd` | Mode hybride (appelle SETUP-PY312, AI+BE+FE host, DB Docker) |
 | `DEV-NODOCKER.cmd` | Exécution locale sans Docker (profil dev) |
 | `DIAG-BACKEND.cmd` | Diagnostic backend |
 | `DOWNLOAD-GGUF.cmd` | Téléchargement du modèle GGUF de base |
@@ -191,8 +191,8 @@ Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
 | `RUN-P1-P3.cmd` | Parcours démo P1 à P3 |
 | `RUN-UNIT-TESTS.cmd` | Lancement tests unitaires |
 | `SEED-OUTCOMES-FEEDBACK.cmd` | Seed des labels outcomes pour entraînement |
-| `SETUP-LLAMA-HOST.cmd` | Setup llama-cpp host |
-| `SETUP-PY312-GGUF.cmd` | Setup Python 3.12 + dépendances GGUF |
+| `SETUP-LLAMA-HOST.cmd` | Setup llama-cpp host (legacy ; préférer SETUP-PY312) |
+| `SETUP-PY312-GGUF.cmd` | Setup Python 3.12 + llama-cpp + xgboost (intégré à DEV-HOST) |
 | `SMOKE-PBD.cmd` | Smoke test Privacy-by-Design |
 | `STOP-HOST.cmd` | Arrêt mode hybride host |
 | `STOP.cmd` | Arrêt stack de démo |
@@ -221,6 +221,6 @@ Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
 ## Documentation
 
 - [Rôles](docs/roles.md) · [**Sprints**](docs/sprints.md) · [Checklist](docs/CHECKLIST.md)
-- [Runbook démo](docs/demo-runbook.md) · [Validate / démo](docs/validate-demo-guide.md) · [Mesures CPU](docs/checklist-mesures-cpu.md) · [Mesures runtime](docs/mesures-runtime.md)
+- [Runbook jury](docs/runbook-jury.md) · [Runbook démo](docs/demo-runbook.md) · [Validate / démo](docs/validate-demo-guide.md) · [Mesures CPU](docs/checklist-mesures-cpu.md) · [Mesures runtime](docs/mesures-runtime.md)
 - [Multicanal](docs/multichannel-sectors.md) · [RAG Qdrant](docs/rag-qdrant.md) · [Training LoRA](ai-service/training/README.md) · [Export GGUF](ai-service/training/export_gguf.md)
 - [API versioning policy](docs/api-versioning.md)

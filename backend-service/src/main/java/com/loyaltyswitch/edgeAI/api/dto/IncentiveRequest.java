@@ -65,7 +65,8 @@ public class IncentiveRequest {
     private Boolean skipRag;
 
     /**
-     * Mode rapide démo : skip RAG + few-shots réduits + max_tokens SLM plus bas.
+     * Mode rapide démo : template few-shot local (sans appel GGUF), skip RAG + options produit (~1–3 s).
+     * Qualité : {@code false} → prompt enrichi + inférence SLM GGUF (1–6 min sur CPU).
      */
     private Boolean fastMode;
 
@@ -137,4 +138,18 @@ public class IncentiveRequest {
     /** Jours depuis dernière redemption (0–365), null = inconnu. */
     @Min(0) @Max(365)
     private Integer daysSinceLastRedeem;
+
+    /** Champs de profilage progressif (Zero-PII). */
+    private AbstractMetadata abstractMetadata;
+
+    @Data
+    public static class AbstractMetadata {
+        private String preferredLanguage;
+        private String culturalArea;
+        private Channel channelPreference;
+        private Persona personaTag;
+        private RewardTypePreference rewardTypePreference;
+        @Min(1) @Max(5)
+        private Integer liquiditySelfReport; // 1 = très tendu, 5 = très à l'aise
+    }
 }

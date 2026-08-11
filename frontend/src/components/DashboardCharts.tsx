@@ -90,7 +90,9 @@ export default function DashboardCharts({
 
       <article className="dash-panel">
         <div className="dash-panel-head">
-          <h2 className="dash-panel-title">Répartition par canal</h2>
+          <h2 className="dash-panel-title">
+            {channelMeta === 'Exemple' ? 'Répartition par canal (exemple)' : 'Répartition par canal'}
+          </h2>
           <span className="dash-panel-meta">{channelMeta}</span>
         </div>
         <ResponsiveContainer width="100%" height={210}>

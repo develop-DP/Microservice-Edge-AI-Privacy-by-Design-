@@ -95,11 +95,14 @@ def _stream_with_token_support(
         sector=sector,
     )
 
-    stream_iter, _meta = inference.generate_stream(
-        prompt=prompt,
-        max_tokens=request.max_tokens,
-        temperature=request.temperature,
-    )
+    try:
+        stream_iter, _meta = inference.generate_stream(
+            prompt=prompt,
+            max_tokens=request.max_tokens,
+            temperature=request.temperature,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     if stream_iter is None:
         text, fallback_chunks, fallback_meta = _prepare_completion(request)
         yield from _sse_chunks(

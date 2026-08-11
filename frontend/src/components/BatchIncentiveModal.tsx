@@ -517,7 +517,7 @@ export default function BatchIncentiveModal({
                     <th>Cible</th>
                     <th>Points</th>
                     <th>Langue</th>
-                    <th>Région</th>
+                    <th>Aire</th>
                     <th>Canaux</th>
                     <th>Sexe</th>
                     <th>Âge</th>
@@ -591,12 +591,18 @@ export default function BatchIncentiveModal({
                         </select>
                       </td>
                       <td>
-                        <input
+                        <select
                           className="input input-xs"
-                          value={row.region ?? ''}
+                          value={row.region ?? 'CM'}
                           onChange={e => patchManual(i, 'region', e.target.value)}
                           disabled={running}
-                        />
+                          aria-label={`Aire culturelle ligne ${i + 1}`}
+                        >
+                          <option value="CM">CM</option>
+                          <option value="SN">SN</option>
+                          <option value="NG">NG</option>
+                          <option value="GQ">GQ</option>
+                        </select>
                       </td>
                       <td>
                         <input

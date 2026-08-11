@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   createChatCompletion,
   createChatCompletionStream,
-  fetchAiHealth,
   listChatModels,
+  probeAiHealth,
 } from '@/api/client'
 import { LANGUAGES, SECTORS, sectorLabel } from '@/constants/options'
 import { appendAudit } from '@/utils/auditLog'
 import { useToast } from '@/components/Toast'
+import { useNotifications } from '@/components/NotificationStore'
 import { IconDownload, IconFile, IconTrash } from '@/components/icons'
 import type {
-  AiHealthResponse,
   ChatMessage,
   ChatModelsResponse,
   LanguageCode,
@@ -72,14 +72,14 @@ export default function ChatPage() {
   const [useRag,     setUseRag]     = useState(false)
   const [guardrails, setGuardrails] = useState(true)
   const [stream,     setStream]     = useState(true)
-  const [temperature, setTemperature] = useState(0.15)
-  const [maxTokens,  setMaxTokens]  = useState(80)
+  const [temperature, setTemperature] = useState(0.4)
+  const [maxTokens,  setMaxTokens]  = useState(48)
   const [models,     setModels]     = useState<ChatModelsResponse | null>(null)
-  const [health,     setHealth]     = useState<AiHealthResponse | null>(null)
   const [loading,    setLoading]    = useState(false)
   const [error,      setError]      = useState<string | null>(null)
   const [streamingText, setStreamingText] = useState<string | null>(null)
   const toast = useToast()
+  const { pushNotif } = useNotifications()
 
   const [lastMeta, setLastMeta] = useState<{
     inferenceMs: number
@@ -89,35 +89,41 @@ export default function ChatPage() {
     tokens: number
     modelId: string
   } | null>(null)
-  const [healthLoading, setHealthLoading] = useState(false)
+  const [slmBusy, setSlmBusy] = useState(false)
+  const [busyMs, setBusyMs] = useState<number | null>(null)
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const historyBeforeSubmit = useRef<UiMessage[]>([])
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-  const refreshHealth = useCallback(async () => {
-    setHealthLoading(true)
-    try {
-      const h = await fetchAiHealth()
-      setHealth(h)
-    } catch {
-      setHealth(null)
-    } finally {
-      setHealthLoading(false)
-    }
-  }, [])
-
   useEffect(() => {
     listChatModels()
       .then(setModels)
       .catch(() => setModels(null))
-    void refreshHealth()
-  }, [refreshHealth])
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    const tick = () => {
+      void probeAiHealth().then(h => {
+        if (cancelled || !h) return
+        setSlmBusy(!!h.inference_busy)
+        setBusyMs(h.busy_ms ?? null)
+      })
+    }
+    tick()
+    const id = window.setInterval(tick, 8_000)
+    return () => {
+      cancelled = true
+      window.clearInterval(id)
+    }
+  }, [])
 
   const [elapsedSec, setElapsedSec] = useState(0)
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    // Remplacer 'smooth' par 'auto' évite les reflows massifs pendant le streaming
+    bottomRef.current?.scrollIntoView({ behavior: 'auto' })
   }, [history, loading, streamingText])
 
   useEffect(() => {
@@ -208,9 +214,11 @@ export default function ChatPage() {
         })
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur inconnue')
+      const msg = err instanceof Error ? err.message : 'Erreur inconnue'
+      setError(msg)
       setHistory(historyBeforeSubmit.current)
       setStreamingText(null)
+      pushNotif('error', 'Chat indisponible', msg.slice(0, 120))
     } finally {
       setLoading(false)
     }
@@ -249,7 +257,8 @@ export default function ChatPage() {
 
   function applySuggestion(prompt: string) {
     setInput(prompt)
-    requestAnimationFrame(() => textareaRef.current?.focus())
+    // Utiliser setTimeout (macrotask) au lieu de rAF évite de forcer un reflow synchrone juste après le rendu
+    setTimeout(() => textareaRef.current?.focus(), 10)
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -261,7 +270,6 @@ export default function ChatPage() {
 
   const modelInfo = models?.data?.[0]
   const lastAssistantBlocked = lastMeta?.guardrailBlocked === true
-  const ggufOk = health != null && !health.stub_mode && health.model_loaded
   const showEmpty = history.length === 0 && !loading && streamingText === null
 
   return (
@@ -271,43 +279,20 @@ export default function ChatPage() {
           <p className="page-eyebrow">Intelligence</p>
           <h1>Chat AI</h1>
           <p className="page-subtitle">
-            Poste de test du SLM embarqué — GGUF local, contexte culturel RAG et garde-fous
-            Zero-PII{stream ? ' · flux SSE' : ''}.
+            Poste de travail et de test du SLM embarqué — Contexte culturel et garde-fous Zero-PII.
           </p>
         </div>
-        <div className="dash-home-tools">
-          {health === null ? (
-            <span className="svc-chip">
-              <span className="svc-chip-dot" />
-              Service AI en attente
-            </span>
-          ) : (
-            <span className={`svc-chip ${ggufOk ? 'is-ok' : 'is-warn'}`}>
-              <span className="svc-chip-dot" />
-              {ggufOk
-                ? `GGUF · ${health.n_threads} threads`
-                : health.stub_mode
-                  ? 'Mode stub'
-                  : 'Modèle non chargé'}
-            </span>
-          )}
-          {health?.rag_backend && (
-            <span className="svc-chip is-ok">
-              <span className="svc-chip-dot" />
-              RAG {health.rag_backend}
-            </span>
-          )}
-          <button
-            type="button"
-            className="btn btn-ghost btn-xs"
-            onClick={() => void refreshHealth()}
-            disabled={healthLoading}
-            title="Actualiser la santé AI"
-          >
-            {healthLoading ? '…' : '↻'}
-          </button>
-        </div>
       </header>
+      {slmBusy && (
+        <div className="status-banner status-banner--warn" role="status">
+          <strong>Modèle occupé</strong>
+          <span>
+            Une génération est en cours
+            {busyMs != null ? ` depuis ~${Math.round(busyMs / 1000)} s` : ''}.
+            Veuillez patienter avant d'envoyer une nouvelle requête.
+          </span>
+        </div>
+      )}
 
       {lastMeta && (
         <div className="chat-status-bar" aria-label="Dernier tour">
@@ -329,7 +314,7 @@ export default function ChatPage() {
       <div className="chat-layout page-body--chat">
         <aside className="panel chat-config dash-panel">
           <div className="dash-panel-head">
-            <h2 className="dash-panel-title">Paramètres SLM</h2>
+            <h2 className="dash-panel-title">Paramètres</h2>
             <span className="dash-panel-meta">
               {history.length} msg · {sectorLabel(sector)}
             </span>
@@ -480,7 +465,7 @@ export default function ChatPage() {
                   </div>
                   <div className="metric-row">
                     <span className="metric-label">Mode</span>
-                    <span className="metric-value">{lastMeta.stubMode ? 'stub' : 'GGUF'}</span>
+                    <span className="metric-value">{lastMeta.stubMode ? 'stub' : 'local'}</span>
                   </div>
                 </div>
               </div>
@@ -577,7 +562,7 @@ export default function ChatPage() {
                     <span /><span /><span />
                   </div>
                   <span className="field-hint" style={{ fontSize: '0.8rem' }}>
-                    Inférence SLM en cours… {elapsedSec}s
+                    Génération AI en cours… ({elapsedSec}s)
                   </span>
                 </div>
               </div>
@@ -586,7 +571,11 @@ export default function ChatPage() {
             {error && (
               <div className="alert alert-error chat-error" role="alert">
                 <div className="chat-error-body">
-                  <strong>Réponse indisponible</strong>
+                  <strong>
+                    {error.toLowerCase().includes('occup') || error.toLowerCase().includes('busy')
+                      ? 'SLM occupé'
+                      : 'Réponse indisponible'}
+                  </strong>
                   <p>
                     {error.toLowerCase().includes('502') ||
                     error.toLowerCase().includes('fetch') ||
@@ -595,7 +584,9 @@ export default function ChatPage() {
                       : error}
                   </p>
                   <p className="chat-error-hint">
-                    Vérifiez le statut dans la barre du haut, puis renvoyez le message.
+                    {error.toLowerCase().includes('occup') || error.toLowerCase().includes('busy')
+                      ? 'Une seule génération GGUF à la fois. Laissez finir l’inférence en cours, puis renvoyez. Préférez Incentives « mode rapide » pour la démo fluide.'
+                      : 'Vérifiez le statut des services, puis renvoyez le message.'}
                   </p>
                 </div>
               </div>

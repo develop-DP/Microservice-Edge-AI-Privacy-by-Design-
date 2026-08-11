@@ -306,3 +306,30 @@ export function deliveryStatusClass(status: string): string {
       return 'delivery-status--muted'
   }
 }
+
+// ── Aires culturelles (PFE Ref) & Départements ───────────────────────────────
+
+export const CULTURAL_AREAS = [
+  { code: 'CM', label: 'Transversal National (CM)' },
+  { code: 'BASSIN_CONGO', label: 'Bassin du Congo / Forêt (Centre, Sud, Est)' },
+  { code: 'COTE_ATLANTE', label: 'Côte Atlantique / Sawa (Littoral, Sud-Ouest)' },
+  { code: 'GT_SUD_OUEST', label: 'Grassfields / Hauts-Plateaux (Ouest, Nord-Ouest)' },
+  { code: 'SAHEL', label: 'Soudano-Sahélien / Nord (Adamaoua, Nord, Extrême-Nord)' },
+] as const
+
+export const DEPARTMENTS = [
+  { code: 'ALL', label: 'Tous les départements' },
+  { code: 'MFOUNDI', label: 'Mfoundi (Yaoundé)' },
+  { code: 'WOURI', label: 'Wouri (Douala)' },
+  { code: 'MIFI', label: 'Mifi (Bafoussam)' },
+  { code: 'BENOUÉ', label: 'Bénoué (Garoua)' },
+  { code: 'OCEAN', label: 'Océan (Kribi)' },
+  { code: 'FAKO', label: 'Fako (Limbe / Buea)' },
+  { code: 'MEZAM', label: 'Mezam (Bamenda)' },
+  { code: 'DIAMARÉ', label: 'Diamaré (Maroua)' },
+  { code: 'SANAGA_MARITIME', label: 'Sanaga-Maritime (Edéa)' },
+  { code: 'NYONG_ET_SO_O', label: 'Nyong-et-So’o (Mbalmayo)' },
+  { code: 'HAUT_NKAM', label: 'Haut-Nkam (Bafang)' },
+  { code: 'LEKIE', label: 'Lekié (Monatélé)' },
+] as const
+

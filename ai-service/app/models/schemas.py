@@ -8,7 +8,7 @@ from app.config import settings
 class GenerateRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=settings.generate_max_prompt_chars)
     max_tokens: int = Field(default=48, ge=1, le=512)
-    temperature: float = Field(default=0.15, ge=0.0, le=2.0)
+    temperature: float = Field(default=0.4, ge=0.0, le=2.0)
 
 
 class GenerateResponse(BaseModel):
@@ -38,6 +38,14 @@ class HealthResponse(BaseModel):
     rag_backend: str
     n_threads: int = 0
     warmup_inference_ms: Optional[int] = None
+    # True seulement si POST /generate peut inférer (GGUF chargé, ou stub autorisé)
+    generation_ready: bool = False
+    # Dernière erreur de chargement GGUF (si model_loaded=false)
+    load_error: Optional[str] = None
+    model_loading: bool = False
+    # Verrou GGUF : une seule génération à la fois (generate + stream)
+    inference_busy: bool = False
+    busy_ms: Optional[int] = None
 
 
 class ChatMessage(BaseModel):
@@ -48,8 +56,9 @@ class ChatMessage(BaseModel):
 class ChatCompletionRequest(BaseModel):
     model: Optional[str] = None
     messages: list[ChatMessage] = Field(min_length=1, max_length=settings.chat_max_messages)
-    max_tokens: int = Field(default=80, ge=1, le=512)
-    temperature: float = Field(default=0.2, ge=0.0, le=2.0)
+    # Défaut bas pour CPU 7B ; mode rapide plafonne encore plus bas côté router
+    max_tokens: int = Field(default=48, ge=1, le=512)
+    temperature: float = Field(default=0.4, ge=0.0, le=2.0)
     stream: bool = False
     # Enrichissement RAG optionnel (hors contrat OpenAI strict)
     sector: Optional[str] = None
@@ -58,6 +67,8 @@ class ChatCompletionRequest(BaseModel):
     apply_guardrails: bool = True
     # Signaux utilisateur dérivés Zero-PII (étiquettes: segment, solde, récence, ...)
     user_profile: Optional[str] = None
+    # Mode rapide CPU : prompt compact, max_tokens bas (réduit la latence d'inférence)
+    fast_mode: bool = True
 
     @field_validator("sector")
     @classmethod

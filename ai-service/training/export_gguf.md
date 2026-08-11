@@ -1,7 +1,9 @@
 # Export LoRA → GGUF (EdgeIA)
 
-Après `python train_lora.py`, les adapters sont dans `adapters/loyalty-qlora/`.
+Après `python train_lora.py` **ou** le notebook Colab [`EdgeIA_QLoRA_Colab.ipynb`](EdgeIA_QLoRA_Colab.ipynb), les adapters sont dans `adapters/loyalty-qlora/` (local) ou `/content/adapters/loyalty-qlora` (Colab).
 L’inférence prod reste **llama-cpp + GGUF** (pas PyTorch dans `ai-service`).
+
+**Chemin recommandé sans GPU local :** Colab (notebook) → download `loyalty-lora-Q4_K_M.gguf` → `ai-service/models/` → `DEV-HOST.cmd` (préfère auto le LoRA).
 
 ## 1. Merger LoRA dans le modèle base (GPU / machine d’export)
 
@@ -56,12 +58,28 @@ set MODEL_PATH=/models/loyalty-lora-Q4_K_M.gguf
 set MODEL_NAME=loyalty-lora-gguf
 ```
 
-Local hors Docker :
+Local hors Docker / DEV-HOST :
+
+```bat
+REM Placez le GGUF dans ai-service\models\loyalty-lora-Q4_K_M.gguf
+REM DEV-HOST.cmd et scripts\dev-host-ai.cmd preferent automatiquement le LoRA s'il existe.
+DEV-HOST.cmd qdrant
+```
+
+Ou forcer dans `ai-service\.env` :
 
 ```bat
 set MODEL_PATH=./models/loyalty-lora-Q4_K_M.gguf
 set MODEL_NAME=loyalty-lora-gguf
 ```
+
+Inférence GPU (PC NVIDIA uniquement, pas Surface) :
+
+```bat
+set MODEL_N_GPU_LAYERS=28
+```
+
+Defaut `0` = CPU. Voir commentaires dans `ai-service\.env.example`.
 
 Puis :
 

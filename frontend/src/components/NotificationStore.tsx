@@ -6,10 +6,12 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useReducer,
   type ReactNode,
 } from 'react'
+import { onGlobalError } from '@/api/errorBus'
 
 export type NotifTone = 'info' | 'success' | 'warn' | 'error'
 
@@ -81,6 +83,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     },
     [],
   )
+
+  // S'abonner au bus d'erreurs global (erreurs 503/réseau du client API)
+  useEffect(() => {
+    return onGlobalError(event => {
+      pushNotif(event.tone as NotifTone, event.title, event.detail)
+    })
+  }, [pushNotif])
 
   const markAllRead = useCallback(() => dispatch({ type: 'MARK_ALL_READ' }), [])
   const clearAll = useCallback(() => dispatch({ type: 'CLEAR' }), [])

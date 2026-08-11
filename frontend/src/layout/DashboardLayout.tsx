@@ -256,7 +256,7 @@ export default function DashboardLayout() {
 
   // Nom affiché : usernameHint ou "Opérateur"
   const displayName = usernameHint && usernameHint !== 'demo' ? usernameHint : 'Opérateur'
-  const displayRole = authEnabled ? 'Keycloak' : DEMO_MODE ? 'Session démo' : 'Session locale'
+  const displayRole = authEnabled ? 'Administrateur' : 'Opérateur Console'
 
   // Tone badge pour notification
   const notifToneClass = (tone: string) => {

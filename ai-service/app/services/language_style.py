@@ -102,6 +102,7 @@ def dynamic_style_guideline(
     event_type: str | None = None,
     lifecycle: str | None = None,
     reward: str | None = None,
+    departement: str | None = None,
 ) -> str:
     """Génère une consigne de style affinée selon âge, persona, événements, lifecycle, reward.
 
@@ -130,6 +131,7 @@ def dynamic_style_guideline(
     ev = (event_type or "").upper()
     life = (lifecycle or "").upper()
     rew = (reward or "").upper()
+    dep = (departement or "").upper()
 
     if p == "JEUNE_URBAIN" or age == "AGE_18_25":
         tone_hints.append(
@@ -184,6 +186,15 @@ def dynamic_style_guideline(
         tone_hints.append("Verbe d'action: réduction immédiate.")
     elif rew == "POINTS":
         tone_hints.append("Verbe d'action: cumul / multiplication de points.")
+
+    if dep in ("OUEST", "MIFI", "HAUTS_PLATEAUX", "NOUN", "BAMBOUTOS", "NDÉ", "MENOUA", "BUI", "MEZAM"):
+        tone_hints.append("Inclus une subtile touche culturelle ou une expression de l'Ouest / Grassfields si pertinent (ex: évocation de solidarité, dynamisme communautaire).")
+    elif dep in ("LITTORAL", "WOURI", "SANAGA_MARITIME"):
+        tone_hints.append("Inclus une subtile touche urbaine vibrante typique de Douala/Littoral (ambiance 'sawa' ou business très direct).")
+    elif dep in ("CENTRE", "MFOUNDI"):
+        tone_hints.append("Inclus une touche institutionnelle ou d'ambiance festive typique de Yaoundé (Ongola).")
+    elif dep and dep != "NA":
+        tone_hints.append(f"Inclus un clin d'œil subtil à la culture du département : {dep}.")
 
     if not tone_hints:
         return base

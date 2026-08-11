@@ -25,6 +25,7 @@ class PropensityScoreRequest(BaseModel):
     tontine_phase: str | None = None
     days_to_next_tontine: int | None = None
     tontine_freq: str | None = None
+    departement: str | None = None
     vector: list[float] | None = None
 
     model_config = {"extra": "allow"}

@@ -13,6 +13,31 @@ Ce dossier permet d’**adapter** le modèle aux SMS fidélité multilingues, pu
 
 Sur CPU seul : génère le dataset ; **n’essaie pas** `train_lora.py` (refus explicite).
 
+## Suite complète (Surface CPU + Colab GPU)
+
+| Objectif | Où | Commande |
+|----------|-----|----------|
+| Propension SI + few-shots | PC | `RUN-SUITE-A-TRAIN.cmd` |
+| Adapter le 7B (QLoRA) | **Google Colab GPU** | Notebook [`EdgeIA_QLoRA_Colab.ipynb`](EdgeIA_QLoRA_Colab.ipynb) |
+| Pack dataset pour Colab | PC | `pack_colab_dataset.cmd` → zip à uploader |
+| Inférence GGUF (+ LoRA si présent) | PC | `DEV-HOST.cmd qdrant` |
+
+### Colab — étapes
+
+1. Sur le PC : `pack_colab_dataset.cmd` (ou `build_dataset.py` d’abord).
+2. Ouvrir [`EdgeIA_QLoRA_Colab.ipynb`](EdgeIA_QLoRA_Colab.ipynb) dans Colab → **Runtime GPU (T4)**.
+3. Uploader le zip (ou laisser le seed minimal du notebook).
+4. Exécuter les cellules train → merge → GGUF Q4_K_M → download.
+5. Copier `loyalty-lora-Q4_K_M.gguf` dans `ai-service/models/`.
+6. Relancer `DEV-HOST.cmd qdrant` : le script **préfère le LoRA** s’il est présent.
+7. Vérifier `GET /health` : `model_path` contient `loyalty-lora`, `model_loaded=true`.
+
+Détails export : [export_gguf.md](export_gguf.md).
+
+### Inférence GPU locale (optionnel, PC NVIDIA)
+
+`MODEL_N_GPU_LAYERS` dans `ai-service/.env` (défaut `0` = CPU). Sur machine CUDA + wheel `llama-cpp-python` CUDA, monter à `20`–`35`. **Sans effet d’entraînement** ; le fine-tune reste Colab / machine CUDA + `train_lora.py`.
+
 ## Propension SI hybride (logreg + XGBoost)
 
 Le **score SI(t)** combine formule ethno + modèle appris :
@@ -27,15 +52,15 @@ Recherche / conformité Zero-PII : voir [`docs/research/`](../../docs/research/)
 
 ```bat
 cd /d ai-service\training
-python generate_propensity_synth.py
-python train_propensity.py
-REM Copie auto vers backend-service/.../propensity_logreg.json
+REM Tout-en-un (synth 4000 + train logreg/XGB + fewshots) :
+RUN-SUITE-A-TRAIN.cmd
+REM Ou manuel :
+python generate_propensity_synth.py --n 4000
+python train_propensity.py --copy-backend
+python generate_fewshot_matrix.py --apply
 REM Feedback réel :
 REM   GET http://localhost:8080/api/v1/outcomes/export > outcomes.jsonl
 REM   python train_propensity.py --feedback outcomes.jsonl
-REM Few-shots manquants (matrice sector x langue x event) :
-REM   python generate_fewshot_matrix.py
-REM   python generate_fewshot_matrix.py --apply
 REM Calibration ton A/B :
 REM   GET http://localhost:8080/api/v1/outcomes/tone-stats
 ```
@@ -124,7 +149,10 @@ Puis suivre [export_gguf.md](export_gguf.md).
 | `../langues/` | Sources linguistiques (wiki, PDF, parquet) |
 | `dataset/loyalty_sms_zeropii.jsonl` | Train (versionné) |
 | `dataset/loyalty_sms_zeropii_val.jsonl` | Validation |
-| `train_lora.py` | QLoRA PEFT sur `Qwen/Qwen2.5-7B-Instruct` |
+| `train_lora.py` | QLoRA PEFT sur `Qwen/Qwen2.5-7B-Instruct` (GPU local) |
+| `EdgeIA_QLoRA_Colab.ipynb` | Même flux sur **Google Colab** (recommandé sans CUDA local) |
+| `pack_colab_dataset.cmd` | Zip JSONL train/val pour upload Colab |
+| `RUN-SUITE-A-TRAIN.cmd` | Propensity + few-shots (CPU) |
 | `export_gguf.md` | Merge + quantize + branchement `MODEL_PATH` |
 | `adapters/` | Sortie LoRA (**gitignorée**) |
 | `import_module/` | Import offline des documents fournis (RAG / langues / catalogue / clients / guardrails) → artefacts Zero-PII. Voir [import_module/README.md](import_module/README.md) et `ai-service\IMPORT-DATASETS.cmd`. |

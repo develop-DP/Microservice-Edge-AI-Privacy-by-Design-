@@ -187,20 +187,30 @@ export default function RagExplorerPage() {
     setError(null)
     setResult(null)
     setFilterTag('all')
-    const primarySec = secs[0] ?? 'RETAIL'
+    const targetSectors = secs.length > 0 ? secs : (['RETAIL'] as Sector[])
     try {
-      const resp = await queryRag({
-        query: trimmed,
-        sector: primarySec,
-        language_code: lang,
-        top_k: k,
-      })
-      setResult(resp)
-      appendAudit('rag', `RAG · ${resp.retrieved_count} chunk(s)`, {
-        sector: secs.join(','),
+      const responses = await Promise.all(
+        targetSectors.map(sec =>
+          queryRag({
+            query: trimmed,
+            sector: sec,
+            language_code: lang,
+            top_k: Math.max(1, Math.ceil(k / targetSectors.length)),
+          }).catch(() => null)
+        )
+      )
+      const valid = responses.filter((r): r is RagQueryResponse => r != null)
+      const allChunks = Array.from(new Set(valid.flatMap(r => r.context_chunks)))
+      const combinedResp: RagQueryResponse = {
+        context_chunks: allChunks,
+        retrieved_count: allChunks.length,
+      }
+      setResult(combinedResp)
+      appendAudit('rag', `RAG · ${combinedResp.retrieved_count} chunk(s)`, {
+        sectors: targetSectors.join(','),
         language: lang,
       })
-      toast(`${resp.retrieved_count} chunk(s) récupéré(s)`)
+      toast(`${combinedResp.retrieved_count} chunk(s) récupéré(s) (${targetSectors.join(', ')})`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur inconnue')
     } finally {

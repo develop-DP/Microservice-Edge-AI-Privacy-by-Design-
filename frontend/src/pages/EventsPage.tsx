@@ -16,14 +16,7 @@ import type { CulturalContextRequest, CulturalContextResponse } from '@/types/ap
 const TONES = ['EMPATHETIC', 'FESTIVE', 'NEUTRAL', 'URGENT'] as const
 const TYPES = ['PAYDAY', 'FESTIVAL', 'MARKET_DAY', 'TONTINE', 'FUNERAL'] as const
 
-// Aires culturelles (remplace "Région" champ libre)
-const CULTURAL_AREAS = [
-  { code: 'CM',    label: 'Afrique centrale francophone (CM)' },
-  { code: 'CM-EN', label: 'Afrique équatoriale (CM-EN)' },
-  { code: 'SN',    label: 'Afrique de l\'ouest francophone (SN, CI…)' },
-  { code: 'NG',    label: 'Afrique anglophone (NG, GH…)' },
-  { code: 'NA',    label: 'Nationale / Transversal' },
-]
+import { CULTURAL_AREAS, DEPARTMENTS } from '@/constants/options'
 
 type ViewMode = 'calendar' | 'list'
 
@@ -34,6 +27,8 @@ const emptyForm = (startDate?: string): CulturalContextRequest => ({
   endDate: startDate ?? new Date().toISOString().slice(0, 10),
   toneVector: 'NEUTRAL',
   region: 'CM',
+  culturalArea: 'CM',
+  department: 'ALL',
 })
 
 export default function EventsPage() {
@@ -78,6 +73,8 @@ export default function EventsPage() {
       endDate: ev.endDate,
       toneVector: ev.toneVector,
       region: ev.region,
+      culturalArea: ev.culturalArea ?? ev.region,
+      department: ev.department ?? 'ALL',
     })
     setModalOpen(true)
   }
@@ -386,21 +383,36 @@ export default function EventsPage() {
               />
             </div>
           </div>
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="ev-area">Aire culturelle</label>
-            <select
-              id="ev-area"
-              className="input"
-              value={form.region}
-              onChange={e => setForm(f => ({ ...f, region: e.target.value }))}
-            >
-              {CULTURAL_AREAS.map(a => (
-                <option key={a.code} value={a.code}>{a.label}</option>
-              ))}
-            </select>
+          <div className="field-row gap-md">
+            <div className="field flex-1">
+              <label htmlFor="ev-area">Aire culturelle</label>
+              <select
+                id="ev-area"
+                className="input"
+                value={form.region}
+                onChange={e => setForm(f => ({ ...f, region: e.target.value, culturalArea: e.target.value }))}
+              >
+                {CULTURAL_AREAS.map(a => (
+                  <option key={a.code} value={a.code}>{a.label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="field flex-1">
+              <label htmlFor="ev-dept">Département (Sous-paramètre)</label>
+              <select
+                id="ev-dept"
+                className="input"
+                value={form.department ?? 'ALL'}
+                onChange={e => setForm(f => ({ ...f, department: e.target.value }))}
+              >
+                {DEPARTMENTS.map(d => (
+                  <option key={d.code} value={d.code}>{d.label}</option>
+                ))}
+              </select>
+            </div>
           </div>
           <div className="modal-info" style={{ marginTop: '1rem' }}>
-            <strong>Zero-PII</strong> — uniquement type, ton, aire culturelle et dates. Aucune donnée personnelle.
+            <strong>Zero-PII</strong> — uniquement type, ton, aire culturelle, département et dates. Aucune donnée personnelle.
           </div>
         </form>
       </Modal>

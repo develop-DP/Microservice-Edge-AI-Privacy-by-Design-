@@ -48,7 +48,7 @@ export interface IncentiveRequest {
   channels?: Channel[]
   /** Skip POST /rag/query (prompt plus court). Défaut démo : true. */
   skipRag?: boolean
-  /** Mode rapide : skip RAG + few-shots réduits + max_tokens SLM bas. */
+  /** Mode rapide : few-shot instantané (pas d'appel GGUF) — recommandé CPU. */
   fastMode?: boolean
   // Signaux dérivés optionnels (Zero-PII) transmis au SLM pour personnaliser
   lifecycleSegment?: LifecycleSegment
@@ -188,6 +188,11 @@ export interface AiHealthResponse {
   rag_backend: string
   n_threads: number
   warmup_inference_ms?: number | null
+  generation_ready?: boolean
+  load_error?: string | null
+  model_loading?: boolean
+  inference_busy?: boolean
+  busy_ms?: number | null
 }
 
 export interface BackendHealthResponse {
@@ -241,6 +246,8 @@ export interface CulturalContextRequest {
   endDate: string
   toneVector: 'EMPATHETIC' | 'FESTIVE' | 'NEUTRAL' | 'URGENT' | string
   region: string
+  culturalArea?: string
+  department?: string
 }
 
 export interface CulturalContextResponse {
@@ -251,6 +258,8 @@ export interface CulturalContextResponse {
   endDate: string
   toneVector: string
   region: string
+  culturalArea?: string
+  department?: string
   activeToday: boolean
 }
 

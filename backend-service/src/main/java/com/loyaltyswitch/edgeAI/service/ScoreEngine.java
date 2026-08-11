@@ -124,7 +124,21 @@ public class ScoreEngine {
         double urgencyBoost = redeemUrgencyBoost(daysSinceLastRedeem, availablePoints);
         double crossBoost = crossSectorBoost(sourceSector, targetSector);
 
-        double raw = (pointsFactor * 0.4) + (calendarFactor * 0.3) + (liquidityFactor * 0.3);
+        double w_P = 0.2;
+        double w_C = 0.4;
+        double w_Lq = 0.4;
+        
+        // Logique de déclenchement : SI élevé si liquidité et calendrier favorables
+        // OU si offre de soulagement (peu de points demandés) en période de stress (Scarcity mindset)
+        double raw = (pointsFactor * w_P) + (calendarFactor * w_C) + (liquidityFactor * w_Lq);
+        
+        if (liquidityFactor < 0.5 && availablePoints < 100) {
+            // Micro-offre de soulagement en période de stress (fin de mois)
+            raw += 0.15;
+        } else if (liquidityFactor >= 0.9 && calendarFactor >= 0.9) {
+            // Post-salaire -> Offres de valeur favorisées
+            raw += 0.1;
+        }
         return Math.min(1.0, raw * linguisticBoost * demographicModifier * tontineFactor
                 * lifecycleMod * urgencyBoost * crossBoost);
     }

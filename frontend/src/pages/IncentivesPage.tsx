@@ -40,14 +40,9 @@ import {
   eventLabel,
   sectorLabel,
   sexLabel,
+  CULTURAL_AREAS,
+  DEPARTMENTS,
 } from '@/constants/options'
-
-const CULTURAL_AREAS = [
-  { code: 'CM', label: 'Afrique centrale francophone (CM)' },
-  { code: 'SN', label: 'Afrique de l’ouest francophone (SN, CI…)' },
-  { code: 'NG', label: 'Afrique anglophone (NG, GH…)' },
-  { code: 'GQ', label: 'Afrique équatoriale (CM-EN, GQ…)' },
-]
 
 import {
   DEFAULT_INCENTIVE_PRESET,
@@ -71,9 +66,13 @@ import WorkflowSteps from '@/components/WorkflowSteps'
 import BatchIncentiveModal, {
   type BatchHistorySuccess,
 } from '@/components/BatchIncentiveModal'
+import IncentiveWizardModal, {
+  type GenerationMode,
+} from '@/components/IncentiveWizardModal'
 import { usePagination } from '@/hooks/usePagination'
 import { useToast } from '@/components/Toast'
-import { IconUpload } from '@/components/icons'
+import { useNotifications } from '@/components/NotificationStore'
+import { IconSpark, IconUpload } from '@/components/icons'
 import type {
   AgeBucket,
   AvailabilityWindow,
@@ -278,7 +277,7 @@ export default function IncentivesPage() {
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [guard, setGuard] = useState<GuardrailCheckResponse | null>(null)
   const [guardLoading, setGuardLoading] = useState(false)
-  /** Étape active du wizard avancé (0=profil, 1=contexte, 2=canaux). */
+  /** Étape active du wizard avancé (0=profil, 1=contexte, 2=résultats). */
   const [genStep, setGenStep] = useState(0)
   /** Scénario sélectionné (null = presets opérateur). */
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null)
@@ -286,10 +285,13 @@ export default function IncentivesPage() {
   const [advancedOpen, setAdvancedOpen] = useState(false)
   /** Modal traitement par lot (CSV / saisie manuelle). */
   const [batchOpen, setBatchOpen] = useState(false)
+  /** Modal d’entrée : automatique / manuelle / import. */
+  const [modePickerOpen, setModePickerOpen] = useState(false)
   /** Valeur locale du slider points — évite un re-render complet à chaque tick. */
   const [pointsDraft, setPointsDraft] = useState(() => form.availablePoints)
   const loadTimerRef = useRef<number | null>(null)
   const generateBtnRef = useRef<HTMLButtonElement | null>(null)
+  const { pushNotif } = useNotifications()
 
   useEffect(() => {
     setPointsDraft(form.availablePoints)
@@ -525,7 +527,36 @@ export default function IncentivesPage() {
         setGuardLoading(false)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur inconnue')
+      const msg = err instanceof Error ? err.message : 'Erreur inconnue'
+      pushNotif(
+        'warn',
+        'Relais Mode Secours (Règles)',
+        'Le service SLM local est en pause ou a expiré. Bascule automatique sur le moteur de règles réactif.',
+      )
+
+      // Fallback local réactif (Mode secours)
+      const fallbackTemplate = `[CIVILITE], vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]. Profitez-en !`
+      const sim = simulateScore(payloadForm.availablePoints, 'NONE', payloadForm.languageCode, scoring)
+      const fallbackResp: IncentiveResponse = {
+        messageTemplate: fallbackTemplate,
+        incentiveScore: sim.score,
+        ruleScore: sim.score,
+        mlScore: 0.5,
+        blendAlpha: 0.3,
+        propensityModel: 'rule-fallback',
+        detectedTone: sim.score > 0.7 ? 'FESTIVE' : 'NEUTRAL',
+        activeEventType: null,
+        processingTimeMs: 15,
+        channelDeliveries: (payloadForm.channels ?? ['PUSH']).map(ch => ({
+          channel: ch,
+          status: 'SENT',
+          provider: 'local-simulator',
+          trackingId: `ch_fb_${Math.random().toString(36).slice(2, 10)}`,
+          detail: 'Généré localement via moteur de règles (Mode Secours)',
+        })),
+      }
+      setResult(fallbackResp)
+      toast('Mode Secours actif — message généré via règles', 'info')
     } finally {
       setLoading(false)
     }
@@ -598,6 +629,30 @@ export default function IncentivesPage() {
     toast(`Lot terminé · ${successes.length} génération(s) ajoutée(s) à l’historique`)
   }
 
+  function handleGenerationMode(mode: GenerationMode) {
+    setTab('generate')
+    if (mode === 'auto') {
+      syncFormFromDefaults(defaults)
+      setSelectedScenarioId(null)
+      setAdvancedOpen(false)
+      setGenStep(0)
+      setResult(null)
+      setGuard(null)
+      setError(null)
+      toast('Mode automatique — presets prêts', 'info')
+      window.requestAnimationFrame(() => generateBtnRef.current?.focus())
+      return
+    }
+    if (mode === 'manual') {
+      setSelectedScenarioId(null)
+      setAdvancedOpen(true)
+      setGenStep(0)
+      toast('Mode manuel — complétez le wizard', 'info')
+      return
+    }
+    setBatchOpen(true)
+  }
+
   const deliveries = result?.channelDeliveries ?? []
   const sentOk = deliveries.filter(d => d.status === 'SENT' || d.status === 'QUEUED').length
   const failed = deliveries.filter(d => d.status === 'FAILED').length
@@ -620,11 +675,24 @@ export default function IncentivesPage() {
           <p className="page-eyebrow">Opérations</p>
           <h1>Incitations</h1>
           <p className="page-subtitle">
-            Presets locaux → scénario ou 1-clic → génération Zero-PII multi-canaux —{' '}
+            Presets → génération Zero-PII multi-canaux —{' '}
             <Link to="/events" className="chat-link">contexte culturel</Link>
             {' · '}
             <Link to="/settings" className="chat-link">guardrails</Link>
           </p>
+        </div>
+        <div className="dash-home-tools">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setTab('generate')
+              setModePickerOpen(true)
+            }}
+          >
+            <IconSpark size={15} />
+            Nouvelle génération
+          </button>
         </div>
       </header>
 
@@ -718,102 +786,6 @@ export default function IncentivesPage() {
             )}
           </section>
 
-          <section className="panel dash-panel">
-            <div className="dash-panel-head">
-              <h2 className="dash-panel-title">Simulateur de profil</h2>
-              <span className="dash-panel-meta">Calcul local</span>
-            </div>
-            <p className="panel-subtitle">
-              Points, événement et langue — score SI(t) sans appeler l&apos;API.
-            </p>
-            <div className="incentive-fields">
-              <div className="field field--full">
-                <label htmlFor="sim-pts">
-                  Points disponibles&nbsp;
-                  <span className="field-value">{simPoints.toLocaleString()}</span>
-                </label>
-                <input
-                  id="sim-pts"
-                  type="range"
-                  min={0}
-                  max={2000}
-                  step={25}
-                  className="range-input"
-                  value={simPoints}
-                  onChange={e => setSimPoints(+e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="sim-ev">Événement culturel</label>
-                <select
-                  id="sim-ev"
-                  className="input"
-                  value={simEvent}
-                  onChange={e => setSimEvent(e.target.value)}
-                >
-                  <option value="NONE">Aucun</option>
-                  {Object.entries(EVENT_LABELS).map(([k, v]) => (
-                    <option key={k} value={k}>{v}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="sim-lang">Langue</label>
-                <select
-                  id="sim-lang"
-                  className="input"
-                  value={simLang}
-                  onChange={e => setSimLang(e.target.value as LanguageCode)}
-                >
-                  {LANGUAGES.map(l => (
-                    <option key={l.code} value={l.code}>{l.label}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <ScoreGauge score={sim.score} />
-            <div className="result-kpi-strip">
-              <div className="result-kpi">
-                <span>Points</span>
-                <strong>{(sim.pointsF * 100).toFixed(0)} %</strong>
-              </div>
-              <div className="result-kpi">
-                <span>Calendrier</span>
-                <strong>{(sim.calF * 100).toFixed(0)} %</strong>
-              </div>
-              <div className="result-kpi">
-                <span>Liquidité</span>
-                <strong>{(sim.liqF * 100).toFixed(0)} %</strong>
-              </div>
-              <div className="result-kpi">
-                <span>Boost</span>
-                <strong>×{sim.boost.toFixed(1)}</strong>
-              </div>
-            </div>
-            <p className="sim-note">
-              Score simulé <strong>{sim.score.toFixed(2)}</strong> — miroir du ScoreEngine.
-            </p>
-            <button type="button" className="btn btn-primary w-full" onClick={() => {
-              setForm(f => ({
-                ...f,
-                availablePoints: simPoints,
-                languageCode: simLang,
-                userUuid: generateUUID(),
-                fastMode: f.fastMode ?? true,
-                skipRag: f.fastMode !== false,
-              }))
-              setPointsDraft(simPoints)
-              setSelectedScenarioId(null)
-              setGenStep(0)
-              setAdvancedOpen(false)
-              setTab('generate')
-              toast('Profil prêt — cliquez Générer', 'info')
-              window.requestAnimationFrame(() => generateBtnRef.current?.focus())
-            }}>
-              Utiliser ce profil pour générer
-            </button>
-          </section>
-
           <section className="panel dash-panel incentive-span-full">
             <div className="dash-panel-head">
               <h2 className="dash-panel-title">Presets par secteur</h2>
@@ -834,188 +806,273 @@ export default function IncentivesPage() {
             </div>
           </section>
 
-          <section className="panel form-card dash-panel incentive-span-full">
+          <section className="panel form-card dash-panel incentive-span-full rules-ops-unified">
             <div className="dash-panel-head">
-              <h2 className="dash-panel-title">Presets opérateur</h2>
+              <h2 className="dash-panel-title">Presets &amp; simulateur</h2>
               <span className="dash-panel-meta">
                 {presetSyncing ? 'sync…' : presetSourceLabel(presetSource)}
               </span>
             </div>
             <p className="panel-subtitle">
-              Configurer une fois — utilisés par « Générer avec mes presets » dans l&apos;onglet
-              Génération. Source principale : <strong>presets serveur</strong>{' '}
-              (<code>GET/PUT /api/v1/settings/incentive-presets</code>). Le navigateur garde un{' '}
-              <em>cache local</em> hors ligne uniquement.
+              Paramètres opérateur pour « Générer avec mes presets », plus un score SI(t) local
+              sans appeler l&apos;API.
             </p>
-            {channelConfig && (
-              <div className="modal-info" role="note" style={{ marginBottom: '0.75rem' }}>
-                <strong>Canaux — {channelConfig.mode}</strong>
-                <br />
-                {channelConfig.hint}
-                {channelConfig.mode === 'local-simulator' && (
-                  <>
-                    {' '}
-                    Démo webhook : <code>scripts\demo-channel-webhook.cmd</code> puis
-                    <code> CHANNEL_WEBHOOK_URL=http://127.0.0.1:9099/webhook</code>.
-                  </>
-                )}
-              </div>
-            )}
-            <form onSubmit={e => void handleSavePresets(e)} noValidate>
+
+            <div className="rules-ops-block">
+              <p className="incentive-ops-label">Simulateur de profil</p>
               <div className="incentive-fields">
-                <div className="field">
-                  <label htmlFor="r-src">Secteur source</label>
-                  <select
-                    id="r-src"
-                    className="input"
-                    value={defaults.sourceSector}
-                    onChange={e =>
-                      setDefaults(d => ({ ...d, sourceSector: e.target.value as Sector }))
-                    }
-                  >
-                    {SECTORS.map(s => (
-                      <option key={s} value={s}>{sectorLabel(s)}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="r-tgt">Secteur cible</label>
-                  <select
-                    id="r-tgt"
-                    className="input"
-                    value={defaults.targetSector}
-                    onChange={e =>
-                      setDefaults(d => ({ ...d, targetSector: e.target.value as Sector }))
-                    }
-                  >
-                    {SECTORS.map(s => (
-                      <option key={s} value={s}>{sectorLabel(s)}</option>
-                    ))}
-                  </select>
-                </div>
                 <div className="field field--full">
-                  <label htmlFor="r-pts">
-                    Points&nbsp;
-                    <span className="field-value">{defaults.availablePoints.toLocaleString()}</span>
+                  <label htmlFor="sim-pts">
+                    Points disponibles&nbsp;
+                    <span className="field-value">{simPoints.toLocaleString()}</span>
                   </label>
                   <input
-                    id="r-pts"
+                    id="sim-pts"
                     type="range"
                     min={0}
-                    max={5000}
-                    step={50}
+                    max={2000}
+                    step={25}
                     className="range-input"
-                    value={defaults.availablePoints}
-                    onChange={e =>
-                      setDefaults(d => ({ ...d, availablePoints: +e.target.value }))
-                    }
+                    value={simPoints}
+                    onChange={e => setSimPoints(+e.target.value)}
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="r-lang">Langue</label>
+                  <label htmlFor="sim-ev">Événement culturel</label>
                   <select
-                    id="r-lang"
+                    id="sim-ev"
                     className="input"
-                    value={defaults.languageCode}
-                    onChange={e =>
-                      setDefaults(d => ({
-                        ...d,
-                        languageCode: e.target.value as LanguageCode,
-                      }))
-                    }
+                    value={simEvent}
+                    onChange={e => setSimEvent(e.target.value)}
+                  >
+                    <option value="NONE">Aucun</option>
+                    {Object.entries(EVENT_LABELS).map(([k, v]) => (
+                      <option key={k} value={k}>{v}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="sim-lang">Langue</label>
+                  <select
+                    id="sim-lang"
+                    className="input"
+                    value={simLang}
+                    onChange={e => setSimLang(e.target.value as LanguageCode)}
                   >
                     {LANGUAGES.map(l => (
                       <option key={l.code} value={l.code}>{l.label}</option>
                     ))}
                   </select>
                 </div>
-                <div className="field">
-                  <label htmlFor="r-reg">Aire culturelle</label>
-                  <select
-                    id="r-reg"
-                    className="input"
-                    value={defaults.region}
-                    onChange={e => setDefaults(d => ({ ...d, region: e.target.value }))}
-                  >
-                    {CULTURAL_AREAS.map(a => (
-                      <option key={a.code} value={a.code}>{a.label}</option>
-                    ))}
-                  </select>
+              </div>
+              <ScoreGauge score={sim.score} />
+              <p className="rules-factor-label">Facteurs SI(t)</p>
+              <div className="result-kpi-strip" aria-label="Facteurs de score">
+                <div className="result-kpi">
+                  <span>Points</span>
+                  <strong>{(sim.pointsF * 100).toFixed(0)} %</strong>
                 </div>
-                <fieldset className="field field--full channel-fieldset">
-                  <legend>Canaux par défaut</legend>
-                  <div className="channel-grid">
-                    {CHANNELS.map(ch => {
-                      const checked = defaults.channels.includes(ch)
-                      return (
-                        <label
-                          key={ch}
-                          className={`channel-check${checked ? ' channel-check--active' : ''}`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              setDefaults(d => ({
-                                ...d,
-                                channels: toggleChannel(d.channels, ch),
-                              }))
-                            }
-                          />
-                          <span className="channel-check-label">{channelLabel(ch)}</span>
-                        </label>
-                      )
-                    })}
+                <div className="result-kpi">
+                  <span>Calendrier</span>
+                  <strong>{(sim.calF * 100).toFixed(0)} %</strong>
+                </div>
+                <div className="result-kpi">
+                  <span>Liquidité</span>
+                  <strong>{(sim.liqF * 100).toFixed(0)} %</strong>
+                </div>
+                <div className="result-kpi">
+                  <span>Boost ling.</span>
+                  <strong>×{sim.boost.toFixed(1)}</strong>
+                </div>
+              </div>
+              <p className="sim-note">
+                Score simulé <strong>{sim.score.toFixed(2)}</strong> — miroir du ScoreEngine.
+              </p>
+              <button type="button" className="btn btn-primary w-full" onClick={() => {
+                setForm(f => ({
+                  ...f,
+                  availablePoints: simPoints,
+                  languageCode: simLang,
+                  userUuid: generateUUID(),
+                  fastMode: f.fastMode ?? true,
+                  skipRag: f.fastMode !== false,
+                }))
+                setPointsDraft(simPoints)
+                setSelectedScenarioId(null)
+                setGenStep(0)
+                setAdvancedOpen(false)
+                setTab('generate')
+                toast('Profil prêt — cliquez Générer', 'info')
+                window.requestAnimationFrame(() => generateBtnRef.current?.focus())
+              }}>
+                Utiliser ce profil pour générer
+              </button>
+            </div>
+
+            <div className="rules-ops-block">
+              <p className="incentive-ops-label">Presets opérateur</p>
+              {channelConfig && (
+                <p className="field-hint" style={{ marginBottom: '0.65rem' }}>
+                  Canaux : {channelConfig.mode}
+                  {channelConfig.hint ? ` — ${channelConfig.hint}` : ''}
+                </p>
+              )}
+              <form onSubmit={e => void handleSavePresets(e)} noValidate>
+                <div className="incentive-fields">
+                  <div className="field">
+                    <label htmlFor="r-src">Secteur source</label>
+                    <select
+                      id="r-src"
+                      className="input"
+                      value={defaults.sourceSector}
+                      onChange={e =>
+                        setDefaults(d => ({ ...d, sourceSector: e.target.value as Sector }))
+                      }
+                    >
+                      {SECTORS.map(s => (
+                        <option key={s} value={s}>{sectorLabel(s)}</option>
+                      ))}
+                    </select>
                   </div>
-                </fieldset>
-                <div className="field field--full">
-                  <label className="toggle">
+                  <div className="field">
+                    <label htmlFor="r-tgt">Secteur cible</label>
+                    <select
+                      id="r-tgt"
+                      className="input"
+                      value={defaults.targetSector}
+                      onChange={e =>
+                        setDefaults(d => ({ ...d, targetSector: e.target.value as Sector }))
+                      }
+                    >
+                      {SECTORS.map(s => (
+                        <option key={s} value={s}>{sectorLabel(s)}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field field--full">
+                    <label htmlFor="r-pts">
+                      Points&nbsp;
+                      <span className="field-value">{defaults.availablePoints.toLocaleString()}</span>
+                    </label>
                     <input
-                      type="checkbox"
-                      checked={!!defaults.fastMode}
-                      onChange={e => {
-                        const on = e.target.checked
+                      id="r-pts"
+                      type="range"
+                      min={0}
+                      max={5000}
+                      step={50}
+                      className="range-input"
+                      value={defaults.availablePoints}
+                      onChange={e =>
+                        setDefaults(d => ({ ...d, availablePoints: +e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="r-lang">Langue</label>
+                    <select
+                      id="r-lang"
+                      className="input"
+                      value={defaults.languageCode}
+                      onChange={e =>
                         setDefaults(d => ({
                           ...d,
-                          fastMode: on,
-                          skipRag: on ? true : d.skipRag,
+                          languageCode: e.target.value as LanguageCode,
                         }))
-                      }}
-                    />
-                    Mode rapide par défaut (recommandé CPU)
-                  </label>
+                      }
+                    >
+                      {LANGUAGES.map(l => (
+                        <option key={l.code} value={l.code}>{l.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="r-reg">Aire culturelle</label>
+                    <select
+                      id="r-reg"
+                      className="input"
+                      value={defaults.region}
+                      onChange={e => setDefaults(d => ({ ...d, region: e.target.value }))}
+                    >
+                      {CULTURAL_AREAS.map(a => (
+                        <option key={a.code} value={a.code}>{a.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <fieldset className="field field--full channel-fieldset">
+                    <legend>Canaux par défaut</legend>
+                    <div className="channel-grid">
+                      {CHANNELS.map(ch => {
+                        const checked = defaults.channels.includes(ch)
+                        return (
+                          <label
+                            key={ch}
+                            className={`channel-check${checked ? ' channel-check--active' : ''}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setDefaults(d => ({
+                                  ...d,
+                                  channels: toggleChannel(d.channels, ch),
+                                }))
+                              }
+                            />
+                            <span className="channel-check-label">{channelLabel(ch)}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </fieldset>
+                  <div className="field field--full">
+                    <label className="toggle">
+                      <input
+                        type="checkbox"
+                        checked={!!defaults.fastMode}
+                        onChange={e => {
+                          const on = e.target.checked
+                          setDefaults(d => ({
+                            ...d,
+                            fastMode: on,
+                            skipRag: on ? true : d.skipRag,
+                          }))
+                        }}
+                      />
+                      Mode rapide par défaut (recommandé CPU)
+                    </label>
+                  </div>
+                  <div className="field field--full">
+                    <label className="toggle">
+                      <input
+                        type="checkbox"
+                        checked={!!defaults.skipRag || !!defaults.fastMode}
+                        disabled={!!defaults.fastMode}
+                        onChange={e => setDefaults(d => ({ ...d, skipRag: e.target.checked }))}
+                      />
+                      Skip RAG par défaut
+                      {defaults.fastMode ? ' (inclus dans mode rapide)' : ''}
+                    </label>
+                  </div>
                 </div>
-                <div className="field field--full">
-                  <label className="toggle">
-                    <input
-                      type="checkbox"
-                      checked={!!defaults.skipRag || !!defaults.fastMode}
-                      disabled={!!defaults.fastMode}
-                      onChange={e => setDefaults(d => ({ ...d, skipRag: e.target.checked }))}
-                    />
-                    Skip RAG par défaut
-                    {defaults.fastMode ? ' (inclus dans mode rapide)' : ''}
-                  </label>
+                <div className="parcours-nav" style={{ borderTop: 'none', paddingTop: 'var(--space-2)' }}>
+                  <button type="submit" className="btn btn-primary" disabled={presetSyncing}>
+                    {saved
+                      ? 'Enregistré'
+                      : presetSyncing
+                        ? 'Enregistrement…'
+                        : 'Enregistrer les presets'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => void handleResetPresets()}
+                    disabled={presetSyncing}
+                  >
+                    Réinitialiser
+                  </button>
                 </div>
-              </div>
-              <div className="parcours-nav" style={{ borderTop: 'none', paddingTop: 'var(--space-2)' }}>
-                <button type="submit" className="btn btn-primary" disabled={presetSyncing}>
-                  {saved
-                    ? 'Enregistré'
-                    : presetSyncing
-                      ? 'Enregistrement…'
-                      : 'Enregistrer les presets serveur'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => void handleResetPresets()}
-                  disabled={presetSyncing}
-                >
-                  Réinitialiser
-                </button>
-              </div>
-            </form>
+              </form>
+            </div>
           </section>
         </div>
       )}
@@ -1025,7 +1082,13 @@ export default function IncentivesPage() {
           <section className="panel form-card dash-panel parcours-panel incentive-ops">
             <div className="dash-panel-head">
               <h2 className="dash-panel-title">Génération ops</h2>
-              <span className="dash-panel-meta">POST /api/v1/incentive</span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={() => setModePickerOpen(true)}
+              >
+                Changer de mode
+              </button>
             </div>
 
             <div className="parcours-status" aria-live="polite">
@@ -1060,8 +1123,8 @@ export default function IncentivesPage() {
                 </span>
               )}
               {form.fastMode && (
-                <span className="parcours-status-pill is-ok" title="RAG off · few-shots réduits · tokens bas">
-                  Mode rapide
+                <span className="parcours-status-pill is-ok" title="sans GGUF · templates few-shot locaux">
+                  Mode déterministe (sans GGUF)
                 </span>
               )}
               <span className="parcours-status-pill" title="Presets stockés sur cet appareil">
@@ -1188,9 +1251,9 @@ export default function IncentivesPage() {
                     if (i <= 2) setGenStep(i)
                   }}
                   steps={[
-                    { id: 'profil', label: 'Profil', hint: 'UUID · points' },
-                    { id: 'contexte', label: 'Contexte', hint: 'Secteur · langue' },
-                    { id: 'canaux', label: 'Canaux', hint: 'Diffusion' },
+                    { id: 'profil', label: 'Profil', hint: 'PbD · points' },
+                    { id: 'contexte', label: 'Contexte & Langues', hint: 'Secteur · aire' },
+                    { id: 'resultats', label: 'Résultats & Aperçu', hint: 'Canaux · SMS' },
                   ]}
                 />
 
@@ -1200,7 +1263,7 @@ export default function IncentivesPage() {
                   <>
                     <h3 className="parcours-step-title">Profil client</h3>
                     <p className="parcours-step-hint">
-                      Identifiant Zero-PII, solde points et signaux démographiques.
+                      Identifiant Zero-PII, solde points et signaux PbD.
                     </p>
                     <div className="incentive-fields">
                       <div className="field field--full">
@@ -1340,8 +1403,8 @@ export default function IncentivesPage() {
                         </>
                       )}
                     </div>
-                    <details className="parcours-more">
-                      <summary>Signaux étendus (optionnel)</summary>
+                    <details className="parcours-more" open>
+                      <summary>Signaux PbD</summary>
                       <div className="parcours-more-body">
                         <div className="incentive-fields">
                           <div className="field">
@@ -1501,9 +1564,9 @@ export default function IncentivesPage() {
 
                 {genStep === 1 && (
                   <>
-                    <h3 className="parcours-step-title">Contexte</h3>
+                    <h3 className="parcours-step-title">Contexte &amp; Langues</h3>
                     <p className="parcours-step-hint">
-                      Secteurs, langue et région pour le message culturellement adapté.
+                      Secteurs, langue et aire culturelle pour le message adapté.
                     </p>
                     <div className="incentive-fields">
                       <div className="field">
@@ -1566,16 +1629,13 @@ export default function IncentivesPage() {
 
                 {genStep === 2 && (
                   <>
-                    <h3 className="parcours-step-title">Canaux de diffusion</h3>
+                    <h3 className="parcours-step-title">Résultats &amp; aperçu SMS</h3>
                     <p className="parcours-step-hint">
-                      Sélectionnez un ou plusieurs canaux — l&apos;inférence SLM reste unique ;
-                      le dispatch multi-canaux s&apos;applique ensuite.
-                      {channelConfig
-                        ? ` Mode actuel : ${channelConfig.mode} (${channelConfig.webhookConfigured ? 'webhook' : 'simulateur local'}).`
-                        : ' Sans CHANNEL_WEBHOOK_URL → simulateur local Zero-PII.'}
+                      Canaux de diffusion et options d&apos;inférence — l&apos;aperçu SMS
+                      s&apos;affiche à droite après génération.
                     </p>
                     <fieldset className="field channel-fieldset">
-                      <legend>Diffusion</legend>
+                      <legend>Canaux (traitement)</legend>
                       <div className="channel-grid">
                         {CHANNELS.map(ch => {
                           const checked = (form.channels ?? []).includes(ch)
@@ -1613,7 +1673,7 @@ export default function IncentivesPage() {
                               })
                             }}
                           />
-                          Mode rapide (recommandé CPU) — skip RAG, few-shots réduits, tokens bas
+                          Mode rapide (CPU) — template few-shot local, sans inférence GGUF (~1–3 s)
                         </label>
                       </div>
                       <div className="field field--full">
@@ -1704,7 +1764,7 @@ export default function IncentivesPage() {
                   {form.fastMode ? ' · mode rapide' : ''}
                 </p>
                 <p className="empty-hint">
-                  Attente typique : {form.fastMode ? '10–45 s' : '20–90 s'} selon le warm-up.
+                  Attente typique : {form.fastMode ? '1–5 s (templates few-shot locaux)' : '1–6 min (GGUF CPU)'} après warm-up.
                   Un seul appel SLM — les canaux ne multiplient pas l&apos;inférence.
                 </p>
               </div>
@@ -1946,6 +2006,11 @@ export default function IncentivesPage() {
         </div>
       )}
 
+      <IncentiveWizardModal
+        open={modePickerOpen}
+        onClose={() => setModePickerOpen(false)}
+        onSelect={handleGenerationMode}
+      />
       <BatchIncentiveModal
         open={batchOpen}
         onClose={() => setBatchOpen(false)}

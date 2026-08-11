@@ -69,8 +69,17 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
   },
   server: {
+    // Bind IPv4 only — same rationale as AI uvicorn (--host 127.0.0.1): avoids
+    // localhost → ::1 vs 127.0.0.1 mismatch that breaks Vite HMR WebSocket (HTTP 400).
+    host: '127.0.0.1',
     port: 5173,
-    // 127.0.0.1 évite AggregateError ECONNREFUSED Node (localhost → ::1) quand AI n'écoute que IPv4.
+    strictPort: true,
+    ws: {
+      host: '127.0.0.1',
+      protocol: 'ws',
+      clientPort: 5173,
+    },
+    // Proxies target 127.0.0.1 so Node does not try ::1 when upstreams listen on IPv4 only.
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8080',

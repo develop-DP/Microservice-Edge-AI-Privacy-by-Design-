@@ -271,8 +271,8 @@ export default function BenchmarkPage() {
               <li>
                 Latence moyenne : <strong>{report.avgLatencyMs.toFixed(1)} ms</strong>
                 {report.avgLatencyMs < 200
-                  ? ' — conforme au Pilier A'
-                  : ' — au-dessus de la cible 200 ms (attendu en GGUF CPU)'}
+                  ? ' — conforme au Pilier A (< 200 ms en Mode Rapide / Mock)'
+                  : ' — au-dessus de 200 ms (attendu pour inférence GGUF 7B sur CPU)'}
               </li>
               <li>
                 Fuites PII : <strong>{report.piiLeakCount}</strong>

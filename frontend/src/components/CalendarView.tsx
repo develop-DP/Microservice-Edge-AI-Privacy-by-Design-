@@ -5,6 +5,7 @@
  */
 import { useMemo, useState } from 'react'
 import { IconChevronLeft, IconChevronRight, IconPlus } from '@/components/icons'
+import { CULTURAL_AREAS, DEPARTMENTS } from '@/constants/options'
 import type { CulturalContextResponse } from '@/types/api'
 
 const TONE_COLOR: Record<string, string> = {
@@ -25,7 +26,6 @@ function daysInMonth(year: number, month: number): number {
 }
 
 function firstDowOfMonth(year: number, month: number): number {
-  // 0=lundi … 6=dimanche
   const d = new Date(year, month, 1).getDay()
   return (d + 6) % 7
 }
@@ -51,11 +51,28 @@ export default function CalendarView({ events, onAddForDay, onEditEvent }: Props
   const [year,  setYear]  = useState(todayDate.getFullYear())
   const [month, setMonth] = useState(todayDate.getMonth())
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
+  const [areaFilter, setAreaFilter] = useState<string>('ALL')
+  const [deptFilter, setDeptFilter] = useState<string>('ALL')
 
   const monthLabel = new Date(year, month, 1).toLocaleString('fr-FR', {
     month: 'long',
     year: 'numeric',
   })
+
+  // Filtrer les événements par Aire Culturelle & Département
+  const filteredEvents = useMemo(() => {
+    return events.filter(ev => {
+      if (areaFilter !== 'ALL') {
+        const areaMatch = ev.culturalArea === areaFilter || ev.region.includes(areaFilter)
+        if (!areaMatch) return false
+      }
+      if (deptFilter !== 'ALL') {
+        const deptMatch = ev.department === deptFilter || (ev.region && ev.region.includes(deptFilter))
+        if (!deptMatch) return false
+      }
+      return true
+    })
+  }, [events, areaFilter, deptFilter])
 
   // Construire la grille des jours
   const cells = useMemo<DayCell[]>(() => {
@@ -63,7 +80,6 @@ export default function CalendarView({ events, onAddForDay, onEditEvent }: Props
     const firstDow = firstDowOfMonth(year, month)
     const result: DayCell[] = []
 
-    // Jours du mois précédent (remplissage)
     const prevDays = daysInMonth(year, month === 0 ? 11 : month - 1)
     for (let i = firstDow - 1; i >= 0; i--) {
       const d = prevDays - i
@@ -73,14 +89,12 @@ export default function CalendarView({ events, onAddForDay, onEditEvent }: Props
       result.push({ iso, day: d, inMonth: false, isToday: iso === today, events: [] })
     }
 
-    // Jours du mois courant
     for (let d = 1; d <= days; d++) {
       const iso = isoDate(year, month, d)
-      const dayEvents = events.filter(ev => ev.startDate <= iso && ev.endDate >= iso)
+      const dayEvents = filteredEvents.filter(ev => ev.startDate <= iso && ev.endDate >= iso)
       result.push({ iso, day: d, inMonth: true, isToday: iso === today, events: dayEvents })
     }
 
-    // Compléter jusqu'à 42 cases (6 semaines max)
     const nextMonth = month === 11 ? 0 : month + 1
     const nextYear  = month === 11 ? year + 1 : year
     let d = 1
@@ -89,11 +103,11 @@ export default function CalendarView({ events, onAddForDay, onEditEvent }: Props
       result.push({ iso, day: d++, inMonth: false, isToday: iso === today, events: [] })
     }
     return result
-  }, [year, month, events, today])
+  }, [year, month, filteredEvents, today])
 
   const selectedEvents = useMemo(
-    () => (selectedDay ? events.filter(ev => ev.startDate <= selectedDay && ev.endDate >= selectedDay) : []),
-    [selectedDay, events],
+    () => (selectedDay ? filteredEvents.filter(ev => ev.startDate <= selectedDay && ev.endDate >= selectedDay) : []),
+    [selectedDay, filteredEvents],
   )
 
   function prevMonth() {
@@ -110,22 +124,54 @@ export default function CalendarView({ events, onAddForDay, onEditEvent }: Props
 
   return (
     <div className="cal-wrap">
-      {/* Navigation mois */}
-      <div className="cal-nav">
-        <button type="button" className="btn btn-ghost btn-xs" onClick={prevMonth} aria-label="Mois précédent">
-          <IconChevronLeft size={16} />
-        </button>
-        <span className="cal-nav-label">{monthLabel}</span>
-        <button type="button" className="btn btn-ghost btn-xs" onClick={nextMonth} aria-label="Mois suivant">
-          <IconChevronRight size={16} />
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-xs cal-nav-today"
-          onClick={() => { setYear(todayDate.getFullYear()); setMonth(todayDate.getMonth()); setSelectedDay(today) }}
-        >
-          Aujourd'hui
-        </button>
+      {/* Navigation mois et Filtres Aire Culturelle / Département */}
+      <div className="cal-nav" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={prevMonth} aria-label="Mois précédent">
+            <IconChevronLeft size={16} />
+          </button>
+          <span className="cal-nav-label">{monthLabel}</span>
+          <button type="button" className="btn btn-ghost btn-xs" onClick={nextMonth} aria-label="Mois suivant">
+            <IconChevronRight size={16} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs cal-nav-today"
+            onClick={() => { setYear(todayDate.getFullYear()); setMonth(todayDate.getMonth()); setSelectedDay(today) }}
+          >
+            Aujourd'hui
+          </button>
+        </div>
+
+        {/* Filtres culturels */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: 'auto' }}>
+          <select
+            className="form-select select-xs"
+            value={areaFilter}
+            onChange={e => setAreaFilter(e.target.value)}
+            title="Filtre Aire Culturelle"
+            aria-label="Filtre Aire Culturelle"
+            style={{ fontSize: '0.8rem', padding: '0.2rem 0.5rem' }}
+          >
+            <option value="ALL">Toutes les aires culturelles</option>
+            {CULTURAL_AREAS.map(a => (
+              <option key={a.code} value={a.code}>{a.label}</option>
+            ))}
+          </select>
+
+          <select
+            className="form-select select-xs"
+            value={deptFilter}
+            onChange={e => setDeptFilter(e.target.value)}
+            title="Filtre Département"
+            aria-label="Filtre Département"
+            style={{ fontSize: '0.8rem', padding: '0.2rem 0.5rem' }}
+          >
+            {DEPARTMENTS.map(d => (
+              <option key={d.code} value={d.code}>{d.label}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* Grille */}

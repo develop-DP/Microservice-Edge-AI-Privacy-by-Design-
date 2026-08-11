@@ -1,5 +1,6 @@
 import { authHeaders } from '@/auth/auth'
 import { applySseDataLine, parseSseChatStream, type SseParseState } from '@/api/sse'
+import { emitGlobalError } from '@/api/errorBus'
 import type {
   IncentiveRequest,
   IncentiveResponse,
@@ -58,10 +59,18 @@ export function formatApiError(status: number, body: string): string {
     return (
       `Passerelle (${status}) — AI :8000 injoignable (Vite proxy). ` +
       `Vérifiez curl http://127.0.0.1:8000/health puis relancez scripts\\dev-host-ai.cmd ` +
-      `(ou STOP-HOST.cmd puis DEV-NODOCKER.cmd). Warm-up GGUF CPU peut prendre 10–15 min.`
+      `(ou STOP-HOST.cmd puis DEV-NODOCKER.cmd). Warm-up GGUF CPU peut prendre 30–45 min.`
     )
   }
   if (status === 503) {
+    const lower = (detail || '').toLowerCase()
+    if (lower.includes('occup') || lower.includes('busy') || lower.includes('déjà en cours')) {
+      return (
+        'SLM occupé — une génération GGUF est déjà en cours. ' +
+        'Attendez la fin (souvent plusieurs minutes sur CPU) avant de renvoyer. ' +
+        'Une seule requête GGUF à la fois.'
+      )
+    }
     return `Service indisponible — ${detail || 'réessayez dans un instant'}`
   }
   if (status >= 500) {
@@ -76,9 +85,36 @@ export function formatApiError(status: number, body: string): string {
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText)
-    throw new Error(formatApiError(res.status, text || res.statusText))
+    const msg = formatApiError(res.status, text || res.statusText)
+    // Pousser les erreurs critiques vers la cloche de notifications
+    if (res.status === 503 || res.status >= 500) {
+      emitGlobalError({
+        tone: 'error',
+        title: `Erreur ${res.status}`,
+        detail: msg,
+      })
+    }
+    throw new Error(msg)
   }
   return res.json() as Promise<T>
+}
+
+/**
+ * Wrapper fetch qui intercepte les erreurs réseau (WinError 10054,
+ * ERR_CONNECTION_REFUSED, etc.) et les signale via le bus de notifications.
+ */
+async function safeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erreur réseau inconnue'
+    emitGlobalError({
+      tone: 'error',
+      title: 'Connexion impossible',
+      detail: `Le serveur ne répond pas. ${message}`,
+    })
+    throw err
+  }
 }
 
 function jsonHeaders(): HeadersInit {
@@ -94,7 +130,7 @@ export async function generateIncentive(
   payload: IncentiveRequest,
   opts?: { signal?: AbortSignal },
 ): Promise<IncentiveResponse> {
-  const res = await fetch(`${API_BASE}/incentive`, {
+  const res = await safeFetch(`${API_BASE}/incentive`, {
     method: 'POST',
     headers: jsonHeaders(),
     body: JSON.stringify(payload),
@@ -108,7 +144,7 @@ export async function runBenchmark(
   concurrency: number,
 ): Promise<BenchmarkReport> {
   const params = new URLSearchParams({ n: String(n), concurrency: String(concurrency) })
-  const res = await fetch(`${API_BASE}/benchmark?${params}`, {
+  const res = await safeFetch(`${API_BASE}/benchmark?${params}`, {
     method: 'POST',
     headers: authHeaders(),
   })
@@ -219,7 +255,7 @@ export async function fetchGuardrailConfig(): Promise<GuardrailConfigResponse> {
 }
 
 export async function checkGuardrail(text: string): Promise<GuardrailCheckResponse> {
-  const res = await fetch(`${API_BASE}/guardrails/check`, {
+  const res = await safeFetch(`${API_BASE}/guardrails/check`, {
     method: 'POST',
     headers: jsonHeaders(),
     body: JSON.stringify({ text }),
@@ -235,7 +271,7 @@ export async function fetchAiHealth(): Promise<AiHealthResponse> {
   if (data.status === 'unreachable') {
     throw new Error(
       'Passerelle — AI :8000 injoignable. Relancez scripts\\dev-host-ai.cmd ' +
-        '(warm-up GGUF CPU peut prendre 10–15 min).',
+        '(warm-up GGUF CPU peut prendre 30–45 min).',
     )
   }
   return data
@@ -255,7 +291,7 @@ export async function probeAiHealth(): Promise<AiHealthResponse | null> {
 }
 
 export async function queryRag(payload: RagQueryRequest): Promise<RagQueryResponse> {
-  const res = await fetch('/rag/query', {
+  const res = await safeFetch('/rag/query', {
     method: 'POST',
     headers: jsonHeaders(),
     body: JSON.stringify(payload),
@@ -271,7 +307,7 @@ export async function listChatModels(): Promise<ChatModelsResponse> {
 export async function createChatCompletion(
   payload: ChatCompletionRequest,
 ): Promise<ChatCompletionResponse> {
-  const res = await fetch(`${AI_BASE}/chat/completions`, {
+  const res = await safeFetch(`${AI_BASE}/chat/completions`, {
     method: 'POST',
     headers: jsonHeaders(),
     body: JSON.stringify({ ...payload, stream: false }),
@@ -286,7 +322,7 @@ export async function createChatCompletionStream(
   payload: ChatCompletionRequest,
   onDelta: (accumulated: string) => void,
 ): Promise<{ content: string; meta: ChatStreamMeta | null }> {
-  const res = await fetch(`${AI_BASE}/chat/completions`, {
+  const res = await safeFetch(`${AI_BASE}/chat/completions`, {
     method: 'POST',
     headers: jsonHeaders(),
     body: JSON.stringify({ ...payload, stream: true }),

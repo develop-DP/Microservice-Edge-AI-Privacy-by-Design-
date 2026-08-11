@@ -13,7 +13,7 @@ export type IncentiveDefaults = {
   channels: Channel[]
   sex: Sex
   ageBucket: AgeBucket
-  /** Mode rapide (skip RAG, few-shots réduits, tokens bas). */
+  /** Mode rapide : few-shot instantané (skip GGUF/RAG) — démo CPU. */
   fastMode: boolean
   /** Skip enrichissement RAG (forcé si fastMode). */
   skipRag: boolean
