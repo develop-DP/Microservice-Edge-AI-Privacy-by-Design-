@@ -29,7 +29,7 @@ Infra / docs / Compose : responsabilité partagée.
 | `docs/` | Guides, checklist, livrables académiques | Partagé |
 | `docker-compose.yml` | Stack + profils | Partagé |
 
-> **Jury :** `./scripts/demo.sh real` (Docker) ou `./scripts/demo-host-nodocker.sh` (sans Docker) puis ouvrir `frontend/` sur http://127.0.0.1:5173.
+> **Jury :** `DEV-HOST.cmd` / `./scripts/demo-host.sh` (hybride Docker DB + AI/BE/FE hôte) puis UI `http://127.0.0.1:5173`.
 
 ## Démarrage
 
@@ -38,23 +38,26 @@ Infra / docs / Compose : responsabilité partagée.
 Copier `.env.example` vers `.env` puis ajuster les secrets avant tout usage hors local.
 En production-like, **ne pas** laisser `CORS_ORIGINS=*`, et forcer `SPRING_PROFILES_ACTIVE=prod` + `VITE_AUTH_ENABLED=true`.
 
-**Windows (cmd.exe)** — double-clic sur les `.cmd` machine-local s’ils existent, sinon Git Bash :
+**Windows (cmd.exe) — recommandé : DEV-HOST (hybride) :**
 
 ```bat
-REM équivalent portable (recommandé) :
-bash scripts\download-gguf.sh
-bash scripts\demo.sh real
+DEV-HOST.cmd
+REM + RAG vectoriel :
+DEV-HOST.cmd qdrant
+REM arret :
+STOP-HOST.cmd
 ```
 
-**Sans Docker (hôte, stub AI + H2) :**
+Postgres/Redis en Docker ; AI + Backend + Frontend sur l’hôte.  
+Équivalent Bash : `./scripts/demo-host.sh` · `qdrant` · `stop`.
+
+**Sans Docker (H2 stub) :**
 
 ```bash
-./scripts/demo-host-nodocker.sh
+./scripts/demo-host.sh nodocker
 ```
 
-**Hybride Docker DB + GGUF hôte** : scripts `.cmd` locaux (`DEV-HOST.cmd`) si présents sur la machine de démo ; sinon Postgres/Redis via `docker compose up -d postgres redis` + AI/BE/FE sur l’hôte (voir `ai-service/SETUP-PY312.md`).
-
-**Git Bash / WSL / Linux** :
+**Git Bash / WSL / Linux — stack 100 % Docker :**
 
 ```bash
 cp .env.example .env   # si besoin
@@ -138,8 +141,9 @@ Source de vérité portable : **`scripts/*.sh`**. Les `.cmd` Windows (double-cli
 
 | Besoin | Commande |
 |--------|----------|
-| **Stack Docker** | `./scripts/demo.sh` · `real` · `soutenance` |
-| **Sans Docker (AI stub + BE H2)** | `./scripts/demo-host-nodocker.sh` |
+| **DEV-HOST (recommandé)** | `DEV-HOST.cmd` / `./scripts/demo-host.sh` · `qdrant` · `stop` |
+| **Stack Docker complète** | `./scripts/demo.sh` · `real` · `soutenance` |
+| **Sans Docker (H2)** | `./scripts/demo-host.sh nodocker` |
 | **Smoke ethno + PbD** | `./scripts/demo-smoke.sh` |
 | **Tests** | `./scripts/validate.sh` (`SKIP_DOCKER=1` unitaires) |
 | **Python 3.12** | [`ai-service/SETUP-PY312.md`](ai-service/SETUP-PY312.md) |

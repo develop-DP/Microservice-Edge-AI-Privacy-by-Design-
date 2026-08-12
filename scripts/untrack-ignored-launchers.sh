@@ -14,8 +14,8 @@ fi
 REMOVED=0
 KEPT=0
 for f in "${TRACKED[@]}"; do
-  # Toujours garder le Maven Wrapper
-  if [[ "$f" == "backend-service/mvnw.cmd" ]]; then
+  # Toujours garder le Maven Wrapper + DEV-HOST versionnés
+  if [[ "$f" == "backend-service/mvnw.cmd" || "$f" == "DEV-HOST.cmd" || "$f" == "STOP-HOST.cmd" ]]; then
     echo "KEEP  $f"
     KEPT=$((KEPT + 1))
     continue

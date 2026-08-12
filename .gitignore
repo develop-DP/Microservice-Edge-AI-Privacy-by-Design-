@@ -84,10 +84,10 @@ docs/*
 !docs/runbook-jury.md
 
 # ── Lanceurs Windows + helpers git (machine-local) ──────────
-# Les .cmd racine / helpers restent utiles en local (double-clic) mais ne
-# polluent plus git. Canonical versionné : README + scripts/*.sh.
-# Après ajout de règles : ./scripts/untrack-ignored-launchers.sh
+# La plupart des .cmd restent machine-local. Exceptions versionnées = DEV-HOST.
 /*.cmd
+!/DEV-HOST.cmd
+!/STOP-HOST.cmd
 /scripts/dev-*.cmd
 /scripts/VERIFY-*.cmd
 /scripts/demo-channel-webhook.cmd
