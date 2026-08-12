@@ -62,6 +62,8 @@ class ChatCompletionRequest(BaseModel):
     # Défaut bas pour CPU 7B ; mode rapide plafonne encore plus bas côté router
     max_tokens: int = Field(default=48, ge=1, le=512)
     temperature: float = Field(default=0.4, ge=0.0, le=2.0)
+    # Nucleus sampling — rendu effectif côté llama-cpp (sinon température seule peu visible)
+    top_p: float = Field(default=0.9, ge=0.05, le=1.0)
     stream: bool = False
     # Enrichissement RAG optionnel (hors contrat OpenAI strict)
     sector: Optional[str] = None
@@ -72,6 +74,9 @@ class ChatCompletionRequest(BaseModel):
     user_profile: Optional[str] = None
     # Mode rapide CPU : prompt compact, max_tokens bas (réduit la latence d'inférence)
     fast_mode: bool = True
+    # sms = 1 ligne Zero-PII ; conseil = réponse ouverte (ton, culture, exemples) ;
+    # auto = détection depuis le dernier message user
+    response_mode: Literal["auto", "sms", "conseil"] = "auto"
 
     @field_validator("sector")
     @classmethod

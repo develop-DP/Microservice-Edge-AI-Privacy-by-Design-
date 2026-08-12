@@ -100,6 +100,35 @@ def test_template_missing_one_variable_gets_fallback():
     assert blocked
 
 
+def test_conseil_without_placeholders_passes():
+    t = (
+        "Pendant un deuil, restez sobre et bref, sans urgence commerciale. "
+        "Évitez les points d'exclamation et les offres festives."
+    )
+    result, blocked = validate(t, response_mode="conseil")
+    assert result == t
+    assert not blocked
+
+
+def test_conseil_unknown_bracket_sanitized_keeps_advice():
+    t = (
+        "Restez sobre et respectueux. "
+        "Exemple : [CIVILITE], pensées pour un proche — [NOM_PERSONNE]."
+    )
+    result, blocked = validate(t, response_mode="conseil")
+    assert not blocked
+    assert "Restez sobre" in result
+    assert "[NOM_PERSONNE]" not in result
+    assert "[SOLDE_POINTS]" in result and "[NOM_SECTEUR]" in result
+
+
+def test_conseil_en_cameroun_not_false_positive():
+    t = "En Cameroun, privilégiez un ton solennel et court pendant le deuil."
+    result, blocked = validate(t, response_mode="conseil")
+    assert result == t
+    assert not blocked
+
+
 def test_camfranglais_guideline_mentions_markers():
     g = guideline_for("camfranglais")
     assert "go" in g

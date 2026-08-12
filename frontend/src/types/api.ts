@@ -173,11 +173,14 @@ export interface ChatCompletionRequest {
   messages: ChatMessage[]
   max_tokens?: number
   temperature?: number
+  top_p?: number
   stream?: boolean
   sector?: Sector
   language_code?: LanguageCode
   use_rag?: boolean
   apply_guardrails?: boolean
+  /** auto = détection ; sms = 1 ligne ; conseil = réponse ouverte (température visible) */
+  response_mode?: 'auto' | 'sms' | 'conseil'
 }
 
 /** Métadonnées EdgeIA émises en fin de SSE (`object: edgeia.meta`). */
@@ -187,6 +190,7 @@ export interface ChatStreamMeta {
   guardrail_blocked: boolean
   stub_mode: boolean
   tokens_used: number
+  response_mode?: string
 }
 
 export interface ChatCompletionResponse {

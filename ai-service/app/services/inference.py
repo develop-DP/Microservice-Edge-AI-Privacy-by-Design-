@@ -43,6 +43,44 @@ _KNOWN_LANGS = frozenset({"fr", "en", "camfranglais", "pidgin"})
 
 _REQUIRED_PLACEHOLDERS = ("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]")
 
+# Questions ouvertes / conseil (ton, culture) — pas un SMS unique forcé
+_ADVISORY_RE = re.compile(
+    r"(?i)\b("
+    r"quel\s+ton|quelle\s+approche|comment\s+(adopter|adapter|communiquer|r[eé]agir)|"
+    r"p[eé]riode\s+de\s+deuil|mourning|fun[eé]railles?|"
+    r"explique(?:r|z)?|pourquoi|conseil|recommandation|"
+    r"quelles?\s+(sont\s+)?les\s+(bonnes\s+)?pratiques|"
+    r"donner?\s+un\s+exemple\s+de\s+message\s+sobre|"
+    r"adopter\s+pour\s+communiquer"
+    r")\b"
+)
+_SMS_FORCE_RE = re.compile(
+    r"(?i)\b("
+    r"r[eé]dige(?:r|z)?\s+(un\s+)?(sms|push|message)|"
+    r"g[eé]n[eè]re(?:r|z)?\s+(un\s+)?(sms|message)|"
+    r"sms\s+de\s+(relance|fid[eé]lit)|"
+    r"placeholders?\s+\[CIVILITE\]|"
+    r"max\s*160"
+    r")\b"
+)
+
+
+def detect_response_mode(messages: list[dict], requested: str | None = None) -> str:
+    """Résout ``auto|sms|conseil`` → ``sms`` ou ``conseil``."""
+    mode = (requested or "auto").strip().lower()
+    if mode in ("sms", "conseil"):
+        return mode
+    last_user = next(
+        (str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"),
+        "",
+    )
+    if _ADVISORY_RE.search(last_user) and not _SMS_FORCE_RE.search(last_user):
+        return "conseil"
+    if _ADVISORY_RE.search(last_user) and "exemple" in last_user.lower():
+        # « Quel ton… ? Donne un exemple… » → conseil (pas SMS-only)
+        return "conseil"
+    return "sms"
+
 
 def polish_sms_template(text: str) -> str:
     """Nettoie les artefacts GGUF courants tout en préservant les placeholders Zero-PII."""
@@ -498,9 +536,46 @@ def _detect_sector_key(prompt: str) -> str:
     return "DEFAULT"
 
 
-def _stub_generate(prompt: str) -> dict:
+_STUB_CONSEIL: dict[str, list[str]] = {
+    "fr": [
+        (
+            "Pendant un deuil au Cameroun, privilégiez un ton sobre, bref et respectueux : "
+            "pas d'urgence commerciale ni d'exclamation. Exemple : "
+            "[CIVILITE], nous restons à vos côtés — vos [SOLDE_POINTS] points restent disponibles "
+            "chez [NOM_SECTEUR], sans aucune pression."
+        ),
+        (
+            "En période de funérailles, communiquez avec retenue : une phrase de présence, "
+            "puis l'info pratique. Exemple : "
+            "[CIVILITE], pensées solidaires — vos [SOLDE_POINTS] points sont en sécurité "
+            "chez [NOM_SECTEUR] ; prenez le temps qu'il faut."
+        ),
+        (
+            "Adoptez un registre formel, phrases courtes, zéro promo festive. Exemple : "
+            "[CIVILITE], dans ce moment difficile, vos [SOLDE_POINTS] points restent "
+            "disponibles chez [NOM_SECTEUR] quand vous le souhaiterez."
+        ),
+    ],
+    "en": [
+        (
+            "During mourning in Cameroon, keep a sober, brief, respectful tone — no sales urgency. "
+            "Example: [CIVILITE], we remain by your side — your [SOLDE_POINTS] points stay available "
+            "at [NOM_SECTEUR], with no pressure."
+        ),
+    ],
+}
+
+
+def _stub_generate(prompt: str, *, response_mode: str = "sms", temperature: float = 0.15) -> dict:
     """Template Zero-PII déterministe multilingue quand le GGUF n'est pas disponible."""
     lang = _parse_language(prompt)
+    if response_mode == "conseil":
+        variants = _STUB_CONSEIL.get(lang) or _STUB_CONSEIL["fr"]
+        # Température visible en stub : bucket → variante différente
+        idx = min(len(variants) - 1, int(max(0.0, temperature) * 2.0))
+        text = variants[idx]
+        tokens = max(1, len(text.split()))
+        return {"text": text, "tokens_used": tokens, "inference_ms": 1, "stub": True}
     sector_key = _detect_sector_key(prompt)
     templates = _STUB_TEMPLATES.get(lang) or _STUB_TEMPLATES["fr"]
     text = polish_sms_template(templates.get(sector_key) or templates["DEFAULT"])
@@ -551,7 +626,7 @@ def _demographic_guidance(profile: str) -> str:
     )
 
 
-def _ensure_chatml(prompt: str) -> str:
+def _ensure_chatml(prompt: str, response_mode: str = "sms") -> str:
     """Enrobe un prompt backend (RagContextService) en ChatML si besoin.
 
     Si le backend a déjà injecté few-shots / RAG / profil, wrap lean —
@@ -571,7 +646,7 @@ def _ensure_chatml(prompt: str) -> str:
         or "SMS fidélité Zero-PII" in prompt
         or "Score:" in prompt
     )
-    if already_enriched:
+    if already_enriched and response_mode != "conseil":
         # Wrap minimal — le prompt backend contient déjà consignes / few-shots / profil.
         # Éviter un second system long (prefill CPU ×2).
         return (
@@ -585,22 +660,40 @@ def _ensure_chatml(prompt: str) -> str:
         [{"role": "user", "content": prompt}],
         language_code=lang,
         user_profile=_extract_profile(prompt),
+        response_mode=response_mode,
     )
 
 
-def generate(prompt: str, max_tokens: int = 48, temperature: float = 0.15) -> dict:
+def _sampling_stop(*, stop_newline: bool) -> list[str]:
+    stop = ["</s>", "[INST]", "<|im_end|>", "<|endoftext|>"]
+    if stop_newline:
+        # SMS = une ligne ; coupe le decode inutile sur CPU
+        stop.append("\n")
+    return stop
+
+
+def generate(
+    prompt: str,
+    max_tokens: int = 48,
+    temperature: float = 0.15,
+    *,
+    top_p: float = 0.9,
+    polish: bool = True,
+    stop_newline: bool = True,
+    response_mode: str = "sms",
+) -> dict:
     llm = get_llm()
     if llm is None:
         if not _stub_allowed():
             raise RuntimeError(_generation_unavailable_message())
-        result = _stub_generate(prompt)
+        result = _stub_generate(prompt, response_mode=response_mode, temperature=temperature)
         return {
             "text": result["text"],
             "tokens_used": result["tokens_used"],
             "inference_ms": result["inference_ms"],
         }
 
-    chatml_prompt = _ensure_chatml(prompt)
+    chatml_prompt = _ensure_chatml(prompt, response_mode=response_mode)
     max_chars = settings.generate_max_prompt_chars
     if len(chatml_prompt) > max_chars:
         logger.warning(
@@ -609,8 +702,14 @@ def generate(prompt: str, max_tokens: int = 48, temperature: float = 0.15) -> di
             max_chars,
         )
         chatml_prompt = chatml_prompt[:max_chars]
-    # Stop early : SMS = une ligne ; coupe le decode inutile sur CPU
-    stop = ["</s>", "[INST]", "<|im_end|>", "<|endoftext|>", "\n"]
+    stop = _sampling_stop(stop_newline=stop_newline)
+    # Température basse + top_p large → encore quasi-déterministe ; on resserre top_p
+    # un peu quand T est élevée pour diversifier sans dérive totale.
+    eff_top_p = float(top_p)
+    if temperature >= 0.7:
+        eff_top_p = min(1.0, max(eff_top_p, 0.92))
+    elif temperature <= 0.2:
+        eff_top_p = min(eff_top_p, 0.85)
 
     # llama-cpp n'est pas thread-safe — une seule génération à la fois.
     # On rend le verrou bloquant pour créer une file d'attente (queueing).
@@ -621,7 +720,9 @@ def generate(prompt: str, max_tokens: int = 48, temperature: float = 0.15) -> di
         output = llm(
             chatml_prompt,
             max_tokens=max_tokens,
-            temperature=temperature,
+            temperature=max(0.0, float(temperature)),
+            top_p=eff_top_p,
+            repeat_penalty=1.08 if response_mode == "conseil" else 1.05,
             stop=stop,
             echo=False,
         )
@@ -629,13 +730,20 @@ def generate(prompt: str, max_tokens: int = 48, temperature: float = 0.15) -> di
         _clear_infer_busy()
         _infer_lock.release()
     elapsed_ms = int((time.monotonic_ns() - t0) // 1_000_000)
-    text = polish_sms_template(output["choices"][0]["text"].strip())
+    raw = output["choices"][0]["text"].strip()
+    text = polish_sms_template(raw) if polish else raw
     tokens_used = int(output.get("usage", {}).get("completion_tokens", len(text.split())))
     return {"text": text, "tokens_used": tokens_used, "inference_ms": elapsed_ms}
 
 
 def generate_stream(
-    prompt: str, max_tokens: int = 48, temperature: float = 0.15
+    prompt: str,
+    max_tokens: int = 48,
+    temperature: float = 0.15,
+    *,
+    top_p: float = 0.9,
+    stop_newline: bool = True,
+    response_mode: str = "sms",
 ) -> tuple[object | None, dict]:
     """
     Retourne un itérateur de tokens llama-cpp si disponible.
@@ -649,15 +757,20 @@ def generate_stream(
     _infer_lock.acquire(blocking=True)
     _mark_infer_busy()
     try:
-        chatml_prompt = _ensure_chatml(prompt)
+        chatml_prompt = _ensure_chatml(prompt, response_mode=response_mode)
         max_chars = settings.generate_max_prompt_chars
         if len(chatml_prompt) > max_chars:
             chatml_prompt = chatml_prompt[:max_chars]
+        eff_top_p = float(top_p)
+        if temperature >= 0.7:
+            eff_top_p = min(1.0, max(eff_top_p, 0.92))
         stream_iter = llm(
             chatml_prompt,
             max_tokens=max_tokens,
-            temperature=temperature,
-            stop=["</s>", "[INST]", "<|im_end|>", "<|endoftext|>", "\n"],
+            temperature=max(0.0, float(temperature)),
+            top_p=eff_top_p,
+            repeat_penalty=1.08 if response_mode == "conseil" else 1.05,
+            stop=_sampling_stop(stop_newline=stop_newline),
             echo=False,
             stream=True,
         )
@@ -734,11 +847,13 @@ def build_chat_prompt(
     event_type: str | None = None,
     age_bucket: str | None = None,
     persona: str | None = None,
+    response_mode: str = "sms",
 ) -> str:
     """Prompt ChatML Qwen2.5 (<|im_start|>/<|im_end|>) + Langue pour le stub.
 
     ``user_profile`` : ligne d'étiquettes Zero-PII dérivées (segment, palier de solde,
     récence, engagement, canal, options_recommandees) — jamais de PII.
+    ``response_mode`` : ``sms`` (1 ligne) ou ``conseil`` (réponse ouverte, temp. visible).
     """
     lang = (language_code or "fr").strip().lower()
     if lang not in _KNOWN_LANGS:
@@ -752,28 +867,48 @@ def build_chat_prompt(
     dep = tags.get("departement")
     # Multi-events éventuels dans le profil / event_type (PAYDAY+TONTINE)
     ev = event_type
+    mode = (response_mode or "sms").strip().lower()
+    if mode not in ("sms", "conseil"):
+        mode = "sms"
 
-    system_parts = [
-        "Tu es un assistant de fidélité Zero-PII pour le Cameroun (LoyaltySwitch EdgeIA). "
-        "Génère UNIQUEMENT un SMS d'une seule ligne, clair, grammaticalement correct, "
-        "ton professionnel chaleureux. "
-        "Utilise littéralement [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR] "
-        "sans les remplacer ni les inventer. "
-        "Interdit : PII (noms, téléphones, montants FCFA bruts), vulgarité, sexualité, "
-        "drogue, insultes, markdown, guillemets, listes, explications. "
-        "Évite les fautes du type \"d' fidélité\" — écris \"de fidélité\".",
-        f"Langue: {lang}",
-        f"Style: {dynamic_style_guideline(lang, age_bucket=age, persona=pers, event_type=ev, lifecycle=life, reward=rew, departement=dep)}",
-    ]
-    few_block = fewshot_svc.format_block(
-        sector,
-        lang,
-        event_type,
-        lifecycle=life,
-        reward=rew,
-    )
-    if few_block:
-        system_parts.append(few_block.strip())
+    if mode == "conseil":
+        system_parts = [
+            "Tu es un conseiller communication fidélité Zero-PII pour le Cameroun "
+            "(LoyaltySwitch EdgeIA). "
+            "Structure OBLIGATOIRE : (1) 1–2 phrases de conseil de ton / contexte culturel ; "
+            "(2) puis un exemple de message si demandé. "
+            "Interdit de répondre uniquement par un SMS marketing du type "
+            "« [CIVILITE], vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR] ». "
+            "Dans l'exemple SMS, utilise EXACTEMENT ces trois placeholders littéraux — "
+            "et aucun autre crochet : [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR]. "
+            "Jamais de vrai nom, téléphone ou montant FCFA. "
+            "Interdit : PII, vulgarité, sexualité, drogue, insultes. "
+            "Varie le phrasé du conseil ET de l'exemple selon la température.",
+            f"Langue: {lang}",
+            f"Style: {dynamic_style_guideline(lang, age_bucket=age, persona=pers, event_type=ev, lifecycle=life, reward=rew, departement=dep)}",
+        ]
+    else:
+        system_parts = [
+            "Tu es un assistant de fidélité Zero-PII pour le Cameroun (LoyaltySwitch EdgeIA). "
+            "Génère UNIQUEMENT un SMS d'une seule ligne, clair, grammaticalement correct, "
+            "ton professionnel chaleureux. "
+            "Utilise littéralement [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR] "
+            "sans les remplacer ni les inventer. "
+            "Interdit : PII (noms, téléphones, montants FCFA bruts), vulgarité, sexualité, "
+            "drogue, insultes, markdown, guillemets, listes, explications. "
+            "Évite les fautes du type \"d' fidélité\" — écris \"de fidélité\".",
+            f"Langue: {lang}",
+            f"Style: {dynamic_style_guideline(lang, age_bucket=age, persona=pers, event_type=ev, lifecycle=life, reward=rew, departement=dep)}",
+        ]
+        few_block = fewshot_svc.format_block(
+            sector,
+            lang,
+            event_type,
+            lifecycle=life,
+            reward=rew,
+        )
+        if few_block:
+            system_parts.append(few_block.strip())
     if user_profile and user_profile.strip():
         system_parts.append(
             "Profil (Zero-PII): "
@@ -792,12 +927,21 @@ def build_chat_prompt(
                 + ". Oriente l'offre vers l'une de ces options sans inventer de marque nominative."
             )
     if rag_context:
-        system_parts.append(
-            "Contexte culturel (RAG, Zero-PII):\n"
-            + rag_context
-            + "\n\nRespecte strictement les placeholders "
-            "[CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR]."
-        )
+        if mode == "conseil":
+            system_parts.append(
+                "Contexte culturel (RAG, Zero-PII):\n"
+                + rag_context
+                + "\n\nAppuie-toi sur ce contexte pour le conseil de ton ; "
+                "placeholders SMS uniquement dans les exemples : "
+                "[CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR]."
+            )
+        else:
+            system_parts.append(
+                "Contexte culturel (RAG, Zero-PII):\n"
+                + rag_context
+                + "\n\nRespecte strictement les placeholders "
+                "[CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR]."
+            )
 
     parts: list[str] = [
         "<|im_start|>system\n" + "\n".join(system_parts) + "<|im_end|>"
@@ -807,6 +951,14 @@ def build_chat_prompt(
         if role not in ("system", "user", "assistant"):
             role = "user"
         content = msg.get("content", "")
+        # En mode conseil, ignorer un system client trop « SMS-only » qui écraserait
+        # la consigne ouverte (le frontend injectait toujours le system SMS).
+        if role == "system" and mode == "conseil":
+            low = content.lower()
+            if "uniquement" in low and "placeholder" in low:
+                continue
+            if "génère uniquement un sms" in low or "genere uniquement un sms" in low:
+                continue
         if role == "system":
             parts.append(f"<|im_start|>system\n{content}<|im_end|>")
         else:

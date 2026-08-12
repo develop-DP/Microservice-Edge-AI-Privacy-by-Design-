@@ -18,41 +18,54 @@ import type {
   Sector,
 } from '@/types/api'
 
-const SYSTEM_MSG: ChatMessage = {
+const SYSTEM_MSG_SMS: ChatMessage = {
   role: 'system',
   content:
-    'Tu es un assistant de fidélité Zero-PII. Utilise uniquement les placeholders [CIVILITE], [SOLDE_POINTS] et [NOM_SECTEUR]. N\'invente aucune donnée personnelle.',
+    'Tu es un assistant de fidélité Zero-PII. Utilise uniquement les placeholders [CIVILITE], [SOLDE_POINTS] et [NOM_SECTEUR]. N\'invente aucune donnée personnelle. Réponds en une seule ligne SMS.',
 }
+
+const SYSTEM_MSG_CONSEIL: ChatMessage = {
+  role: 'system',
+  content:
+    'Tu es un conseiller communication fidélité Zero-PII pour le Cameroun. Réponds clairement (ton, contexte, exemple). Placeholders SMS uniquement dans les exemples : [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR]. Varie le phrasé.',
+}
+
+type ChatResponseMode = 'auto' | 'sms' | 'conseil'
 
 /** Message affiché : ChatMessage + horodatage local (jamais envoyé à l'API). */
 type UiMessage = ChatMessage & { at: string }
 
 /** Suggestions réalistes du domaine fidélisation Cameroun / mobile money. */
-const PROMPT_SUGGESTIONS: { label: string; prompt: string }[] = [
+const PROMPT_SUGGESTIONS: { label: string; prompt: string; mode?: ChatResponseMode }[] = [
   {
     label: 'Relance mobile money (camfranglais)',
     prompt:
       'Rédige un SMS de relance fidélité en camfranglais pour un client qui a [SOLDE_POINTS] points mobile money non utilisés — ton amical, max 160 caractères.',
+    mode: 'sms',
   },
   {
     label: 'Offre jour de paie',
     prompt:
       'Propose un message push pour le jour de paie : inciter [CIVILITE] à convertir [SOLDE_POINTS] points en réduction data chez [NOM_SECTEUR].',
+    mode: 'sms',
   },
   {
     label: 'Passage banque → santé',
     prompt:
       'Un client du secteur banque n’a jamais utilisé ses points en pharmacie. Rédige une incitation Zero-PII pour un passage vers le secteur santé.',
+    mode: 'sms',
   },
   {
     label: 'Ton pendant un deuil',
     prompt:
       'Quel ton adopter pour communiquer pendant une période de deuil au Cameroun ? Donne un exemple de message sobre et respectueux.',
+    mode: 'conseil',
   },
   {
     label: 'Tontine & fidélité',
     prompt:
       'Explique comment adapter une offre de fidélité la semaine de la tontine, puis rédige un exemple de SMS en français.',
+    mode: 'conseil',
   },
 ]
 
@@ -74,6 +87,7 @@ export default function ChatPage() {
   const [stream,     setStream]     = useState(true)
   const [temperature, setTemperature] = useState(0.4)
   const [maxTokens,  setMaxTokens]  = useState(48)
+  const [responseMode, setResponseMode] = useState<ChatResponseMode>('auto')
   const [models,     setModels]     = useState<ChatModelsResponse | null>(null)
   const [loading,    setLoading]    = useState(false)
   const [error,      setError]      = useState<string | null>(null)
@@ -152,14 +166,18 @@ export default function ChatPage() {
     setLastMeta(null)
     setStreamingText(stream ? '' : null)
 
+    const systemMsg =
+      responseMode === 'conseil' ? SYSTEM_MSG_CONSEIL : SYSTEM_MSG_SMS
     const payload = {
-      messages: [SYSTEM_MSG, ...nextHistory.map(({ role, content }) => ({ role, content }))],
+      messages: [systemMsg, ...nextHistory.map(({ role, content }) => ({ role, content }))],
       max_tokens: maxTokens,
       temperature,
+      top_p: temperature >= 0.7 ? 0.95 : 0.9,
       sector,
       language_code: language,
       use_rag: useRag,
       apply_guardrails: guardrails,
+      response_mode: responseMode,
     }
 
     try {
@@ -234,7 +252,7 @@ export default function ChatPage() {
   function handleExport() {
     const payload = {
       exportedAt: nowIso(),
-      settings: { sector, language, useRag, guardrails, temperature, maxTokens },
+      settings: { sector, language, useRag, guardrails, temperature, maxTokens, responseMode },
       lastMeta,
       messages: history,
     }
@@ -255,8 +273,14 @@ export default function ChatPage() {
       .catch(() => toast('Copie impossible', 'error'))
   }
 
-  function applySuggestion(prompt: string) {
+  function applySuggestion(prompt: string, mode?: ChatResponseMode) {
     setInput(prompt)
+    if (mode) {
+      setResponseMode(mode)
+      if (mode === 'conseil' && maxTokens < 120) {
+        setMaxTokens(160)
+      }
+    }
     // Utiliser setTimeout (macrotask) au lieu de rAF évite de forcer un reflow synchrone juste après le rendu
     setTimeout(() => textareaRef.current?.focus(), 10)
   }
@@ -362,6 +386,42 @@ export default function ChatPage() {
           <details className="parcours-more chat-config-more">
             <summary>Options avancées</summary>
             <div className="parcours-more-body">
+              <div className="field field--full">
+                <span className="field-label-text">Mode de réponse</span>
+                <div className="lang-chip-row" role="group" aria-label="Mode de réponse">
+                  {(
+                    [
+                      { id: 'auto', label: 'Auto' },
+                      { id: 'sms', label: 'SMS' },
+                      { id: 'conseil', label: 'Conseil' },
+                    ] as const
+                  ).map(m => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`lang-chip${responseMode === m.id ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setResponseMode(m.id)
+                        if (m.id === 'conseil' && maxTokens < 120) setMaxTokens(160)
+                      }}
+                      title={
+                        m.id === 'auto'
+                          ? 'Détecte SMS vs conseil selon la question'
+                          : m.id === 'sms'
+                            ? 'Une ligne Zero-PII (température peu visible)'
+                            : 'Réponse ouverte — la température change vraiment le texte'
+                      }
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="field-hint" style={{ marginTop: '0.35rem' }}>
+                  En mode SMS, prompt + polish + stop ligne écrasent souvent la température.
+                  Pour « ton de deuil », utilisez Conseil (ou Auto).
+                </p>
+              </div>
+
               <div className="chat-config-fields">
                 <div className="field">
                   <label htmlFor="chat-temp">
@@ -372,7 +432,7 @@ export default function ChatPage() {
                     id="chat-temp"
                     type="range"
                     min={0}
-                    max={1}
+                    max={1.5}
                     step={0.1}
                     value={temperature}
                     onChange={e => setTemperature(+e.target.value)}
@@ -606,7 +666,7 @@ export default function ChatPage() {
                     key={s.label}
                     type="button"
                     className="empty-example"
-                    onClick={() => applySuggestion(s.prompt)}
+                    onClick={() => applySuggestion(s.prompt, s.mode)}
                     title={s.prompt}
                   >
                     {s.label}

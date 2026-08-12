@@ -41,19 +41,31 @@ def _prepare_completion(request: ChatCompletionRequest) -> tuple[str, list[str],
 
     rag_context = "\n".join(f"- {c}" for c in rag_chunks)
     sector = request.sector or "RETAIL"
+    msg_dicts = [m.model_dump() for m in request.messages]
+    mode = inference.detect_response_mode(msg_dicts, request.response_mode)
     prompt = inference.build_chat_prompt(
-        [m.model_dump() for m in request.messages],
+        msg_dicts,
         rag_context=rag_context,
         language_code=lang,
         user_profile=request.user_profile or "",
         sector=sector,
+        response_mode=mode,
     )
+
+    max_tokens = request.max_tokens
+    if mode == "conseil" and max_tokens < 120:
+        # Réponse ouverte : laisser de la place (sinon coupe avant le conseil)
+        max_tokens = 160
 
     try:
         result = inference.generate(
             prompt=prompt,
-            max_tokens=request.max_tokens,
+            max_tokens=max_tokens,
             temperature=request.temperature,
+            top_p=request.top_p,
+            polish=(mode == "sms"),
+            stop_newline=(mode == "sms"),
+            response_mode=mode,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -61,9 +73,14 @@ def _prepare_completion(request: ChatCompletionRequest) -> tuple[str, list[str],
     text = result["text"]
     blocked = False
     if request.apply_guardrails:
-        text, blocked = guardrails.validate(text)
+        text, blocked = guardrails.validate(text, response_mode=mode)
 
-    return text, rag_chunks, {**result, "blocked": blocked, "prompt": prompt}
+    return text, rag_chunks, {
+        **result,
+        "blocked": blocked,
+        "prompt": prompt,
+        "response_mode": mode,
+    }
 
 
 def _stream_with_token_support(
@@ -87,19 +104,29 @@ def _stream_with_token_support(
         rag_chunks = rag.query(last_user, sector, lang, top_k=3)
     rag_context = "\n".join(f"- {c}" for c in rag_chunks)
     sector = request.sector or "RETAIL"
+    msg_dicts = [m.model_dump() for m in request.messages]
+    mode = inference.detect_response_mode(msg_dicts, request.response_mode)
     prompt = inference.build_chat_prompt(
-        [m.model_dump() for m in request.messages],
+        msg_dicts,
         rag_context=rag_context,
         language_code=lang,
         user_profile=request.user_profile or "",
         sector=sector,
+        response_mode=mode,
     )
+
+    max_tokens = request.max_tokens
+    if mode == "conseil" and max_tokens < 120:
+        max_tokens = 160
 
     try:
         stream_iter, _meta = inference.generate_stream(
             prompt=prompt,
-            max_tokens=request.max_tokens,
+            max_tokens=max_tokens,
             temperature=request.temperature,
+            top_p=request.top_p,
+            stop_newline=(mode == "sms"),
+            response_mode=mode,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -114,6 +141,7 @@ def _stream_with_token_support(
             inference_ms=int(fallback_meta["inference_ms"]),
             tokens_used=int(fallback_meta["tokens_used"]),
             stub_mode=inference.is_stub_mode(),
+            response_mode=str(fallback_meta.get("response_mode") or mode),
         )
         return
 
@@ -152,7 +180,7 @@ def _stream_with_token_support(
     final_text = "".join(text_parts).strip()
     blocked = False
     if request.apply_guardrails:
-        _validated, blocked = guardrails.validate(final_text)
+        _validated, blocked = guardrails.validate(final_text, response_mode=mode)
 
     finish_reason = "content_filter" if blocked else "stop"
     last = {
@@ -172,6 +200,7 @@ def _stream_with_token_support(
         "inference_ms": elapsed_ms,
         "tokens_used": completion_tokens,
         "stub_mode": inference.is_stub_mode(),
+        "response_mode": mode,
     }
     yield f"data: {json.dumps(meta_event, ensure_ascii=False)}\n\n"
     yield "data: [DONE]\n\n"
@@ -187,6 +216,7 @@ def _sse_chunks(
     inference_ms: int = 0,
     tokens_used: int = 0,
     stub_mode: bool = True,
+    response_mode: str = "sms",
 ) -> Iterator[str]:
     """SSE OpenAI-like : découpe le texte en deltas (MVP — pas de token-stream GGUF)."""
     created = int(time.time())
@@ -243,6 +273,7 @@ def _sse_chunks(
         "inference_ms": inference_ms,
         "tokens_used": tokens_used,
         "stub_mode": stub_mode,
+        "response_mode": response_mode,
     }
     yield f"data: {json.dumps(meta_event, ensure_ascii=False)}\n\n"
     yield "data: [DONE]\n\n"
@@ -319,4 +350,5 @@ def create_chat_completion(request: ChatCompletionRequest):
         rag_chunks_used=len(rag_chunks),
         inference_ms=int(meta["inference_ms"]),
         stub_mode=inference.is_stub_mode(),
+        extra={"response_mode": meta.get("response_mode")},
     )
