@@ -44,4 +44,6 @@ def health() -> HealthResponse:
         model_loading=loading,
         inference_busy=inference.is_inference_busy(),
         busy_ms=inference.inference_busy_ms(),
+        embedding_backend=rag.embedding_backend(),
+        embedding_dim=rag.embedding_dim(),
     )

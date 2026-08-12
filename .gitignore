@@ -88,12 +88,16 @@ docs/*
 !docs/checklist-mesures-cpu.md
 !docs/multichannel-sectors.md
 !docs/runbook-jury.md
+!docs/rag-qdrant.md
+!docs/CHECKLIST.md
 
 # ── Lanceurs Windows + helpers git (machine-local) ──────────
 # La plupart des .cmd restent machine-local. Exceptions versionnées = DEV-HOST.
 /*.cmd
 !/DEV-HOST.cmd
 !/STOP-HOST.cmd
+!/CAPTURE-MESURES.cmd
+!/DOWNLOAD-GGUF.cmd
 /scripts/dev-*.cmd
 /scripts/VERIFY-*.cmd
 /scripts/demo-channel-webhook.cmd

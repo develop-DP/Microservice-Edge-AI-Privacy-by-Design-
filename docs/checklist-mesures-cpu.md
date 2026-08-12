@@ -27,7 +27,12 @@ REM ou
 CAPTURE-MESURES.cmd 10 2
 ```
 
+Équivalent Bash : `./scripts/capture-mesures.sh`.
+
 Produit / met à jour [`mesures-runtime.md`](./mesures-runtime.md).
+
+**Note** : le benchmark API utilise désormais `fastMode=true` (chemin IT / few-shot).  
+La latence GGUF se mesure via **une** incentive qualité ou Chat, pas via `/benchmark`.
 
 ## Capture manuelle (si script bloqué)
 

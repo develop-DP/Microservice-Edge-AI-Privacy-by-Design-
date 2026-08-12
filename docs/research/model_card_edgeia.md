@@ -29,9 +29,11 @@ Ces champs font l'objet d'un consentement explicite de l'utilisateur. Ils ne son
 
 ## Limites
 
-- Les poids PbD étendus sont **neutres (~0)** jusqu’au retrain (`train_propensity.py`).
-- Le SLM peut halluciner : les **guardrails** (placeholders, lexique médical, PII) sont obligatoires.
+- Les poids PbD étendus sont **neutres (~0)** jusqu’au retrain (`train_propensity.py`) — le modèle courant `logreg-trained-v3` / XGB inclut déjà les dims calendrier ethno.
+- Le SLM peut halluciner : les **guardrails** (placeholders, lexique médical, PII) + `polish_sms_template` sont obligatoires.
 - Pas d’apprentissage online du GGUF ; le feedback sert à **retrain offline** de la propension.
+- **LoRA** : scripts Colab prêts ; artefact `loyalty-lora-*.gguf` **non livré** → ne pas le présenter comme fait.
+- RAG Qdrant : embeddings **hash-ngram-384** offline (PbD) ; BGE-M3 optionnel hors chemin critique.
 - Biais possibles si le synthétique ethno ne reflète pas la population réelle — calibrer avec `outcomes` labellisés.
 
 ## Évaluation

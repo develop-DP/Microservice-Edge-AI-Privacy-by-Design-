@@ -138,6 +138,10 @@ public class BenchmarkService {
         String[] langs = {"fr", "en", "camfranglais", "pidgin"};
         r.setLanguageCode(langs[ThreadLocalRandom.current().nextInt(langs.length)]);
         r.setRegion("CM");
+        // Jury : benchmark = chemin IT / mode rapide (few-shot + SI), PAS le SLM GGUF.
+        // Sinon concurrency>1 sature le verrou llama-cpp et timeout la mesure.
+        r.setFastMode(true);
+        r.setSkipRag(true);
         return r;
     }
 }

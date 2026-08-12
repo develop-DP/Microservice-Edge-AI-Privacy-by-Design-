@@ -2,14 +2,15 @@
   "meta": {
     "purpose": "Few-shot Zero-PII pour prompts runtime (sector x langue x evenement x lifecycle x reward)",
     "max_inject": 4,
-    "coverage": "7 secteurs x 4 langues x 11 evenements (base) + lifecycle/reward/cross overlays"
+    "coverage": "7 secteurs x 4 langues x 11 evenements (base) + lifecycle/reward/cross overlays",
+    "quality_note": "Templates ethno FR peaufinés (accents, clarté). LoRA optionnel pour style SMS avancé."
   },
   "examples": [
     {
       "sector": "RETAIL",
       "language": "fr",
       "event_type": "PAYDAY",
-      "template": "[CIVILITE], apres la paie vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]."
+      "template": "[CIVILITE], après la paie vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]."
     },
     {
       "sector": "RETAIL",
@@ -502,7 +503,7 @@
       "language": "fr",
       "event_type": "PAYDAY",
       "cross_sector": "TRANSPORT",
-      "template": "[CIVILITE], convertissez [SOLDE_POINTS] points shopping en reduction trajet chez [NOM_SECTEUR]."
+      "template": "[CIVILITE], après la paie vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]."
     },
     {
       "sector": "RETAIL",
@@ -1330,19 +1331,19 @@
       "sector": "RETAIL",
       "language": "fr",
       "event_type": "BACK_TO_SCHOOL",
-      "template": "[CIVILITE], rentree scolaire — [SOLDE_POINTS] points pour les fournitures chez [NOM_SECTEUR]."
+      "template": "[CIVILITE], rentrée scolaire — [SOLDE_POINTS] points pour les fournitures chez [NOM_SECTEUR]."
     },
     {
       "sector": "RETAIL",
       "language": "fr",
       "event_type": "HARVEST",
-      "template": "[CIVILITE], apres la recolte : [SOLDE_POINTS] points a valoriser chez [NOM_SECTEUR]."
+      "template": "[CIVILITE], après la récolte : [SOLDE_POINTS] points à valoriser chez [NOM_SECTEUR]."
     },
     {
       "sector": "RETAIL",
       "language": "fr",
       "event_type": "RAMADAN",
-      "template": "[CIVILITE], pendant le Ramadan — [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], a votre rythme."
+      "template": "[CIVILITE], pendant le Ramadan : [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], à votre rythme."
     },
     {
       "sector": "RETAIL",
@@ -1810,7 +1811,7 @@
       "sector": "EDUCATION",
       "language": "fr",
       "event_type": "BACK_TO_SCHOOL",
-      "template": "[CIVILITE], rentree scolaire — [SOLDE_POINTS] points pour les fournitures chez [NOM_SECTEUR]."
+      "template": "[CIVILITE], bonne rentrée — [SOLDE_POINTS] points pour accompagner les études chez [NOM_SECTEUR]."
     },
     {
       "sector": "EDUCATION",
@@ -1822,7 +1823,7 @@
       "sector": "EDUCATION",
       "language": "fr",
       "event_type": "RAMADAN",
-      "template": "[CIVILITE], pendant le Ramadan — [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], a votre rythme."
+      "template": "[CIVILITE], durant le Ramadan, [SOLDE_POINTS] points restent disponibles chez [NOM_SECTEUR], sans pression."
     },
     {
       "sector": "EDUCATION",
@@ -1918,13 +1919,13 @@
       "sector": "HOSPITALITY",
       "language": "fr",
       "event_type": "RAMADAN",
-      "template": "[CIVILITE], pendant le Ramadan — [SOLDE_POINTS] points utiles chez [NOM_SECTEUR], a votre rythme."
+      "template": "[CIVILITE], iftars et moments partagés : [SOLDE_POINTS] points chez [NOM_SECTEUR]."
     },
     {
       "sector": "HOSPITALITY",
       "language": "fr",
       "event_type": "DIASPORA_RETURN",
-      "template": "[CIVILITE], bon retour — [SOLDE_POINTS] points pour les retrouvailles chez [NOM_SECTEUR]."
+      "template": "[CIVILITE], bienvenue au pays — [SOLDE_POINTS] points pour un moment en famille chez [NOM_SECTEUR]."
     },
     {
       "sector": "HOSPITALITY",

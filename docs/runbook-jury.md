@@ -39,10 +39,26 @@ Règle d’or : **une requête GGUF à la fois** (`inference_busy` / `busy_ms` s
 
 | Couche | Rôle | Latence |
 |--------|------|---------|
-| **Mode rapide** | Few-shot + SI (règles + XGB/logreg) | 1–5 s |
-| **Mode qualité / Chat** | SLM GGUF local Zero-PII | minutes sur CPU 7B |
-| **LoRA** | Fine-tune Colab → export GGUF optionnel | Qualité SMS, **pas** latence CPU |
-| Benchmark &lt;200 ms | Mock / IT | Ne pas confondre avec GGUF |
+| **Mode rapide** | Few-shot + SI (règles + XGB/logreg) | 1–5 s (souvent &lt;100 ms) |
+| **Mode qualité / Chat** | SLM GGUF local Zero-PII | dizaines de s → minutes sur CPU 7B |
+| **LoRA** | Fine-tune Colab → export GGUF **optionnel** | Qualité SMS — **ne pas revendiquer si fichier absent** |
+| Benchmark UI | Chemin **fastMode** (IT) | ne pas le vendre comme GGUF |
+
+### RAG (discours honnête)
+
+- `rag_backend=qdrant` + `embedding_backend=hash-ngram-384` = index vectoriel ethno **offline** (PbD).
+- Ce n’est **pas** BGE-M3 cloud ; BGE reste option `requirements-full` si dim 768/1024.
+
+## Mesures (obligatoire avant jury)
+
+```bat
+STOP-HOST.cmd
+DEV-HOST.cmd qdrant
+REM attendre generation_ready=true
+CAPTURE-MESURES.cmd
+```
+
+Voir [`mesures-runtime.md`](./mesures-runtime.md) · [`checklist-mesures-cpu.md`](./checklist-mesures-cpu.md).
 
 ## Recovery Postgres / Flyway
 

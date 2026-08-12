@@ -15,7 +15,10 @@ from app.services.language_style import glossary_rag_chunks, normalize_lang
 logger = logging.getLogger(__name__)
 
 _chunks: list[dict] | None = None
-_EMBED_DIM = 64
+# Embedding offline déterministe (word + char n-grammes) — edge sans GPU.
+# Dim 384 : meilleur pouvoir séparateur que le MVP 64D ; pas un encodeur neural.
+_EMBED_DIM = 384
+_EMBED_BACKEND = "hash-ngram-384"
 _hash_fallback_warned = False
 
 # Codes CDC alignés (frontend + backend IncentiveRequest)
@@ -456,20 +459,51 @@ def query_local(text: str, sector: str, language_code: str, top_k: int = 3) -> l
     return selected[:top_k]
 
 
+def embedding_dim() -> int:
+    return _EMBED_DIM
+
+
+def embedding_backend() -> str:
+    """Nom du backend d'embedding actif (hash offline ou neural si branché)."""
+    return _EMBED_BACKEND
+
+
+def _feature_tokens(text: str) -> list[str]:
+    """Tokens mots + n-grammes caractères (3–4) pour un bag-of-features edge."""
+    raw = (text or "").lower()
+    words = re.findall(r"[a-zA-Zàâäéèêëïîôùûüç0-9_]+", raw)
+    feats: list[str] = []
+    for w in words:
+        feats.append(f"w:{w}")
+        compact = re.sub(r"[^a-z0-9]", "", w)
+        if len(compact) >= 3:
+            for n in (3, 4):
+                if len(compact) < n:
+                    continue
+                for i in range(len(compact) - n + 1):
+                    feats.append(f"c{n}:{compact[i : i + n]}")
+    # bigrammes de mots adjacents (contexte local sector/event)
+    for a, b in zip(words, words[1:]):
+        feats.append(f"bg:{a}_{b}")
+    return feats or ["empty"]
+
+
 def embed_text(text: str, dim: int = _EMBED_DIM) -> list[float]:
     """
-    Embedding déterministe léger (hash de tokens, dim=64) — fallback MVP offline.
-    Chemin recommandé: `requirements-full.txt` + BGE-M3 via LlamaIndex/HuggingFace.
+    Embedding déterministe offline (hash de features word/char-ngram, dim=384).
+
+    Conçu pour l'edge Privacy-by-Design sans télécharger un encodeur neural.
+    Chemin neural optionnel : `requirements-full.txt` + BGE-M3 (LlamaIndex) si
+    la collection Qdrant est en 768/1024 — sinon ce chemin hash reste la référence.
     """
     vec = [0.0] * dim
-    tokens = re.findall(r"[a-zA-Zàâäéèêëïîôùûüç0-9_]+", text.lower())
-    if not tokens:
-        tokens = ["empty"]
-    for token in tokens:
-        digest = hashlib.sha256(token.encode("utf-8")).digest()
-        for i in range(dim):
-            # octet cyclique → [-1, 1]
-            vec[i] += (digest[i % len(digest)] / 127.5) - 1.0
+    for feat in _feature_tokens(text):
+        digest = hashlib.blake2b(feat.encode("utf-8"), digest_size=32).digest()
+        # 2–3 projections par feature → densité contrôlée
+        for k in range(3):
+            idx = int.from_bytes(digest[k * 4 : (k + 1) * 4], "little") % dim
+            sign = 1.0 if digest[16 + k] % 2 == 0 else -1.0
+            vec[idx] += sign
     norm = math.sqrt(sum(v * v for v in vec)) or 1.0
     return [v / norm for v in vec]
 
@@ -518,12 +552,34 @@ def ensure_qdrant_index() -> int:
     try:
         client = _qdrant_client()
         names = {c.name for c in client.get_collections().collections}
-        if collection not in names:
+        recreate = False
+        if collection in names:
+            try:
+                info = client.get_collection(collection)
+                vectors = getattr(getattr(info.config, "params", None), "vectors", None)
+                size = getattr(vectors, "size", None)
+                if size is not None and int(size) != _EMBED_DIM:
+                    logger.warning(
+                        "Collection %s dim=%s ≠ %s — recreation index hash-ngram",
+                        collection,
+                        size,
+                        _EMBED_DIM,
+                    )
+                    client.delete_collection(collection)
+                    recreate = True
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("Inspection collection: %s", exc)
+        if collection not in names or recreate:
             client.create_collection(
                 collection_name=collection,
                 vectors_config=qm.VectorParams(size=_EMBED_DIM, distance=qm.Distance.COSINE),
             )
-            logger.info("Collection Qdrant créée: %s (dim=%d)", collection, _EMBED_DIM)
+            logger.info(
+                "Collection Qdrant créée: %s (dim=%d backend=%s)",
+                collection,
+                _EMBED_DIM,
+                _EMBED_BACKEND,
+            )
 
         points = []
         for i, chunk in enumerate(chunks):
@@ -568,11 +624,11 @@ def query_qdrant(text: str, sector: str, language_code: str, top_k: int = 3) -> 
     if llama_hits:
         return llama_hits
 
-    # Chemin embeddings hash (toujours si qdrant-client présent)
+    # Chemin embeddings hash-ngram (référence edge offline)
     if not settings.stub_mode_force and not _hash_fallback_warned:
-        logger.warning(
-            "RAG fallback embeddings hash 64D actif (BGE-M3 indisponible). "
-            "Installez requirements-full.txt pour prioriser BGE-M3."
+        logger.info(
+            "RAG embeddings %s actifs (BGE-M3 optionnel via requirements-full.txt).",
+            _EMBED_BACKEND,
         )
         _hash_fallback_warned = True
     try:
@@ -617,15 +673,15 @@ def _query_qdrant_llamaindex(
 
     try:
         client = _qdrant_client()
-        # Ne pas forcer LlamaIndex si la collection utilise nos vecteurs hash (dim 64)
+        # Ne pas forcer LlamaIndex si la collection utilise nos vecteurs hash-ngram (dim 384)
         info = client.get_collection(settings.qdrant_collection)
         size = getattr(getattr(info, "config", None), "params", None)
         vector_size = None
         if size is not None and hasattr(size, "vectors"):
             vectors = size.vectors
             vector_size = getattr(vectors, "size", None)
-        if vector_size is not None and vector_size != 1024 and vector_size != 768:
-            # Collection MVP hash — laisser le chemin hash
+        if vector_size is not None and vector_size not in (768, 1024):
+            # Collection hash-ngram edge — laisser le chemin hash
             return []
 
         vector_store = QdrantVectorStore(
@@ -670,3 +726,8 @@ def backend_name() -> str:
     if qdrant_wanted() and is_connected():
         return "qdrant"
     return "lexicon-local"
+
+
+def embedding_info() -> dict[str, str | int]:
+    return {"backend": embedding_backend(), "dim": embedding_dim()}
+

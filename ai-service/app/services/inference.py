@@ -41,6 +41,50 @@ _AI_SERVICE_ROOT = Path(__file__).resolve().parent.parent
 
 _KNOWN_LANGS = frozenset({"fr", "en", "camfranglais", "pidgin"})
 
+_REQUIRED_PLACEHOLDERS = ("[CIVILITE]", "[SOLDE_POINTS]", "[NOM_SECTEUR]")
+
+
+def polish_sms_template(text: str) -> str:
+    """Nettoie les artefacts GGUF courants tout en préservant les placeholders Zero-PII."""
+    if not text:
+        return text
+    out = text.strip()
+    # Une seule ligne SMS
+    out = out.splitlines()[0].strip()
+    # Guillemets / markdown résiduels
+    out = out.strip("`\"'«»")
+    # Espaces autour des placeholders
+    out = re.sub(r"\[\s*(CIVILITE|SOLDE_POINTS|NOM_SECTEUR)\s*\]", r"[\1]", out)
+    # Artefacts FR fréquents du 7B non LoRA
+    replacements = (
+        (r"\bd['’]\s+fid[eé]lit[eé]", "de fidélité"),
+        (r"\bl['’]\s+offre", "l'offre"),
+        (r"\s{2,}", " "),
+        (r"\s+([,.;:!?])", r"\1"),
+        (r"points\s+d['’]\s*fid", "points de fid"),
+    )
+    for pat, repl in replacements:
+        out = re.sub(pat, repl, out, flags=re.IGNORECASE)
+    # Couper les hallucinations après le dernier placeholder (ex. "…chez [NOM_SECTEUR] des activités…")
+    if "[NOM_SECTEUR]" in out:
+        head, _, tail = out.partition("[NOM_SECTEUR]")
+        # garder une courte fin grammaticale (?, !, .) sinon tronquer
+        tail = tail.strip()
+        if tail and not re.match(r"^[.!?]?\s*$", tail):
+            # Autoriser suffixes courts type " dès aujourd'hui." / " !"
+            if len(tail) > 28 or re.search(
+                r"\b(activit|NACAM|econom|économ|camer|secteur|code)\b",
+                tail,
+                re.IGNORECASE,
+            ):
+                # conserver ponctuation finale éventuelle
+                m = re.match(r"^([.!?]*)", tail)
+                punct = m.group(1) if m else ""
+                out = f"{head}[NOM_SECTEUR]{punct}".rstrip()
+            else:
+                out = f"{head}[NOM_SECTEUR] {tail}".strip()
+    return out.strip()
+
 # Templates Zero-PII par langue × secteur (placeholders littéraux)
 _STUB_TEMPLATES: dict[str, dict[str, str]] = {
     "fr": {
@@ -459,7 +503,7 @@ def _stub_generate(prompt: str) -> dict:
     lang = _parse_language(prompt)
     sector_key = _detect_sector_key(prompt)
     templates = _STUB_TEMPLATES.get(lang) or _STUB_TEMPLATES["fr"]
-    text = templates.get(sector_key) or templates["DEFAULT"]
+    text = polish_sms_template(templates.get(sector_key) or templates["DEFAULT"])
     tokens = max(1, len(text.split()))
     return {"text": text, "tokens_used": tokens, "inference_ms": 1, "stub": True}
 
@@ -532,7 +576,8 @@ def _ensure_chatml(prompt: str) -> str:
         # Éviter un second system long (prefill CPU ×2).
         return (
             "<|im_start|>system\n"
-            f"SMS Zero-PII, une ligne, placeholders littéraux. Langue: {lang}<|im_end|>\n"
+            f"SMS Zero-PII, une ligne, français correct, placeholders littéraux "
+            f"[CIVILITE]/[SOLDE_POINTS]/[NOM_SECTEUR]. Langue: {lang}<|im_end|>\n"
             f"<|im_start|>user\n{prompt}<|im_end|>\n"
             "<|im_start|>assistant\n"
         )
@@ -584,7 +629,7 @@ def generate(prompt: str, max_tokens: int = 48, temperature: float = 0.15) -> di
         _clear_infer_busy()
         _infer_lock.release()
     elapsed_ms = int((time.monotonic_ns() - t0) // 1_000_000)
-    text = output["choices"][0]["text"].strip()
+    text = polish_sms_template(output["choices"][0]["text"].strip())
     tokens_used = int(output.get("usage", {}).get("completion_tokens", len(text.split())))
     return {"text": text, "tokens_used": tokens_used, "inference_ms": elapsed_ms}
 
@@ -709,11 +754,14 @@ def build_chat_prompt(
     ev = event_type
 
     system_parts = [
-        "Tu es un assistant de fidélité Zero-PII. "
-        "Génère UNIQUEMENT un template SMS attrayant et créatif. "
+        "Tu es un assistant de fidélité Zero-PII pour le Cameroun (LoyaltySwitch EdgeIA). "
+        "Génère UNIQUEMENT un SMS d'une seule ligne, clair, grammaticalement correct, "
+        "ton professionnel chaleureux. "
         "Utilise littéralement [CIVILITE], [SOLDE_POINTS], [NOM_SECTEUR] "
-        "sans les remplacer. N'invente aucune donnée personnelle. "
-        "Jamais de vulgarité, sexualité, drogue ou insultes.",
+        "sans les remplacer ni les inventer. "
+        "Interdit : PII (noms, téléphones, montants FCFA bruts), vulgarité, sexualité, "
+        "drogue, insultes, markdown, guillemets, listes, explications. "
+        "Évite les fautes du type \"d' fidélité\" — écris \"de fidélité\".",
         f"Langue: {lang}",
         f"Style: {dynamic_style_guideline(lang, age_bucket=age, persona=pers, event_type=ev, lifecycle=life, reward=rew, departement=dep)}",
     ]

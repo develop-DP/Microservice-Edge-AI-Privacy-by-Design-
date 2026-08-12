@@ -46,6 +46,9 @@ class HealthResponse(BaseModel):
     # Verrou GGUF : une seule génération à la fois (generate + stream)
     inference_busy: bool = False
     busy_ms: Optional[int] = None
+    # Transparence jury : embeddings RAG (hash-ngram-384 ou neural)
+    embedding_backend: Optional[str] = None
+    embedding_dim: Optional[int] = None
 
 
 class ChatMessage(BaseModel):
