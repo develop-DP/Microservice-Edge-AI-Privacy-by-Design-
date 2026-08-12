@@ -155,6 +155,7 @@ Un besoin = une commande. La logique vit dans `scripts/*.sh` ; les `.cmd` racine
 | Besoin | Commande (local) |
 |--------|------------------|
 | **Stack GGUF + Qdrant** | `DEMO-REAL.cmd` ou `./scripts/demo.sh real` |
+| **Python 3.12 (recommandé)** | Voir [`ai-service/SETUP-PY312.md`](ai-service/SETUP-PY312.md) — `python3.12` / `py -3.12` / `.venv` local (**`venv312/` n’est plus tracké**) |
 | **Sans Docker du tout** | `SETUP-PY312-GGUF.cmd` puis `DEV-NODOCKER.cmd` (H2, pas PG/Redis) |
 | **Hybride host GGUF** | `DEV-HOST.cmd` (auto Python 3.12 + xgboost ; Docker = PG+Redis) |
 | **Mesures CPU réelles** | `CAPTURE-MESURES.cmd` → `docs/mesures-runtime.md` |
@@ -163,6 +164,7 @@ Un besoin = une commande. La logique vit dans `scripts/*.sh` ; les `.cmd` racine
 | **Python 3.12 + llama-cpp** | `SETUP-PY312-GGUF.cmd` |
 | **Parcours P1→P3** | `RUN-P1-P3.cmd` |
 | **Soutenance auth+otel+qdrant** | `DEMO-SOUTENANCE.cmd` |
+| Smoke démo ethno + PbD | `./scripts/demo-smoke.sh` (backend sur :8080) |
 | Télécharger le modèle seul | `DOWNLOAD-GGUF.cmd` ou `./scripts/download-gguf.sh` |
 | Arrêter la stack | `STOP.cmd` / hybride `STOP-HOST.cmd` |
 | Diagnostic backend | `DIAG-BACKEND.cmd` |

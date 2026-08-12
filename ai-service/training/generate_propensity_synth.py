@@ -8,7 +8,14 @@ import json
 import random
 from pathlib import Path
 
-_EVENTS = ["PAYDAY", "FESTIVAL", "MARKET_DAY", "TONTINE", "FUNERAL", "DEFAULT"]
+_EVENTS = [
+    "PAYDAY", "FESTIVAL", "MARKET_DAY", "TONTINE", "FUNERAL", "DEFAULT",
+    "BACK_TO_SCHOOL", "HARVEST", "RAMADAN", "DIASPORA_RETURN",
+]
+_KNOWN_CAL = {
+    "PAYDAY", "FESTIVAL", "MARKET_DAY", "TONTINE", "FUNERAL",
+    "BACK_TO_SCHOOL", "HARVEST", "RAMADAN", "DIASPORA_RETURN",
+}
 _LANGS = ["fr", "en", "camfranglais", "pidgin"]
 _AGES = ["AGE_18_25", "AGE_26_35", "AGE_36_50", "AGE_50_PLUS", "NA"]
 _SEX = ["H", "F", "NA"]
@@ -51,6 +58,7 @@ FEATURE_ORDER = [
     "age_26_35_x_mere_famille",
     "age_36_50_x_commercant",
     "age_18_25_x_jeune_urbain",
+    "cal_back_to_school", "cal_harvest", "cal_ramadan", "cal_diaspora_return",
 ]
 
 
@@ -85,7 +93,7 @@ def to_vector(row: dict) -> list[float]:
         1.0 if ev == "MARKET_DAY" else 0.0,
         1.0 if ev == "TONTINE" else 0.0,
         1.0 if ev == "FUNERAL" else 0.0,
-        1.0 if ev not in ("PAYDAY", "FESTIVAL", "MARKET_DAY", "TONTINE", "FUNERAL") else 0.0,
+        1.0 if ev not in _KNOWN_CAL else 0.0,
         1.0 if lang in ("camfranglais", "pidgin") else 0.0,
         1.0 if age == "AGE_18_25" else 0.0,
         1.0 if age == "AGE_26_35" else 0.0,
@@ -134,6 +142,10 @@ def to_vector(row: dict) -> list[float]:
         1.0 if age == "AGE_26_35" and mere else 0.0,
         1.0 if age == "AGE_36_50" and commercant else 0.0,
         1.0 if age == "AGE_18_25" and jeune else 0.0,
+        1.0 if ev == "BACK_TO_SCHOOL" else 0.0,
+        1.0 if ev == "HARVEST" else 0.0,
+        1.0 if ev == "RAMADAN" else 0.0,
+        1.0 if ev == "DIASPORA_RETURN" else 0.0,
     ]
 
 
@@ -147,6 +159,14 @@ def ethno_label_prob(row: dict, rng: random.Random) -> float:
         p += 0.35 # High liquidity -> present bias (dépenses élevées)
     elif ev == "FESTIVAL":
         p += 0.30
+    elif ev == "DIASPORA_RETURN":
+        p += 0.28  # transferts / retrouvailles
+    elif ev == "HARVEST":
+        p += 0.22  # revenus agricoles
+    elif ev == "BACK_TO_SCHOOL":
+        p += 0.08  # achats ciblés mais liquidité contrainte
+    elif ev == "RAMADAN":
+        p += 0.05  # consommation soirée, ton discret
     elif ev == "MARKET_DAY":
         p += 0.12 # Tentation jours de marché
     elif ev == "TONTINE":

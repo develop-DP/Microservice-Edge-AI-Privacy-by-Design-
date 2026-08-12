@@ -42,4 +42,18 @@ class GuardrailServiceCheckTest {
         assertThat(r.blocked()).isTrue();
         assertThat(r.reason()).isEqualTo("MISSING_TEMPLATE_VARS");
     }
+
+    @Test
+    void checkContent_allowsAbstractMetadataCodes() {
+        assertThat(guardrailService.checkContent("CM").blocked()).isFalse();
+        assertThat(guardrailService.checkContent("BASSIN_CONGO").blocked()).isFalse();
+        assertThat(guardrailService.checkContent("camfranglais").blocked()).isFalse();
+    }
+
+    @Test
+    void checkContent_blocksPiiInMetadata() {
+        var r = guardrailService.checkContent("Jean Dupont");
+        assertThat(r.blocked()).isTrue();
+        assertThat(r.reason()).isEqualTo("PII_DETECTED");
+    }
 }

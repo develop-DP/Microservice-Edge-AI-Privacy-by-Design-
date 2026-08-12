@@ -49,6 +49,12 @@ public record PropensityFeatures(
         Integer daysSinceLastRedeem
 ) {
 
+    /** Types calendrier avec one-hot dédié (hors cal_default). */
+    private static final List<String> KNOWN_CALENDAR_EVENTS = List.of(
+            "PAYDAY", "FESTIVAL", "MARKET_DAY", "TONTINE", "FUNERAL",
+            "BACK_TO_SCHOOL", "HARVEST", "RAMADAN", "DIASPORA_RETURN"
+    );
+
     public static final List<String> FEATURE_ORDER = List.of(
             "points_norm",
             "cal_payday", "cal_festival", "cal_market", "cal_tontine", "cal_funeral", "cal_default",
@@ -76,7 +82,9 @@ public record PropensityFeatures(
             "sex_female_x_mere_famille",
             "age_26_35_x_mere_famille",
             "age_36_50_x_commercant",
-            "age_18_25_x_jeune_urbain"
+            "age_18_25_x_jeune_urbain",
+            // Ethno calendar (append-only — retrain logreg v3)
+            "cal_back_to_school", "cal_harvest", "cal_ramadan", "cal_diaspora_return"
     );
 
     public static PropensityFeatures from(IncentiveRequest request, List<CulturalContext> events) {
@@ -123,7 +131,7 @@ public record PropensityFeatures(
         x[i++] = "MARKET_DAY".equals(ev) ? 1 : 0;
         x[i++] = "TONTINE".equals(ev) ? 1 : 0;
         x[i++] = "FUNERAL".equals(ev) ? 1 : 0;
-        x[i++] = (!List.of("PAYDAY", "FESTIVAL", "MARKET_DAY", "TONTINE", "FUNERAL").contains(ev)) ? 1 : 0;
+        x[i++] = (!KNOWN_CALENDAR_EVENTS.contains(ev)) ? 1 : 0;
         x[i++] = ("camfranglais".equalsIgnoreCase(languageCode) || "pidgin".equalsIgnoreCase(languageCode)) ? 1 : 0;
         x[i++] = "AGE_18_25".equals(ageBucket) ? 1 : 0;
         x[i++] = "AGE_26_35".equals(ageBucket) ? 1 : 0;
@@ -179,7 +187,12 @@ public record PropensityFeatures(
         x[i++] = (female && mere) ? 1 : 0;
         x[i++] = ("AGE_26_35".equals(ageBucket) && mere) ? 1 : 0;
         x[i++] = ("AGE_36_50".equals(ageBucket) && commercant) ? 1 : 0;
-        x[i] = ("AGE_18_25".equals(ageBucket) && jeune) ? 1 : 0;
+        x[i++] = ("AGE_18_25".equals(ageBucket) && jeune) ? 1 : 0;
+        // Ethno calendar append-only
+        x[i++] = "BACK_TO_SCHOOL".equals(ev) ? 1 : 0;
+        x[i++] = "HARVEST".equals(ev) ? 1 : 0;
+        x[i++] = "RAMADAN".equals(ev) ? 1 : 0;
+        x[i] = "DIASPORA_RETURN".equals(ev) ? 1 : 0;
         return x;
     }
 

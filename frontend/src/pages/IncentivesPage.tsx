@@ -1547,6 +1547,56 @@ export default function IncentivesPage() {
                             </select>
                           </div>
                           <div className="field">
+                            <label htmlFor="preferredLanguage">Langue préférée (PbD)</label>
+                            <select
+                              id="preferredLanguage"
+                              className="input"
+                              value={form.abstractMetadata?.preferredLanguage ?? ''}
+                              onChange={e => {
+                                const preferredLanguage = e.target.value || undefined
+                                setForm(f => ({
+                                  ...f,
+                                  abstractMetadata: {
+                                    ...f.abstractMetadata,
+                                    preferredLanguage,
+                                  },
+                                  // Aligne le code langue pipeline si renseigné
+                                  ...(preferredLanguage
+                                    ? { languageCode: preferredLanguage as LanguageCode }
+                                    : {}),
+                                }))
+                              }}
+                            >
+                              <option value="">—</option>
+                              {LANGUAGES.map(l => (
+                                <option key={l.code} value={l.code}>{l.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="culturalArea">Aire culturelle (PbD)</label>
+                            <select
+                              id="culturalArea"
+                              className="input"
+                              value={form.abstractMetadata?.culturalArea ?? ''}
+                              onChange={e => {
+                                const culturalArea = e.target.value || undefined
+                                setForm(f => ({
+                                  ...f,
+                                  abstractMetadata: {
+                                    ...f.abstractMetadata,
+                                    culturalArea,
+                                  },
+                                }))
+                              }}
+                            >
+                              <option value="">—</option>
+                              {CULTURAL_AREAS.map(a => (
+                                <option key={a.code} value={a.code}>{a.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
                             <label htmlFor="liquiditySelfReport">Liquidité ressentie (1–5)</label>
                             <select
                               id="liquiditySelfReport"

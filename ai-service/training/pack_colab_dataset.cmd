@@ -4,8 +4,12 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 
 set "PY="
-if exist "..\.venv\Scripts\python.exe" set "PY=..\.venv\Scripts\python.exe"
+if defined PYTHON set "PY=%PYTHON%"
+if not defined PY if exist "..\.venv\Scripts\python.exe" set "PY=..\.venv\Scripts\python.exe"
 if not defined PY if exist "..\..\venv312\Scripts\python.exe" set "PY=..\..\venv312\Scripts\python.exe"
+if not defined PY (
+  where py >nul 2>&1 && for /f "delims=" %%P in ('py -3.12 -c "import sys; print(sys.executable)" 2^>nul') do set "PY=%%P"
+)
 if not defined PY set "PY=python"
 
 if not exist "dataset\loyalty_sms_zeropii.jsonl" (

@@ -71,16 +71,9 @@ public class GuardrailService {
         if (template == null || template.isBlank()) {
             return new CheckResult(true, "EMPTY_TEMPLATE", buildFallback());
         }
-        if (piiPattern().matcher(template).find()) {
-            guardrailTriggerCounter.increment();
-            return new CheckResult(true, "PII_DETECTED", buildFallback());
-        }
-        String lower = template.toLowerCase();
-        for (String term : forbiddenTerms()) {
-            if (lower.contains(term)) {
-                guardrailTriggerCounter.increment();
-                return new CheckResult(true, "FORBIDDEN_MEDICAL:" + term, buildFallback());
-            }
+        CheckResult content = checkContent(template);
+        if (content.blocked()) {
+            return content;
         }
         boolean hasAllVariables = REQUIRED_VARIABLES.stream().allMatch(template::contains);
         if (!hasAllVariables) {
@@ -88,6 +81,27 @@ public class GuardrailService {
             return new CheckResult(true, "MISSING_TEMPLATE_VARS", buildFallback());
         }
         return new CheckResult(false, null, template);
+    }
+
+    /**
+     * Contrôle PII / termes interdits pour métadonnées abstraites (pas de placeholders SMS).
+     */
+    public CheckResult checkContent(String text) {
+        if (text == null || text.isBlank()) {
+            return new CheckResult(false, null, text);
+        }
+        if (piiPattern().matcher(text).find()) {
+            guardrailTriggerCounter.increment();
+            return new CheckResult(true, "PII_DETECTED", buildFallback());
+        }
+        String lower = text.toLowerCase();
+        for (String term : forbiddenTerms()) {
+            if (lower.contains(term)) {
+                guardrailTriggerCounter.increment();
+                return new CheckResult(true, "FORBIDDEN_MEDICAL:" + term, buildFallback());
+            }
+        }
+        return new CheckResult(false, null, text);
     }
 
     public String validate(String template) {

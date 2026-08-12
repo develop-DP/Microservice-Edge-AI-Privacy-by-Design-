@@ -40,6 +40,9 @@ dist/
 **/.venv/
 **/.pytest_cache/
 *.pyc
+# Ancien venv Windows tracké par erreur — ne plus versionner (~247 Mo).
+# Voir ai-service/SETUP-PY312.md (Python 3.12 système / .venv local).
+/venv312/
 
 # ── Modèles GGUF ────────────────────────────────────────────
 **/*.gguf

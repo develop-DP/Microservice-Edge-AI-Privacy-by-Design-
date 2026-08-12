@@ -20,7 +20,19 @@ class PropensityFeaturesTest {
         IncentiveRequest req = base();
         double[] v = PropensityFeatures.from(req, List.of()).toVector();
         assertThat(v).hasSize(PropensityFeatures.FEATURE_ORDER.size());
-        assertThat(PropensityFeatures.FEATURE_ORDER).hasSize(55);
+        assertThat(PropensityFeatures.FEATURE_ORDER).hasSize(59);
+    }
+
+    @Test
+    void ethnoCalendarEvents_setDedicatedOneHots() {
+        IncentiveRequest req = base();
+        var ctx = new com.loyaltyswitch.edgeAI.domain.model.CulturalContext();
+        ctx.setEventType("BACK_TO_SCHOOL");
+        double[] v = PropensityFeatures.from(req, List.of(ctx)).toVector();
+        int calDefault = PropensityFeatures.FEATURE_ORDER.indexOf("cal_default");
+        int calRentree = PropensityFeatures.FEATURE_ORDER.indexOf("cal_back_to_school");
+        assertThat(v[calDefault]).isEqualTo(0.0);
+        assertThat(v[calRentree]).isEqualTo(1.0);
     }
 
     @Test

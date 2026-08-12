@@ -59,6 +59,7 @@ FEATURE_ORDER = [
     "age_26_35_x_mere_famille",
     "age_36_50_x_commercant",
     "age_18_25_x_jeune_urbain",
+    "cal_back_to_school", "cal_harvest", "cal_ramadan", "cal_diaspora_return",
 ]
 
 
@@ -174,7 +175,7 @@ def main() -> None:
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     payload = {
-        "model_id": "logreg-trained-v2",
+        "model_id": "logreg-trained-v3",
         "bias": float(logreg.intercept_[0]),
         "feature_order": FEATURE_ORDER,
         "weights": [float(w) for w in logreg.coef_[0]],

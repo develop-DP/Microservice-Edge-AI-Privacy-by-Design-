@@ -124,7 +124,6 @@ INSERT INTO cultural_context (event_type, event_name, start_date, end_date, tone
 -- Fête du Mazagway (Mora)
 ('FESTIVAL',  'Fête du Mazagway 2026',     '2026-12-18', '2026-12-20', 'FESTIVE',    'CM-NORD');
 
--- Index sur les nouvelles entrées 2026
+-- Index sur les nouvelles entrées 2026 (portable PG + H2 nodocker — pas d'index partiel)
 CREATE INDEX IF NOT EXISTS idx_cultural_context_2026
-  ON cultural_context (start_date, end_date)
-  WHERE start_date >= '2026-01-01';
+  ON cultural_context (start_date, end_date);

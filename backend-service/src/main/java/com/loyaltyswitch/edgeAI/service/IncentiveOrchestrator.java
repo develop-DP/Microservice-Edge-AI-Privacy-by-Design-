@@ -45,11 +45,11 @@ public class IncentiveOrchestrator {
         Integer liquiditySelfReport = null;
         if (request.getAbstractMetadata() != null) {
             String culturalArea = request.getAbstractMetadata().getCulturalArea();
-            if (culturalArea != null && guardrailService.check(culturalArea).blocked()) {
+            if (culturalArea != null && guardrailService.checkContent(culturalArea).blocked()) {
                 throw new IllegalArgumentException("PII or forbidden content detected in culturalArea");
             }
             String prefLang = request.getAbstractMetadata().getPreferredLanguage();
-            if (prefLang != null && guardrailService.check(prefLang).blocked()) {
+            if (prefLang != null && guardrailService.checkContent(prefLang).blocked()) {
                 throw new IllegalArgumentException("PII or forbidden content detected in preferredLanguage");
             }
             liquiditySelfReport = request.getAbstractMetadata().getLiquiditySelfReport();
