@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# DEV-HOST (hybride) — Postgres/Redis (+ Qdrant opt.) en Docker ; AI + Backend (+ FE) sur l'hôte.
-# Remplace / complète DEV-HOST.cmd Windows.
+# DEV-HOST (hybride) — infra Docker + AI/Backend/Frontend sur l'hôte.
 #
 # Usage:
-#   ./scripts/demo-host.sh              # PG+Redis Docker, AI stub/GGUF host, BE host
-#   ./scripts/demo-host.sh qdrant       # + profil Qdrant
-#   ./scripts/demo-host.sh smoke        # smoke si stack déjà up
-#   ./scripts/demo-host.sh stop         # arrête process hôte + compose infra
-#   ./scripts/demo-host.sh nodocker     # fallback H2 (pas de Docker) → demo-host-nodocker.sh
+#   ./scripts/demo-host.sh                 # PG+Redis + AI/BE/FE (JWT off)
+#   ./scripts/demo-host.sh qdrant          # + Qdrant RAG
+#   ./scripts/demo-host.sh full            # + Keycloak/JWT + Gateway :8088 + Observability
+#                                          #   (+ Qdrant). Alias: soutenance
+#   ./scripts/demo-host.sh smoke           # smoke si stack déjà up
+#   ./scripts/demo-host.sh stop            # arrête process hôte + infra DEV-HOST
+#   ./scripts/demo-host.sh nodocker        # fallback H2 (pas de Docker)
 #
 # Env utiles :
-#   STUB_MODE_FORCE=true|false   (défaut: true si pas de GGUF)
-#   SKIP_FRONTEND=1              ne démarre pas Vite
+#   STUB_MODE_FORCE=true|false
+#   SKIP_FRONTEND=1
 #   AI_PORT=8000 BACKEND_PORT=8080 FE_PORT=5173
 set -euo pipefail
 
@@ -23,6 +24,9 @@ MODE="${1:-up}"
 AI_PORT="${AI_PORT:-8000}"
 BACKEND_PORT="${BACKEND_PORT:-8080}"
 FE_PORT="${FE_PORT:-5173}"
+
+COMPOSE_BASE=(docker compose -f docker-compose.yml)
+COMPOSE_FULL=(docker compose -f docker-compose.yml -f docker-compose.dev-host.yml)
 
 die() { echo "ERREUR : $*" >&2; exit 1; }
 have_docker() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
@@ -36,8 +40,8 @@ wait_http() {
   local code=000
   for i in $(seq 1 "$n"); do
     code=$(curl -s -m 2 -o /dev/null -w "%{http_code}" "$url" 2>/dev/null || echo 000)
-    if [[ "$code" == "200" ]]; then
-      echo "OK  $label (HTTP 200, try=$i)"
+    if [[ "$code" == "200" || "$code" == "302" ]]; then
+      echo "OK  $label (HTTP $code, try=$i)"
       return 0
     fi
     sleep 2
@@ -64,15 +68,15 @@ stop_host_procs() {
 stop_all() {
   stop_host_procs
   if have_docker; then
-    echo "=== docker compose stop infra ==="
-    # Ne stoppe que l'infra DEV-HOST (pas toute une stack soutenance éventuelle)
-    docker compose stop postgres redis 2>/dev/null || true
-    docker compose --profile qdrant stop qdrant 2>/dev/null || true
+    echo "=== docker compose stop DEV-HOST infra ==="
+    "${COMPOSE_FULL[@]}" --profile qdrant --profile auth --profile gateway --profile observability \
+      stop postgres redis qdrant keycloak gateway otel-collector prometheus grafana 2>/dev/null || true
+    "${COMPOSE_BASE[@]}" stop postgres redis 2>/dev/null || true
   fi
   echo "stopped"
 }
 
-start_infra() {
+start_infra_base() {
   local with_qdrant="${1:-0}"
   [[ -f .env ]] || cp .env.example .env
   if ! have_docker; then
@@ -82,18 +86,47 @@ start_infra() {
   echo "=== Docker infra (postgres + redis${with_qdrant:+ + qdrant}) ==="
   if [[ "$with_qdrant" == "1" ]]; then
     export QDRANT_ENABLED=true
-    docker compose --profile qdrant up -d postgres redis qdrant
+    "${COMPOSE_BASE[@]}" --profile qdrant up -d postgres redis qdrant
   else
-    docker compose up -d postgres redis
+    "${COMPOSE_BASE[@]}" up -d postgres redis
   fi
-  # wait postgres
   for i in $(seq 1 30); do
+    if docker exec loyalty_postgres pg_isready -U loyalty_user -d loyaltyswitch >/dev/null 2>&1; then
+      echo "OK  postgres ready"
+      return 0
+    fi
+    sleep 2
+  done
+  die "postgres pas prêt"
+}
+
+start_infra_full() {
+  [[ -f .env ]] || cp .env.example .env
+  if ! have_docker; then
+    die "Mode full nécessite Docker (Keycloak/Gateway/OTEL). Sans Docker : ./scripts/demo-host.sh nodocker"
+  fi
+  export QDRANT_ENABLED=true
+  echo "=== Docker infra FULL (PG+Redis+Qdrant+Keycloak+Gateway+Observability) ==="
+  "${COMPOSE_FULL[@]}" \
+    --profile qdrant --profile auth --profile gateway --profile observability \
+    up -d postgres redis qdrant keycloak gateway otel-collector prometheus grafana
+
+  for i in $(seq 1 40); do
     if docker exec loyalty_postgres pg_isready -U loyalty_user -d loyaltyswitch >/dev/null 2>&1; then
       echo "OK  postgres ready"
       break
     fi
     sleep 2
   done
+
+  # Keycloak import realm — peut prendre 30–90 s
+  echo "Attente Keycloak :8180 …"
+  wait_http "http://127.0.0.1:8180/realms/loyaltyswitch" "keycloak realm" 60 \
+    || echo "WARN Keycloak pas encore prêt — JWT pourra échouer temporairement"
+
+  wait_http "http://127.0.0.1:9090/-/ready" "prometheus" 30 || true
+  wait_http "http://127.0.0.1:3000/api/health" "grafana" 30 || true
+  # gateway :8088 — 502 tant que BE/FE hôte pas up ; on vérifie après
 }
 
 start_ai() {
@@ -108,11 +141,10 @@ start_ai() {
   if [[ "${STUB_MODE_FORCE:-}" == "false" ]] && have_gguf; then
     stub=false
   elif have_gguf && [[ "${STUB_MODE_FORCE:-}" != "true" ]]; then
-    # GGUF présent : tenter réel si llama_cpp importable
     if python3 -c "import llama_cpp" 2>/dev/null; then
       stub=false
     else
-      echo "AVERTISSEMENT : GGUF présent mais llama_cpp absent → stub (pip install -r ai-service/requirements-gguf-host.txt)"
+      echo "AVERTISSEMENT : GGUF présent mais llama_cpp absent → stub"
       stub=true
     fi
   fi
@@ -121,13 +153,14 @@ start_ai() {
   (
     cd "$ROOT/ai-service"
     export ALLOW_STUB_FALLBACK=true
+    export QDRANT_ENABLED="${QDRANT_ENABLED:-false}"
     if [[ "$stub" == "true" ]]; then
       export STUB_MODE_FORCE=true
-      export QDRANT_ENABLED="${QDRANT_ENABLED:-false}"
     else
       export STUB_MODE_FORCE=false
-      export QDRANT_ENABLED="${QDRANT_ENABLED:-false}"
     fi
+    # OTEL optionnel vers collector Docker
+    export OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT:-http://127.0.0.1:4318}"
     nohup python3 -m uvicorn app.main:app --host 127.0.0.1 --port "$AI_PORT" \
       >"$PID_DIR/ai.log" 2>&1 &
     echo $! >"$PID_DIR/ai.pid"
@@ -136,6 +169,7 @@ start_ai() {
 }
 
 start_backend() {
+  local profile="${1:-dev}"
   if curl -s -m 2 -o /dev/null -w "%{http_code}" "http://127.0.0.1:${BACKEND_PORT}/actuator/health" 2>/dev/null | grep -q 200; then
     echo "Backend déjà UP :${BACKEND_PORT}"
     return 0
@@ -147,7 +181,7 @@ start_backend() {
   fi
   [[ -f "$jar" ]] || die "jar backend introuvable"
 
-  echo "=== start backend host :${BACKEND_PORT} (profile=dev, PG localhost) ==="
+  echo "=== start backend host :${BACKEND_PORT} (profile=$profile) ==="
   (
     cd "$ROOT/backend-service"
     export SPRING_DATASOURCE_URL="${SPRING_DATASOURCE_URL:-jdbc:postgresql://localhost:5432/loyaltyswitch?sslmode=disable}"
@@ -155,7 +189,14 @@ start_backend() {
     export SPRING_DATASOURCE_PASSWORD="${SPRING_DATASOURCE_PASSWORD:-loyalty_pass}"
     export REDIS_HOST="${REDIS_HOST:-localhost}"
     export AI_SERVICE_URL="${AI_SERVICE_URL:-http://127.0.0.1:${AI_PORT}}"
-    nohup java -jar "$jar" --spring.profiles.active=dev \
+    # JWT depuis l'hôte → Keycloak publié sur localhost:8180
+    export JWT_ISSUER_URI="${JWT_ISSUER_URI:-http://localhost:8180/realms/loyaltyswitch}"
+    export JWT_JWK_SET_URI="${JWT_JWK_SET_URI:-http://localhost:8180/realms/loyaltyswitch/protocol/openid-connect/certs}"
+    export OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT:-http://127.0.0.1:4318}"
+    if [[ "$profile" == "prod" ]]; then
+      export OTEL_TRACING_ENABLED="${OTEL_TRACING_ENABLED:-true}"
+    fi
+    nohup java -jar "$jar" --spring.profiles.active="$profile" \
       --server.port="$BACKEND_PORT" \
       >"$PID_DIR/backend.log" 2>&1 &
     echo $! >"$PID_DIR/backend.pid"
@@ -164,31 +205,44 @@ start_backend() {
 }
 
 start_frontend() {
+  local auth_enabled="${1:-false}"
   [[ "${SKIP_FRONTEND:-0}" == "1" ]] && { echo "SKIP frontend"; return 0; }
   if curl -s -m 2 -o /dev/null -w "%{http_code}" "http://127.0.0.1:${FE_PORT}/" 2>/dev/null | grep -qE '200|304'; then
     echo "Frontend déjà UP :${FE_PORT}"
     return 0
   fi
   command -v npm >/dev/null || { echo "SKIP frontend (npm absent)"; return 0; }
-  echo "=== start frontend :${FE_PORT} ==="
+  echo "=== start frontend :${FE_PORT} (VITE_AUTH_ENABLED=$auth_enabled) ==="
   (
     cd "$ROOT/frontend"
     [[ -d node_modules ]] || npm ci
     export VITE_API_BASE_URL="${VITE_API_BASE_URL:-http://127.0.0.1:${BACKEND_PORT}}"
+    export VITE_AUTH_ENABLED="$auth_enabled"
+    export VITE_KEYCLOAK_URL="${VITE_KEYCLOAK_URL:-http://localhost:8180}"
+    export VITE_KEYCLOAK_REALM="${VITE_KEYCLOAK_REALM:-loyaltyswitch}"
+    export VITE_KEYCLOAK_CLIENT_ID="${VITE_KEYCLOAK_CLIENT_ID:-loyalty-frontend}"
     nohup npm run dev -- --host 127.0.0.1 --port "$FE_PORT" \
       >"$PID_DIR/frontend.log" 2>&1 &
     echo $! >"$PID_DIR/frontend.pid"
   )
-  # Vite peut répondre 200 un peu plus tard
-  wait_http "http://127.0.0.1:${FE_PORT}/" "frontend" 30 || echo "WARN frontend pas encore prêt — voir $PID_DIR/frontend.log"
+  wait_http "http://127.0.0.1:${FE_PORT}/" "frontend" 30 \
+    || echo "WARN frontend pas encore prêt — voir $PID_DIR/frontend.log"
 }
 
 print_urls() {
+  local full="${1:-0}"
   echo
   echo "=== DEV-HOST prêt ==="
   echo "UI       http://127.0.0.1:${FE_PORT}"
   echo "Backend  http://127.0.0.1:${BACKEND_PORT}/actuator/health"
   echo "AI       http://127.0.0.1:${AI_PORT}/health"
+  if [[ "$full" == "1" ]]; then
+    echo "Gateway  http://127.0.0.1:8088"
+    echo "Keycloak http://127.0.0.1:8180  (realm loyaltyswitch — demo/demo)"
+    echo "Prom     http://127.0.0.1:9090"
+    echo "Grafana  http://127.0.0.1:3000  (admin / GF_SECURITY_ADMIN_PASSWORD)"
+    echo "OTEL     http://127.0.0.1:4318  (OTLP HTTP)"
+  fi
   echo "Logs     $PID_DIR/*.log"
   echo "Smoke    ./scripts/demo-smoke.sh"
   echo "Stop     ./scripts/demo-host.sh stop   (ou STOP-HOST.cmd)"
@@ -197,16 +251,33 @@ print_urls() {
 run_up() {
   local qdrant=0
   [[ "${1:-}" == "qdrant" ]] && qdrant=1
-  start_infra "$qdrant"
+  start_infra_base "$qdrant"
   if [[ "$qdrant" == "1" ]]; then
     export QDRANT_ENABLED=true
   else
     export QDRANT_ENABLED=false
   fi
   start_ai
-  start_backend
-  start_frontend
-  print_urls
+  start_backend dev
+  start_frontend false
+  print_urls 0
+  "$ROOT/scripts/demo-smoke.sh" "http://127.0.0.1:${BACKEND_PORT}" || true
+}
+
+run_full() {
+  export QDRANT_ENABLED=true
+  start_infra_full
+  start_ai
+  # JWT on — profil prod (pas de SecurityConfig @Profile("dev"))
+  start_backend prod
+  start_frontend true
+  # Gateway voit maintenant les ports hôte
+  sleep 2
+  wait_http "http://127.0.0.1:8088/actuator/health" "gateway→backend" 20 \
+    || echo "WARN gateway :8088 — vérifier nginx.dev-host.conf / host.docker.internal"
+  print_urls 1
+  # Smoke avec token Keycloak si possible
+  export DEMO_SMOKE_AUTH=1
   "$ROOT/scripts/demo-smoke.sh" "http://127.0.0.1:${BACKEND_PORT}" || true
 }
 
@@ -224,10 +295,13 @@ case "$MODE" in
   qdrant)
     run_up qdrant
     ;;
+  full|soutenance)
+    run_full
+    ;;
   up|""|host)
     run_up
     ;;
   *)
-    die "usage: $0 [up|qdrant|smoke|stop|nodocker]"
+    die "usage: $0 [up|qdrant|full|soutenance|smoke|stop|nodocker]"
     ;;
 esac

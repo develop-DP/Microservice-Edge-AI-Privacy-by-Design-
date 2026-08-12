@@ -5,20 +5,23 @@ Objectif : démo **fluide** (incitations mode rapide) + **une** preuve GGUF pré
 ## Ordre de boot
 
 1. Docker Desktop démarré  
-2. `DEV-HOST.cmd` **ou** `./scripts/demo-host.sh` (**ou** `DEV-HOST.cmd qdrant` / `./scripts/demo-host.sh qdrant`)  
-   - Postgres → Redis → (Qdrant si arg) → AI GGUF/stub hôte → Backend → Frontend  
+2. `DEV-HOST.cmd` / `./scripts/demo-host.sh`  
+   - Quotidien : JWT off  
+   - `qdrant` : + RAG vectoriel  
+   - **`full` / `soutenance`** : + Keycloak/JWT + Gateway `:8088` + Prometheus/Grafana/OTEL (+ Qdrant)  
 3. Attendre `generation_ready=true` sur `http://127.0.0.1:8000/health` (GGUF)  
    - Warm-up CPU : **jusqu’à 30–45 min** la première fois ; stub = immédiat  
-4. UI jury : **`http://127.0.0.1:5173`** (pas `localhost` — cookies / HMR)
+4. UI jury : **`http://127.0.0.1:5173`** (ou gateway **`http://127.0.0.1:8088`** en mode full)
 
-Sans Docker : `./scripts/demo-host.sh nodocker` (H2 + AI stub).
+Sans Docker : `./scripts/demo-host.sh nodocker` (H2 + AI stub — pas d’auth/gateway/obs).
 
 ### RAG : Qdrant vs lexicon
 
 | Commande | `rag_backend` attendu | Discours oral |
 |----------|----------------------|---------------|
 | `DEV-HOST.cmd` / `./scripts/demo-host.sh` | `lexicon-local` | Lexique ethno local, pas Qdrant |
-| `DEV-HOST.cmd qdrant` / `./scripts/demo-host.sh qdrant` | `qdrant` | Vectoriel Qdrant (+ embeddings hash 64D si BGE absent) |
+| `DEV-HOST.cmd qdrant` / `./scripts/demo-host.sh qdrant` | `qdrant` | Vectoriel Qdrant |
+| `DEV-HOST.cmd full` | `qdrant` + JWT + gateway + obs | Stack complète hybride |
 
 Ne pas revendiquer Qdrant sans le profil `qdrant`.
 

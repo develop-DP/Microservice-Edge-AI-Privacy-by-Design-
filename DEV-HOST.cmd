@@ -1,6 +1,12 @@
 @echo off
-REM DEV-HOST — hybride : Postgres/Redis (+ Qdrant) Docker, AI/BE/FE sur l'hote.
+REM DEV-HOST — hybride : infra Docker, AI/BE/FE sur l'hote.
 REM Canonical : scripts\demo-host.sh
+REM
+REM   DEV-HOST.cmd              quotidien (JWT off)
+REM   DEV-HOST.cmd qdrant       + RAG Qdrant
+REM   DEV-HOST.cmd full         + Keycloak/JWT + Gateway :8088 + Observability
+REM   DEV-HOST.cmd soutenance   alias de full
+REM   DEV-HOST.cmd stop
 setlocal EnableExtensions
 cd /d "%~dp0"
 

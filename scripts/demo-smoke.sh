@@ -11,6 +11,25 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 echo "=== EdgeIA demo smoke ==="
 echo "BASE=$BASE"
 AI_BASE="${AI_BASE_URL:-http://127.0.0.1:8000}"
+AUTH_HEADER=()
+
+# JWT optionnel (DEV-HOST full / profil prod)
+if [[ "${DEMO_SMOKE_AUTH:-0}" == "1" ]]; then
+  echo "--- Keycloak token (demo/demo) ---"
+  KC_URL="${VITE_KEYCLOAK_URL:-http://127.0.0.1:8180}"
+  TOKEN=$(curl -s -m 15 -X POST \
+    "${KC_URL}/realms/loyaltyswitch/protocol/openid-connect/token" \
+    -H "Content-Type: application/x-www-form-urlencoded" \
+    -d "grant_type=password&client_id=loyalty-frontend&username=demo&password=demo" \
+    | python3 -c "import sys,json; print(json.load(sys.stdin).get('access_token',''))" 2>/dev/null || true)
+  if [[ -n "$TOKEN" ]]; then
+    AUTH_HEADER=(-H "Authorization: Bearer ${TOKEN}")
+    echo "OK  token obtenu"
+  else
+    echo "WARN token Keycloak indisponible — requêtes sans JWT (401 possible)"
+  fi
+fi
+echo
 
 fail=0
 check_http() {
@@ -27,7 +46,7 @@ echo "--- health ---"
 code=$(curl -s -m 8 -o /tmp/edgeia-health.json -w "%{http_code}" "${BASE}/actuator/health" || echo "000")
 check_http "actuator/health" "$code" "200"
 if [[ "$code" != "200" ]]; then
-  echo "Backend down. Démarrez : ./scripts/demo-host-nodocker.sh  ou  ./scripts/demo.sh"
+  echo "Backend down. Démarrez : ./scripts/demo-host.sh  ou  ./scripts/demo.sh"
   exit 1
 fi
 cat /tmp/edgeia-health.json
@@ -43,7 +62,7 @@ d=json.load(open("/tmp/edgeia-ai-health.json",encoding="utf-8"))
 print("  stub_mode=", d.get("stub_mode"), "model_loaded=", d.get("model_loaded"), "status=", d.get("status"))
 PY
 else
-  echo "SKIP ai /health (HTTP $ai_code) — backend seul OK ; stack complète : ./scripts/demo.sh"
+  echo "SKIP ai /health (HTTP $ai_code) — backend seul OK ; stack complète : ./scripts/demo-host.sh full"
 fi
 echo
 
@@ -54,6 +73,7 @@ post_incentive() {
   meta=$(curl -s -m 45 -o "$out" -w "%{http_code} %{time_total}" \
     -X POST "${API}/incentive" \
     -H "Content-Type: application/json" \
+    "${AUTH_HEADER[@]}" \
     -d "$payload" || echo "000 0")
   local http="${meta%% *}"
   local secs="${meta##* }"
@@ -104,7 +124,8 @@ EOF
 )"
 
 echo "--- scoring config (ethno keys) ---"
-code=$(curl -s -m 8 -o /tmp/edgeia-scoring.json -w "%{http_code}" "${API}/config/scoring" || echo "000")
+code=$(curl -s -m 8 -o /tmp/edgeia-scoring.json -w "%{http_code}" \
+  "${AUTH_HEADER[@]}" "${API}/config/scoring" || echo "000")
 check_http "config/scoring" "$code" "200"
 if [[ "$code" == "200" ]]; then
   python3 - <<'PY'

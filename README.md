@@ -41,15 +41,17 @@ En production-like, **ne pas** laisser `CORS_ORIGINS=*`, et forcer `SPRING_PROFI
 **Windows (cmd.exe) — recommandé : DEV-HOST (hybride) :**
 
 ```bat
-DEV-HOST.cmd
-REM + RAG vectoriel :
-DEV-HOST.cmd qdrant
-REM arret :
+DEV-HOST.cmd                 REM quotidien JWT off
+DEV-HOST.cmd qdrant          REM + RAG vectoriel
+DEV-HOST.cmd full            REM + Keycloak/JWT + Gateway :8088 + Prometheus/Grafana/OTEL
+REM alias : DEV-HOST.cmd soutenance
 STOP-HOST.cmd
 ```
 
-Postgres/Redis en Docker ; AI + Backend + Frontend sur l’hôte.  
-Équivalent Bash : `./scripts/demo-host.sh` · `qdrant` · `stop`.
+Postgres/Redis (+ profils) en Docker ; AI + Backend + Frontend sur l’hôte.  
+Équivalent Bash : `./scripts/demo-host.sh` · `qdrant` · `full` · `stop`.
+
+URLs mode `full` : UI `:5173` · Gateway `:8088` · Keycloak `:8180` (demo/demo) · Prometheus `:9090` · Grafana `:3000`.
 
 **Sans Docker (H2 stub) :**
 
@@ -141,7 +143,7 @@ Source de vérité portable : **`scripts/*.sh`**. Les `.cmd` Windows (double-cli
 
 | Besoin | Commande |
 |--------|----------|
-| **DEV-HOST (recommandé)** | `DEV-HOST.cmd` / `./scripts/demo-host.sh` · `qdrant` · `stop` |
+| **DEV-HOST (recommandé)** | `DEV-HOST.cmd` / `./scripts/demo-host.sh` · `qdrant` · `full` · `stop` |
 | **Stack Docker complète** | `./scripts/demo.sh` · `real` · `soutenance` |
 | **Sans Docker (H2)** | `./scripts/demo-host.sh nodocker` |
 | **Smoke ethno + PbD** | `./scripts/demo-smoke.sh` |
