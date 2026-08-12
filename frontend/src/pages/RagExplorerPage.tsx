@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { probeAiHealth, queryRag } from '@/api/client'
+import { queryRag } from '@/api/client'
+import { useAiHealth } from '@/store/healthStore'
 import { LANGUAGES, SECTORS, sectorLabel } from '@/constants/options'
 import { appendAudit } from '@/utils/auditLog'
 import { useToast } from '@/components/Toast'
-import type { AiHealthResponse, LanguageCode, RagQueryResponse, Sector } from '@/types/api'
+import type { LanguageCode, RagQueryResponse, Sector } from '@/types/api'
 
 type ScoredChunk = {
   index: number
@@ -129,15 +130,7 @@ export default function RagExplorerPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [filterTag, setFilterTag] = useState<string | 'all'>('all')
-  const [aiHealth, setAiHealth] = useState<AiHealthResponse | null>(null)
-
-  useEffect(() => {
-    void probeAiHealth().then(setAiHealth)
-    const id = window.setInterval(() => {
-      void probeAiHealth().then(setAiHealth)
-    }, 30_000)
-    return () => window.clearInterval(id)
-  }, [])
+  const aiHealth = useAiHealth()
 
   const ragBackend = (aiHealth?.rag_backend || '').toLowerCase()
   const qdrantOk = aiHealth?.qdrant_connected === true && ragBackend === 'qdrant'

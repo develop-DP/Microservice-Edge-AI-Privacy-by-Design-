@@ -4,13 +4,13 @@ import {
   createChatCompletion,
   createChatCompletionStream,
   listChatModels,
-  probeAiHealth,
 } from '@/api/client'
 import { LANGUAGES, SECTORS, sectorLabel } from '@/constants/options'
 import { appendAudit } from '@/utils/auditLog'
 import { useToast } from '@/components/Toast'
 import { useNotifications } from '@/components/NotificationStore'
 import { IconDownload, IconFile, IconTrash } from '@/components/icons'
+import { useAiHealth } from '@/store/healthStore'
 import type {
   ChatMessage,
   ChatModelsResponse,
@@ -103,8 +103,9 @@ export default function ChatPage() {
     tokens: number
     modelId: string
   } | null>(null)
-  const [slmBusy, setSlmBusy] = useState(false)
-  const [busyMs, setBusyMs] = useState<number | null>(null)
+  const aiHealth = useAiHealth()
+  const slmBusy = !!aiHealth?.inference_busy
+  const busyMs = aiHealth?.busy_ms ?? null
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const historyBeforeSubmit = useRef<UiMessage[]>([])
@@ -114,23 +115,6 @@ export default function ChatPage() {
     listChatModels()
       .then(setModels)
       .catch(() => setModels(null))
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    const tick = () => {
-      void probeAiHealth().then(h => {
-        if (cancelled || !h) return
-        setSlmBusy(!!h.inference_busy)
-        setBusyMs(h.busy_ms ?? null)
-      })
-    }
-    tick()
-    const id = window.setInterval(tick, 8_000)
-    return () => {
-      cancelled = true
-      window.clearInterval(id)
-    }
   }, [])
 
   const [elapsedSec, setElapsedSec] = useState(0)

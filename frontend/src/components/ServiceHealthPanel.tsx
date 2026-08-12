@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { probeAiHealth, probeBackendHealth } from '@/api/client'
 import { Skeleton } from '@/components/Skeleton'
-import type { AiHealthResponse, BackendHealthResponse } from '@/types/api'
+import { refreshHealthNow, useAiHealth, useBackendHealth, useHealthReady } from '@/store/healthStore'
 
 function modelBasename(path: string | undefined | null): string {
   if (!path) return '—'
@@ -11,155 +9,109 @@ function modelBasename(path: string | undefined | null): string {
 }
 
 type Props = {
-  /** Affiche un pied de page compact (modèle / threads / Spring). */
   detailed?: boolean
   className?: string
 }
 
 export default function ServiceHealthPanel({ detailed = false, className = '' }: Props) {
-  const [ai, setAi] = useState<AiHealthResponse | null>(null)
-  const [backend, setBackend] = useState<BackendHealthResponse | null>(null)
-  const [aiError, setAiError] = useState<string | null>(null)
-  const [backendError, setBackendError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+  const ai = useAiHealth()
+  const backend = useBackendHealth()
+  const ready = useHealthReady()
+  const loading = !ready
 
-  const refresh = useCallback(async () => {
-    setLoading(true)
-    setAiError(null)
-    setBackendError(null)
-
-    const [aiResult, beResult] = await Promise.all([probeAiHealth(), probeBackendHealth()])
-
-    if (aiResult) setAi(aiResult)
-    else {
-      setAi(null)
-      setAiError('Service AI hors ligne — Chat, RAG et génération SLM en pause.')
-    }
-
-    if (beResult) setBackend(beResult)
-    else {
-      setBackend(null)
-      setBackendError('API backend hors ligne — Incitations, Contexte et Benchmark en pause.')
-    }
-
-    setLoading(false)
-  }, [])
-
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
-
-  const stubMode = ai?.stub_mode === true
+  const backendUp = backend?.status?.toLowerCase() === 'up'
   const ggufOk = ai != null && !ai.stub_mode && ai.model_loaded
+  const stub = ai?.stub_mode === true
   const ragBackend = (ai?.rag_backend || '').toLowerCase()
   const qdrantOk = ai?.qdrant_connected === true && ragBackend === 'qdrant'
-  const lexiconLocal = Boolean(ai) && !qdrantOk
-  const ragOk = qdrantOk || lexiconLocal
-  const backendUp = backend?.status?.toLowerCase() === 'up'
 
-  const ragLabel = qdrantOk
-    ? 'qdrant'
-    : lexiconLocal
-      ? ai?.rag_backend || 'lexicon-local'
-      : '—'
-  const ragTone = qdrantOk ? 'is-ok' : lexiconLocal ? 'is-muted' : 'is-warn'
+  const rows = [
+    {
+      id: 'be',
+      name: 'API Backend',
+      tone: backendUp ? 'ok' : 'off',
+      detail: !ready
+        ? '…'
+        : backendUp
+          ? 'UP · Spring Boot'
+          : 'Hors ligne — Incitations / Benchmark en pause',
+    },
+    {
+      id: 'ai',
+      name: 'AI / GGUF',
+      tone: ggufOk ? 'ok' : stub ? 'warn' : 'off',
+      detail: !ready
+        ? '…'
+        : ggufOk
+          ? `Chargé · ${ai?.n_threads ?? '—'} threads`
+          : stub
+            ? 'Mode stub'
+            : 'Hors ligne — Chat / RAG en pause',
+    },
+    {
+      id: 'rag',
+      name: 'RAG',
+      tone: qdrantOk ? 'ok' : ai ? 'muted' : 'off',
+      detail: !ready
+        ? '…'
+        : qdrantOk
+          ? 'Qdrant connecté'
+          : ai
+            ? `Lexique local (${ai.rag_backend || 'lexicon'})`
+            : 'Inconnu',
+    },
+  ] as const
 
   return (
     <div className={`svc-health ${className}`.trim()}>
-      <div className="dash-panel-head">
-        <h2 className="dash-panel-title">Santé des services</h2>
+      <div className="dash-panel-head" style={{ marginBottom: 0 }}>
+        <h3 className="dash-panel-title" style={{ fontSize: '0.9rem' }}>
+          Services
+        </h3>
         <button
           type="button"
           className="btn btn-ghost btn-xs"
-          onClick={() => void refresh()}
-          disabled={loading}
+          onClick={() => void refreshHealthNow()}
         >
-          {loading ? '…' : 'Actualiser'}
+          Actualiser
         </button>
       </div>
 
-      {loading && !ai && !backend && !aiError && !backendError && (
-        <div aria-hidden className="svc-health-skel">
-          {[0, 1, 2, 3].map(i => (
-            <Skeleton key={i} width={`${92 - i * 8}%`} height="1.8rem" radius={10} />
+      {loading ? (
+        <div className="svc-health-skel" aria-hidden>
+          <Skeleton width="100%" height="2.2rem" radius={8} />
+          <Skeleton width="100%" height="2.2rem" radius={8} />
+        </div>
+      ) : (
+        <ul className="dash-svc-list">
+          {rows.map(r => (
+            <li key={r.id} className="dash-svc-row">
+              <span className={`dash-svc-dot is-${r.tone}`} aria-hidden />
+              <span className="dash-svc-name">{r.name}</span>
+              <span className={`dash-svc-badge is-${r.tone}`}>{r.detail}</span>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
-      {(aiError || backendError) && (
-        <div className="alert alert-soft" role="status">
-          {[aiError, backendError].filter(Boolean).join(' · ')}
-        </div>
-      )}
-
-      <ul className="dash-svc-list">
-        <li>
-          <div className="dash-svc-row">
-            <span className={`dash-svc-dot ${backendUp ? 'is-ok' : 'is-warn'}`} />
-            <span className="dash-svc-name">API Backend</span>
-            <span className={`dash-svc-badge ${backendUp ? 'is-ok' : 'is-warn'}`}>
-              {backendUp ? 'Opérationnel' : 'Attention'}
-            </span>
-          </div>
-        </li>
-        <li>
-          <div className="dash-svc-row">
-            <span className={`dash-svc-dot ${ggufOk ? 'is-ok' : 'is-warn'}`} />
-            <span className="dash-svc-name">SLM / GGUF</span>
-            <span className={`dash-svc-badge ${ggufOk ? 'is-ok' : 'is-warn'}`}>
-              {ggufOk ? 'Chargé' : stubMode ? 'Stub' : 'Off'}
-            </span>
-          </div>
-        </li>
-        <li>
-          <div className="dash-svc-row">
-            <span className={`dash-svc-dot ${ragOk ? 'is-ok' : 'is-warn'}`} />
-            <span className="dash-svc-name">RAG</span>
-            <span className={`dash-svc-badge ${ragTone}`}>
-              {ragLabel}
-            </span>
-          </div>
-        </li>
-        <li>
-          <div className="dash-svc-row">
-            <span className={`dash-svc-dot ${qdrantOk ? 'is-ok' : 'is-off'}`} />
-            <span className="dash-svc-name">Qdrant</span>
-            <span className={`dash-svc-badge ${qdrantOk ? 'is-ok' : 'is-off'}`}>
-              {qdrantOk ? 'Connecté' : 'Non utilisé (lexique local)'}
-            </span>
-          </div>
-        </li>
-      </ul>
-
-      {detailed && (ai || backend) && (
-        <div className="svc-health-meta" role="status">
+      {detailed && ai && (
+        <div className="svc-health-meta">
           <div className="svc-health-meta-row">
             <span className="svc-health-meta-label">Modèle</span>
-            <span className="svc-health-meta-value" title={ai?.model_path || undefined}>
-              {ggufOk ? modelBasename(ai?.model_path) : stubMode ? 'Stub (pas de GGUF)' : '—'}
-            </span>
+            <span className="svc-health-meta-value">{modelBasename(ai.model_path)}</span>
           </div>
           <div className="svc-health-meta-row">
-            <span className="svc-health-meta-label">Threads</span>
-            <span className="svc-health-meta-value">{ai?.n_threads ?? '—'}</span>
-          </div>
-          <div className="svc-health-meta-row">
-            <span className="svc-health-meta-label">Spring</span>
-            <span className={`svc-health-meta-value ${backendUp ? 'text-success' : 'text-warning'}`}>
-              {backend?.status ?? '—'}
+            <span className="svc-health-meta-label">Warm-up</span>
+            <span className="svc-health-meta-value">
+              {ai.warmup_inference_ms != null ? `${ai.warmup_inference_ms} ms` : '—'}
             </span>
           </div>
-          {ai?.warmup_inference_ms != null && (
-            <div className="svc-health-meta-row">
-              <span className="svc-health-meta-label">Warm-up</span>
-              <span className="svc-health-meta-value">{ai.warmup_inference_ms} ms</span>
-            </div>
-          )}
-          <Link to="/mechanism?tab=guardrails" className="dash-panel-link svc-health-more">
-            Détails →
-          </Link>
         </div>
       )}
+
+      <Link to="/mechanism?tab=guardrails" className="dash-panel-link svc-health-more">
+        Guardrails →
+      </Link>
     </div>
   )
 }

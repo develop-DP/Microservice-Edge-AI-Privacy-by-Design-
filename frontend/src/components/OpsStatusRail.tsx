@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { probeAiHealth, probeBackendHealth } from '@/api/client'
-import type { AiHealthResponse, BackendHealthResponse } from '@/types/api'
+import { useAiHealth, useBackendHealth } from '@/store/healthStore'
 
 type Pill = {
   id: string
@@ -11,24 +9,10 @@ type Pill = {
   title?: string
 }
 
-/** Bandeau de santé compact (topbar) — esprit console RegTech / ops. */
+/** Bandeau de santé compact (topbar) — un seul poll partagé (healthStore). */
 export default function OpsStatusRail() {
-  const [ai, setAi] = useState<AiHealthResponse | null>(null)
-  const [backend, setBackend] = useState<BackendHealthResponse | null>(null)
-
-  const refresh = useCallback(() => {
-    // Quiet probes: no throw / no 502 console spam (Vite soft-proxy when :8000/:8080 down).
-    void Promise.all([probeAiHealth(), probeBackendHealth()]).then(([a, b]) => {
-      setAi(a)
-      setBackend(b)
-    })
-  }, [])
-
-  useEffect(() => {
-    refresh()
-    const id = window.setInterval(refresh, 30_000)
-    return () => window.clearInterval(id)
-  }, [refresh])
+  const ai = useAiHealth()
+  const backend = useBackendHealth()
 
   const backendUp = backend?.status?.toLowerCase() === 'up'
   const ggufOk = ai != null && !ai.stub_mode && ai.model_loaded

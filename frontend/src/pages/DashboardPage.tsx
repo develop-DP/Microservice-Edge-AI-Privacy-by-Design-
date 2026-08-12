@@ -1,6 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, startTransition } from 'react'
 import { Link } from 'react-router-dom'
-import { fetchAiHealth, fetchBackendHealth } from '@/api/client'
 import { getLastBenchmarkKey } from '@/auth/auth'
 import KpiCard from '@/components/KpiCard'
 import Modal from '@/components/Modal'
@@ -14,11 +13,8 @@ import {
 } from '@/components/icons'
 import { listAuditEntries, type AuditEntry } from '@/utils/auditLog'
 import { useCulturalEventsStore } from '@/store/culturalEventsStore'
-import type {
-  AiHealthResponse,
-  BackendHealthResponse,
-  BenchmarkReport,
-} from '@/types/api'
+import { refreshHealthNow, useAiHealth, useBackendHealth } from '@/store/healthStore'
+import type { BenchmarkReport } from '@/types/api'
 import { CHANNELS, channelLabel, eventLabel } from '@/constants/options'
 
 const LazyCharts = lazy(() => import('@/components/DashboardCharts'))
@@ -89,8 +85,8 @@ function channelShare(entries: AuditEntry[]) {
 }
 
 export default function DashboardPage() {
-  const [ai, setAi] = useState<AiHealthResponse | null>(null)
-  const [backend, setBackend] = useState<BackendHealthResponse | null>(null)
+  const ai = useAiHealth()
+  const backend = useBackendHealth()
   const allEvents = useCulturalEventsStore(s => s.events)
   const refreshActive = useCulturalEventsStore(s => s.refreshActive)
   const events = useMemo(
@@ -98,62 +94,56 @@ export default function DashboardPage() {
     [allEvents],
   )
   const [bench, setBench] = useState<StoredBenchmark | null>(null)
+  const benchRawRef = useRef<string | null>(null)
   const [audit, setAudit] = useState<AuditEntry[]>([])
-  const [aiLoading, setAiLoading] = useState(true)
+  const [aiLoading, setAiLoading] = useState(ai == null)
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
   const [detailEntry, setDetailEntry] = useState<AuditEntry | null>(null)
 
-  const refresh = useCallback(async () => {
-    const localAudit = listAuditEntries()
-    setAudit(localAudit)
+  const loadBench = useCallback(() => {
     try {
       const raw = sessionStorage.getItem(getLastBenchmarkKey())
-      setBench(raw ? (JSON.parse(raw) as StoredBenchmark) : null)
+      if (raw === benchRawRef.current) return
+      benchRawRef.current = raw
+      startTransition(() => {
+        setBench(raw ? (JSON.parse(raw) as StoredBenchmark) : null)
+      })
     } catch {
+      benchRawRef.current = null
       setBench(null)
     }
+  }, [])
 
+  const refresh = useCallback(async () => {
+    setAudit(listAuditEntries())
+    loadBench()
     setAiLoading(true)
-    fetchAiHealth()
-      .then(v => setAi(v))
-      .catch(() => {
-        setAi(null)
-      })
-      .finally(() => setAiLoading(false))
-
-    Promise.allSettled([fetchBackendHealth(), refreshActive('CM')]).then(([beR]) => {
-      const be = beR.status === 'fulfilled' ? beR.value : null
-      setBackend(be)
-      setUpdatedAt(new Date())
-    })
-  }, [refreshActive])
+    await Promise.allSettled([refreshHealthNow(), refreshActive('CM')])
+    setAiLoading(false)
+    setUpdatedAt(new Date())
+  }, [refreshActive, loadBench])
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
-  // Recharger le dernier benchmark après navigation / focus (évite KPI « — » stale)
+  // Recharger le benchmark au focus uniquement (plus de poll 4 s → moins de re-renders)
   useEffect(() => {
-    const reloadBench = () => {
-      try {
-        const raw = sessionStorage.getItem(getLastBenchmarkKey())
-        setBench(raw ? (JSON.parse(raw) as StoredBenchmark) : null)
-      } catch {
-        setBench(null)
-      }
-    }
+    loadBench()
     const onVis = () => {
-      if (document.visibilityState === 'visible') reloadBench()
+      if (document.visibilityState === 'visible') loadBench()
     }
-    window.addEventListener('focus', reloadBench)
+    window.addEventListener('focus', loadBench)
     document.addEventListener('visibilitychange', onVis)
-    const id = window.setInterval(reloadBench, 4000)
     return () => {
-      window.removeEventListener('focus', reloadBench)
+      window.removeEventListener('focus', loadBench)
       document.removeEventListener('visibilitychange', onVis)
-      window.clearInterval(id)
     }
-  }, [])
+  }, [loadBench])
+
+  useEffect(() => {
+    if (ai != null || backend != null) setAiLoading(false)
+  }, [ai, backend])
 
   const ggufOk = ai != null && !ai.stub_mode && ai.model_loaded
   const ragBackend = (ai?.rag_backend || '').toLowerCase()
