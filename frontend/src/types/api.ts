@@ -54,6 +54,11 @@ export interface IncentiveRequest {
   temperature?: number
   /** max_tokens GGUF (qualité). Défaut 48. */
   maxTokens?: number
+  /**
+   * Événement situationnel imprévu (hors calendrier), ex. FUNERAL pour un deuil familial.
+   * Prioritaire pour ton EMPATHETIC / few-shots même en saison festive.
+   */
+  situationalEvent?: string | null
   // Signaux dérivés optionnels (Zero-PII) transmis au SLM pour personnaliser
   lifecycleSegment?: LifecycleSegment
   balanceTier?: BalanceTier

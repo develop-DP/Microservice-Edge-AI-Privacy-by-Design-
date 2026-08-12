@@ -39,6 +39,9 @@ public class IncentiveOrchestrator {
 
         List<CulturalContext> activeEvents = culturalContextRepository
                 .findActiveEvents(LocalDate.now(), request.getRegion());
+        // Deuil / événement imprévu : injecté hors calendrier (prioritaire FUNERAL → EMPATHETIC)
+        activeEvents = RagContextService.mergeSituationalEvent(
+                activeEvents, request.getSituationalEvent(), request.getRegion());
 
         outcomeService.upsertTontineFromRequest(request);
 

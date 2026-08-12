@@ -189,6 +189,20 @@ const SCENARIOS: Scenario[] = [
       abstractMetadata: { liquiditySelfReport: 4 },
     },
   },
+  {
+    id: 'funeral-unexpected',
+    label: 'Deuil imprévu · ton empathique',
+    form: {
+      sourceSector: 'TELCO',
+      targetSector: 'TELCO',
+      availablePoints: 400,
+      languageCode: 'fr',
+      region: 'CM',
+      channels: ['SMS', 'PUSH'],
+      situationalEvent: 'FUNERAL',
+      abstractMetadata: { liquiditySelfReport: 2 },
+    },
+  },
 ]
 
 const SECTOR_RULES: { sector: Sector; channels: Channel[]; tip: string }[] = [
@@ -497,6 +511,7 @@ export default function IncentivesPage() {
       setForm(f => {
         const next = {
           ...f,
+          situationalEvent: null,
           userUuid: generateUUID(),
           ...s.form,
           channels: s.form.channels ? [...s.form.channels] : f.channels,
@@ -1875,6 +1890,25 @@ export default function IncentivesPage() {
                         </label>
                       </div>
                       <div className="field field--full">
+                        <label className="toggle">
+                          <input
+                            type="checkbox"
+                            checked={form.situationalEvent === 'FUNERAL'}
+                            onChange={e =>
+                              patchForm({
+                                situationalEvent: e.target.checked ? 'FUNERAL' : null,
+                              })
+                            }
+                          />
+                          Deuil imprévu (contexte situationnel)
+                          <span className="field-hint">
+                            {' '}
+                            — hors calendrier ethno ; force ton EMPATHETIC + few-shots FUNERAL
+                            même si une fête est active
+                          </span>
+                        </label>
+                      </div>
+                      <div className="field field--full">
                         <label htmlFor="incentive-temp">
                           Température&nbsp;
                           <span className="field-value">
@@ -2114,6 +2148,11 @@ export default function IncentivesPage() {
                     <span className="metric-label">Événement actif</span>
                     <span className="metric-value">{eventLabel(result.activeEventType)}</span>
                   </div>
+                )}
+                {form.situationalEvent === 'FUNERAL' && (
+                  <p className="field-hint">
+                    Deuil imprévu activé (situationnel) — prioritaire sur le calendrier ethno.
+                  </p>
                 )}
 
                 <div className="metric-row">

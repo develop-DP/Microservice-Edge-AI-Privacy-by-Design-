@@ -168,6 +168,25 @@ class RagContextServiceTest {
         assertThat(prompt.length()).isLessThan(700);
     }
 
+    @Test
+    void mergeSituational_funeral_winsToneOverFestival() {
+        CulturalContext festival = ctx("FESTIVAL", "FESTIVE");
+        List<CulturalContext> merged = RagContextService.mergeSituationalEvent(
+                List.of(festival), "FUNERAL", "CM");
+        assertThat(RagContextService.resolvePrimaryEventForShots(merged)).isEqualTo("FUNERAL");
+        assertThat(ragContextService.resolveTone(merged)).isEqualTo("EMPATHETIC");
+        assertThat(RagContextService.formatActiveEvents(merged)).startsWith("FUNERAL");
+    }
+
+    @Test
+    void mergeSituational_funeral_alone_whenNoCalendar() {
+        List<CulturalContext> merged = RagContextService.mergeSituationalEvent(
+                List.of(), "FUNERAL", "CM");
+        assertThat(merged).hasSize(1);
+        assertThat(merged.get(0).getEventName()).containsIgnoringCase("imprévu");
+        assertThat(ragContextService.resolveTone(merged)).isEqualTo("EMPATHETIC");
+    }
+
     private CulturalContext ctx(String eventType, String tone) {
         CulturalContext c = new CulturalContext();
         c.setEventType(eventType);

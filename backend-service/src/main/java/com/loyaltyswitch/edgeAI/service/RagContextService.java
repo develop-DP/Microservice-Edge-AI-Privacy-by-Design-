@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -173,6 +175,69 @@ public class RagContextService {
             return trimmed;
         }
         return trimmed.substring(0, Math.max(0, maxChars - 1)) + "…";
+    }
+
+    /**
+     * Fusionne un événement situationnel imprévu (ex. deuil) avec le calendrier ethno.
+     * Le situationnel est placé en tête ; {@link #resolveTone} / few-shots donnent
+     * déjà la priorité à FUNERAL sur FESTIVAL.
+     */
+    public static List<CulturalContext> mergeSituationalEvent(
+            List<CulturalContext> calendarEvents,
+            String situationalEvent,
+            String region) {
+        if (situationalEvent == null || situationalEvent.isBlank()) {
+            return calendarEvents == null ? List.of() : calendarEvents;
+        }
+        String type = situationalEvent.trim().toUpperCase();
+        if ("NORMAL".equals(type)) {
+            return calendarEvents == null ? List.of() : calendarEvents;
+        }
+        CulturalContext synthetic = syntheticEvent(type, region);
+        if (calendarEvents == null || calendarEvents.isEmpty()) {
+            return List.of(synthetic);
+        }
+        // Évite le doublon si le calendrier a déjà le même type
+        boolean already = calendarEvents.stream()
+                .anyMatch(e -> e.getEventType() != null
+                        && type.equalsIgnoreCase(e.getEventType()));
+        if (already) {
+            // Remonter le type en tête pour cohérence d'affichage
+            List<CulturalContext> reordered = new ArrayList<>();
+            calendarEvents.stream()
+                    .filter(e -> e.getEventType() != null && type.equalsIgnoreCase(e.getEventType()))
+                    .forEach(reordered::add);
+            calendarEvents.stream()
+                    .filter(e -> e.getEventType() == null || !type.equalsIgnoreCase(e.getEventType()))
+                    .forEach(reordered::add);
+            return reordered;
+        }
+        List<CulturalContext> merged = new ArrayList<>(calendarEvents.size() + 1);
+        merged.add(synthetic);
+        merged.addAll(calendarEvents);
+        return merged;
+    }
+
+    static CulturalContext syntheticEvent(String eventType, String region) {
+        CulturalContext ctx = new CulturalContext();
+        ctx.setEventType(eventType);
+        ctx.setEventName(switch (eventType) {
+            case "FUNERAL" -> "Deuil imprévu (contexte situationnel)";
+            case "PAYDAY" -> "Jour de paie (situationnel)";
+            case "TONTINE" -> "Cotisation tontine (situationnel)";
+            default -> "Contexte situationnel " + eventType;
+        });
+        LocalDate today = LocalDate.now();
+        ctx.setStartDate(today);
+        ctx.setEndDate(today);
+        ctx.setToneVector(switch (eventType) {
+            case "FUNERAL" -> "EMPATHETIC";
+            case "PAYDAY", "FESTIVAL" -> "FESTIVE";
+            case "TONTINE" -> "NEUTRAL";
+            default -> "NEUTRAL";
+        });
+        ctx.setRegion(region == null || region.isBlank() ? "CM" : region);
+        return ctx;
     }
 
     /** Événement pour few-shots : composite prioritaire (PAYDAY_TONTINE, FUNERAL, …). */

@@ -300,6 +300,12 @@ export function channelLabel(channel: Channel | string): string {
 
 export function eventLabel(eventType: string | null | undefined): string {
   if (!eventType) return '—'
+  if (eventType.includes('+')) {
+    return eventType
+      .split('+')
+      .map(part => EVENT_LABELS[part] ?? part)
+      .join(' · ')
+  }
   return EVENT_LABELS[eventType] ?? eventType
 }
 

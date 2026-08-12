@@ -259,6 +259,39 @@ class IncentiveOrchestratorTest {
         verify(slmInferenceService).generate(anyString(), eq(64), eq(0.9));
     }
 
+    @Test
+    void process_situationalFuneral_forcesEmpatheticTone() {
+        IncentiveRequest request = request();
+        request.setFastMode(true);
+        request.setSituationalEvent("FUNERAL");
+
+        CulturalContext festival = new CulturalContext();
+        festival.setEventType("FESTIVAL");
+        festival.setToneVector("FESTIVE");
+
+        when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
+                .thenReturn(List.of(festival));
+        when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(hybrid(0.3));
+        when(fewShotLibrary.pickBest(any(), anyString(), eq("FUNERAL"), any(), any(), any(), anyDouble()))
+                .thenReturn("[CIVILITE], pensées solidaires — [SOLDE_POINTS] points en sécurité chez [NOM_SECTEUR].");
+        when(guardrailService.validate(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(ragContextService.resolveTone(anyList())).thenReturn("EMPATHETIC");
+        when(channelDispatchService.dispatchAll(any(), anyString(), anyString(), any(), any())).thenReturn(List.of());
+
+        IncentiveResponse response = orchestrator.process(request);
+
+        assertThat(response.getDetectedTone()).isEqualTo("EMPATHETIC");
+        assertThat(response.getActiveEventType()).contains("FUNERAL");
+        verify(fewShotLibrary).pickBest(any(), anyString(), eq("FUNERAL"), any(), any(), any(), anyDouble());
+        // ScoreEngine reçoit la liste fusionnée (FUNERAL en tête)
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<CulturalContext>> eventsCaptor = ArgumentCaptor.forClass(List.class);
+        verify(scoreEngine).computeHybrid(
+                anyInt(), eventsCaptor.capture(), anyString(), any(), any(), any(), any(), any(), any(), any(), any());
+        assertThat(eventsCaptor.getValue().get(0).getEventType()).isEqualTo("FUNERAL");
+    }
+
     private IncentiveRequest request() {
         IncentiveRequest r = new IncentiveRequest();
         r.setUserUuid("550e8400-e29b-41d4-a716-446655440000");

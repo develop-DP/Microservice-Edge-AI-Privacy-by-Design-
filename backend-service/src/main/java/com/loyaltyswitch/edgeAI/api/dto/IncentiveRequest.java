@@ -85,6 +85,19 @@ public class IncentiveRequest {
     @Max(256)
     private Integer maxTokens;
 
+    /**
+     * Événement situationnel imprévu (hors calendrier ethno), ex. deuil familial.
+     * Prioritaire sur le calendrier pour le ton / few-shots / SI(t) :
+     * {@code FUNERAL} → ton EMPATHETIC même en pleine saison festive.
+     * Valeurs : FUNERAL | PAYDAY | TONTINE | FESTIVAL | MARKET_DAY | BACK_TO_SCHOOL |
+     * HARVEST | RAMADAN | DIASPORA_RETURN | NORMAL.
+     */
+    @Pattern(
+        regexp = "^(FUNERAL|PAYDAY|TONTINE|FESTIVAL|MARKET_DAY|BACK_TO_SCHOOL|HARVEST|RAMADAN|DIASPORA_RETURN|NORMAL)$",
+        message = "must be a known situational event type"
+    )
+    private String situationalEvent;
+
     // ── Signaux utilisateur dérivés (Zero-PII) — optionnels ─────────────────
     // Étiquettes/catégories pré-calculées côté backend (RFM, churn, engagement).
     // Permettent au SLM de personnaliser le CONTENU, jamais de PII brute.
@@ -165,6 +178,12 @@ public class IncentiveRequest {
         this.nacamSection = (nacamSection == null || nacamSection.isBlank())
                 ? null
                 : nacamSection.trim().toUpperCase();
+    }
+
+    public void setSituationalEvent(String situationalEvent) {
+        this.situationalEvent = (situationalEvent == null || situationalEvent.isBlank())
+                ? null
+                : situationalEvent.trim().toUpperCase();
     }
 
     /** Champs de profilage progressif (Zero-PII). */
