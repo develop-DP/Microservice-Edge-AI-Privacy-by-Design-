@@ -102,3 +102,5 @@ docs/*
 /ai-service/*.cmd
 /ai-service/training/RUN-*.cmd
 # Garder : backend-service/mvnw.cmd (Maven Wrapper) + scripts/*.sh
+/artifacts/
+/tools/qdrant/config.yaml

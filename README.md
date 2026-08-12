@@ -51,6 +51,9 @@ STOP-HOST.cmd
 Postgres/Redis (+ profils) en Docker ; AI + Backend + Frontend sur l’hôte.  
 Équivalent Bash : `./scripts/demo-host.sh` · `qdrant` · `full` · `stop`.
 
+Sous **cmd.exe Windows**, n’utilisez **pas** `./scripts/demo-host.sh` (syntaxe Unix).  
+Commande correcte : `DEV-HOST.cmd qdrant` (Git Bash ou WSL requis). Alias : `scripts\demo-host.cmd qdrant`.
+
 URLs mode `full` : UI `:5173` · Gateway `:8088` · Keycloak `:8180` (demo/demo) · Prometheus `:9090` · Grafana `:3000`.
 
 **Sans Docker (H2 stub) :**

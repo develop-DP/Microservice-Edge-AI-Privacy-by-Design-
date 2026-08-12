@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EdgeIA — Architecture & mécanismes</title>
+<style>
+  :root {
+    --bg0: #0b1220;
+    --bg1: #121a2b;
+    --ink: #e8eefc;
+    --muted: #9aadc8;
+    --accent: #3dd6c6;
+    --accent2: #6ea8fe;
+    --warn: #f0b429;
+    --line: rgba(157, 180, 210, 0.28);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 600px at 10% -10%, #1a3a4a 0%, transparent 55%),
+      radial-gradient(900px 500px at 100% 0%, #243056 0%, transparent 50%),
+      linear-gradient(165deg, var(--bg0), var(--bg1));
+  }
+  .slide {
+    min-height: 100vh;
+    padding: 48px 56px 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand {
+    font-size: 14px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(28px, 4vw, 44px);
+    line-height: 1.15;
+    font-weight: 750;
+  }
+  h2 {
+    margin: 0 0 8px;
+    font-size: 22px;
+    color: var(--accent2);
+  }
+  p.lead {
+    margin: 0;
+    max-width: 70ch;
+    color: var(--muted);
+    font-size: 18px;
+    line-height: 1.5;
+  }
+  .flow {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    align-items: stretch;
+    margin-top: 8px;
+  }
+  @media (max-width: 1100px) {
+    .flow { grid-template-columns: 1fr 1fr; }
+  }
+  .node {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 14px;
+    position: relative;
+  }
+  .node .port {
+    display: inline-block;
+    margin-top: 8px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 12px;
+    color: var(--warn);
+    background: rgba(240,180,41,0.12);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .node h3 { margin: 0 0 6px; font-size: 16px; }
+  .node p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+    font-size: 28px;
+    font-weight: 700;
+  }
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 900px) {
+    .grid2 { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: rgba(255,255,255,0.035);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 18px 16px;
+  }
+  .card ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+  .card li { margin: 6px 0; line-height: 1.4; }
+  .steps {
+    display: grid;
+    gap: 12px;
+    counter-reset: step;
+  }
+  .step {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    gap: 14px;
+    align-items: start;
+    background: rgba(255,255,255,0.035);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .step::before {
+    counter-increment: step;
+    content: counter(step);
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #041018;
+    font-weight: 800;
+  }
+  .step strong { display: block; margin-bottom: 4px; }
+  .step span { color: var(--muted); font-size: 14px; line-height: 1.45; }
+  .mono {
+    font-family: ui-monospace, Consolas, monospace;
+    color: var(--accent);
+  }
+  .footer {
+    margin-top: auto;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .pill {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    color: var(--ink);
+    background: rgba(61,214,198,0.08);
+  }
+</style>
+</head>
+<body>
+
+<section class="slide" id="s1">
+  <div class="brand">EdgeIA · LoyaltySwitch · Privacy by Design</div>
+  <h1>Mécanisme de fonctionnement<br/>et composants de la plateforme</h1>
+  <p class="lead">
+    Plateforme d’incitations loyauté contextuelles (Afrique centrale) :
+    UI React → API Java Spring → service AI FastAPI → RAG Qdrant,
+    avec scoring ethno-culturel, guardrails Zero-PII et génération locale.
+  </p>
+  <div class="pill-row">
+    <span class="pill">Frontend :5173</span>
+    <span class="pill">Backend :8080</span>
+    <span class="pill">AI :8000</span>
+    <span class="pill">Qdrant :6333</span>
+    <span class="pill">H2 / Postgres</span>
+  </div>
+  <div class="footer">Démo architecture — suite : flux bout-en-bout dans l’UI live</div>
+</section>
+
+<section class="slide" id="s2">
+  <div class="brand">Vue d’ensemble</div>
+  <h1>Chaîne des composants</h1>
+  <div class="flow">
+    <div class="node">
+      <h3>1 · Frontend</h3>
+      <p>React + Vite — console RegTech : dashboard, incentives, RAG, audit, système.</p>
+      <span class="port">:5173</span>
+    </div>
+    <div class="node">
+      <h3>2 · Backend</h3>
+      <p>Spring Boot — ScoreEngine, orchestrateur incentives, guardrails, API REST.</p>
+      <span class="port">:8080</span>
+    </div>
+    <div class="node">
+      <h3>3 · AI service</h3>
+      <p>FastAPI — /generate, /rag/query, /propensity/score, health, stub ou GGUF.</p>
+      <span class="port">:8000</span>
+    </div>
+    <div class="node">
+      <h3>4 · Qdrant</h3>
+      <p>Index vectoriel du lexique culturel (embeddings hash) pour le RAG.</p>
+      <span class="port">:6333</span>
+    </div>
+    <div class="node">
+      <h3>5 · Données</h3>
+      <p>H2 (nodocker) ou Postgres + Redis ; calendrier ethno en base Flyway.</p>
+      <span class="port">DB</span>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:12px">
+    Appel typique : <span class="mono">UI → POST /api/incentives/… → ScoreEngine + AI RAG + generate → SMS template Zero-PII</span>
+  </p>
+</section>
+
+<section class="slide" id="s3">
+  <div class="brand">Flux métier</div>
+  <h1>Parcours d’une incitation</h1>
+  <div class="steps">
+    <div class="step">
+      <div>
+        <strong>Contexte culturel</strong>
+        <span>Calendrier ethno (rentrée, ramadan, récolte, diaspora…) + secteur CDC (retail, éducation, hospitality…).</span>
+      </div>
+    </div>
+    <div class="step">
+      <div>
+        <strong>Scoring & propension</strong>
+        <span>ScoreEngine + modèle logreg-trained-v3 (features calendrier) → score / ton / canal recommandé.</span>
+      </div>
+    </div>
+    <div class="step">
+      <div>
+        <strong>RAG Qdrant</strong>
+        <span>Backend appelle AI <span class="mono">POST /rag/query</span> → chunks lexique culturel filtrés secteur/langue.</span>
+      </div>
+    </div>
+    <div class="step">
+      <div>
+        <strong>Génération + guardrails</strong>
+        <span>Template few-shot / SLM local → placeholders ([CIVILITE], [SOLDE_POINTS]…) · contrôle PII / variables.</span>
+      </div>
+    </div>
+    <div class="step">
+      <div>
+        <strong>Audit & ops</strong>
+        <span>Journal local, health des services, benchmark latence — traçabilité Privacy by Design.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="s4">
+  <div class="brand">Composants UI</div>
+  <h1>Console EdgeIA — pages</h1>
+  <div class="grid2">
+    <div class="card">
+      <h2>Opérations</h2>
+      <ul>
+        <li><strong>Tableau de bord</strong> — KPI, santé services, activité</li>
+        <li><strong>Incitations</strong> — wizard scoring / génération / règles / simulateur</li>
+        <li><strong>Contexte culturel</strong> — événements ethno & tons</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Intelligence</h2>
+      <ul>
+        <li><strong>Chat AI</strong> — dialogue SLM / stub Zero-PII</li>
+        <li><strong>Explorateur RAG</strong> — chunks Qdrant / lexique</li>
+        <li><strong>Benchmark</strong> — latence, débit, mesures jury</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Gouvernance</h2>
+      <ul>
+        <li><strong>Journaux</strong> — audit trail navigateur</li>
+        <li><strong>Paramètres</strong> — guardrails & config</li>
+        <li><strong>Système</strong> — health AI/BE/Qdrant détaillée</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Lancement Windows</h2>
+      <ul>
+        <li class="mono">DEV-HOST.cmd qdrant</li>
+        <li>Pas <span class="mono">./scripts/demo-host.sh</span> sous cmd.exe</li>
+        <li>Git Bash ou WSL requis pour le script .sh</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer">Suite de la vidéo : navigation live dans l’application http://127.0.0.1:5173</div>
+</section>
+
+</body>
+</html>
