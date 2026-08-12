@@ -1,0 +1,2238 @@
+{
+  "source": "Classeur1.xlsx (export HTML) — Cameroon Regions & Departments, tabulated ethno-economic vectors",
+  "policy": "non-specified = null",
+  "count": 58,
+  "regions": [
+    "Adamaoua",
+    "Centre",
+    "East",
+    "Far-North",
+    "Littoral",
+    "North",
+    "North-West",
+    "Ouest",
+    "South",
+    "South-West"
+  ],
+  "departments": [
+    {
+      "region": "Centre",
+      "department": "Mfoundi",
+      "capital": "Yaoundé",
+      "urbanizationIndex": 0.98,
+      "connectivityIndex": 0.95,
+      "populationDensityIndex": 0.95,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Ewondo",
+        "Beti"
+      ],
+      "camfranglaisIndex": 0.9,
+      "pidginIndex": 0.3,
+      "dominantSectors": [
+        "Commerce",
+        "Healthcare",
+        "Telecommunication",
+        "Finance",
+        "Education",
+        "Transport"
+      ],
+      "commerceProfile": "Supermarchés, Pharmacies, Restaurants, Services numériques, Banques",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.95,
+      "mobilityScore": 0.85,
+      "tontineStrength": 0.85,
+      "preferredTone": "Professional friendly",
+      "formality": 0.75,
+      "loyaltyPriority": {
+        "retail": 0.95,
+        "health": 0.95,
+        "transport": 0.8
+      }
+    },
+    {
+      "region": "Centre",
+      "department": "Lekié",
+      "capital": "Monatélé",
+      "urbanizationIndex": 0.45,
+      "connectivityIndex": 0.55,
+      "populationDensityIndex": 0.6,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Ewondo",
+        "Eton"
+      ],
+      "camfranglaisIndex": 0.45,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Marchés locaux, Commerce alimentaire, Petits commerces",
+      "mainProducts": [
+        "cacao",
+        "plantain",
+        "manioc"
+      ],
+      "agricultureDependency": null,
+      "healthPriority": 0.75,
+      "mobilityScore": 0.55,
+      "tontineStrength": 0.9,
+      "preferredTone": "Respectful community",
+      "formality": 0.8,
+      "loyaltyPriority": {
+        "retail": 0.75,
+        "health": 0.75,
+        "transport": 0.6
+      }
+    },
+    {
+      "region": "Centre",
+      "department": "Haute-Sanaga",
+      "capital": "Nanga-Eboko",
+      "urbanizationIndex": 0.35,
+      "connectivityIndex": 0.45,
+      "populationDensityIndex": 0.4,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Eton",
+        "Beti"
+      ],
+      "camfranglaisIndex": 0.25,
+      "pidginIndex": 0.1,
+      "dominantSectors": [
+        "Agriculture",
+        "Extractive",
+        "Commerce"
+      ],
+      "commerceProfile": "Marchés ruraux, Produits agricoles, Commerce de proximité",
+      "mainProducts": [
+        "cacao",
+        "wood",
+        "food crops"
+      ],
+      "agricultureDependency": null,
+      "healthPriority": 0.7,
+      "mobilityScore": null,
+      "tontineStrength": 0.95,
+      "preferredTone": "Respectful local",
+      "formality": 0.85,
+      "loyaltyPriority": {
+        "retail": 0.7,
+        "health": 0.7,
+        "transport": 0.65
+      }
+    },
+    {
+      "region": "Centre",
+      "department": "Mbam-et-Inoubou",
+      "capital": "Bafia",
+      "urbanizationIndex": 0.45,
+      "connectivityIndex": 0.55,
+      "populationDensityIndex": 0.5,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Bafia",
+        "Bamvelé",
+        "Tikâr"
+      ],
+      "camfranglaisIndex": 0.35,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport",
+        "Food processing"
+      ],
+      "commerceProfile": "Marchés agricoles, Commerce alimentaire, Petits commerces, Transformation agricole",
+      "mainProducts": [
+        "cacao",
+        "maize",
+        "manioc",
+        "peanut",
+        "plantain"
+      ],
+      "agricultureDependency": 0.85,
+      "healthPriority": 0.75,
+      "mobilityScore": 0.6,
+      "tontineStrength": 0.9,
+      "preferredTone": "Respectful community",
+      "formality": 0.85,
+      "loyaltyPriority": {
+        "retail": 0.75,
+        "health": 0.75,
+        "transport": 0.65
+      }
+    },
+    {
+      "region": "Centre",
+      "department": "Mbam-et-Kim",
+      "capital": "Ntui",
+      "urbanizationIndex": 0.3,
+      "connectivityIndex": 0.4,
+      "populationDensityIndex": 0.35,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Tikâr",
+        "Bafia"
+      ],
+      "camfranglaisIndex": 0.2,
+      "pidginIndex": 0.1,
+      "dominantSectors": [
+        "Agriculture",
+        "Forestry",
+        "Commerce"
+      ],
+      "commerceProfile": "Marchés ruraux, Produits agricoles, Commerce de proximité",
+      "mainProducts": [
+        "wood",
+        "cacao",
+        "food crops"
+      ],
+      "agricultureDependency": 0.9,
+      "healthPriority": 0.65,
+      "mobilityScore": null,
+      "tontineStrength": 0.95,
+      "preferredTone": "Very respectful local",
+      "formality": 0.9,
+      "loyaltyPriority": {
+        "retail": 0.65,
+        "health": 0.65,
+        "transport": 0.55
+      }
+    },
+    {
+      "region": "Centre",
+      "department": "Méfou-et-Afamba",
+      "capital": "Mfou",
+      "urbanizationIndex": 0.55,
+      "connectivityIndex": 0.7,
+      "populationDensityIndex": 0.55,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Ewondo",
+        "Beti"
+      ],
+      "camfranglaisIndex": 0.55,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport",
+        "Health"
+      ],
+      "commerceProfile": "Commerce périurbain, Marchés, Restaurants, Services",
+      "mainProducts": [
+        "cacao",
+        "plantain",
+        "market gardening"
+      ],
+      "agricultureDependency": 0.7,
+      "healthPriority": 0.75,
+      "mobilityScore": 0.75,
+      "tontineStrength": 0.9,
+      "preferredTone": "Friendly professional",
+      "formality": 0.75,
+      "loyaltyPriority": {
+        "retail": 0.8,
+        "health": 0.8,
+        "transport": 0.75
+      }
+    },
+    {
+      "region": "Centre",
+      "department": "Méfou-et-Akono",
+      "capital": "Ngoumou",
+      "urbanizationIndex": 0.45,
+      "connectivityIndex": 0.6,
+      "populationDensityIndex": 0.45,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Ewondo",
+        "Beti"
+      ],
+      "camfranglaisIndex": 0.45,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Marchés locaux, Commerce agricole, Petits services",
+      "mainProducts": [
+        "cacao",
+        "plantain",
+        "palm oil"
+      ],
+      "agricultureDependency": 0.85,
+      "healthPriority": 0.7,
+      "mobilityScore": 0.6,
+      "tontineStrength": 0.95,
+      "preferredTone": "Respectful local",
+      "formality": 0.85,
+      "loyaltyPriority": {
+        "retail": 0.7,
+        "health": 0.7,
+        "transport": 0.65
+      }
+    },
+    {
+      "region": "Centre",
+      "department": "Nyong-et-Kellé",
+      "capital": "Eséka",
+      "urbanizationIndex": 0.45,
+      "connectivityIndex": 0.55,
+      "populationDensityIndex": 0.5,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Bassa",
+        "Beti"
+      ],
+      "camfranglaisIndex": 0.4,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport",
+        "Forestry"
+      ],
+      "commerceProfile": "Marchés ruraux, Commerce agricole, Petits commerces",
+      "mainProducts": [
+        "cacao",
+        "plantain",
+        "manioc",
+        "palm oil"
+      ],
+      "agricultureDependency": 0.85,
+      "healthPriority": 0.75,
+      "mobilityScore": 0.65,
+      "tontineStrength": 0.95,
+      "preferredTone": "Respectful community",
+      "formality": 0.85,
+      "loyaltyPriority": {
+        "retail": 0.75,
+        "health": 0.75,
+        "transport": 0.7
+      }
+    },
+    {
+      "region": "Centre",
+      "department": "Nyong-et-Mfoumou",
+      "capital": "Akonolinga",
+      "urbanizationIndex": 0.4,
+      "connectivityIndex": 0.5,
+      "populationDensityIndex": 0.45,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Ewondo",
+        "Beti"
+      ],
+      "camfranglaisIndex": 0.35,
+      "pidginIndex": 0.1,
+      "dominantSectors": [
+        "Agriculture",
+        "Forestry",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Marchés agricoles, Commerce de proximité, Transformation artisanale",
+      "mainProducts": [
+        "cacao",
+        "timber",
+        "plantain",
+        "manioc"
+      ],
+      "agricultureDependency": 0.9,
+      "healthPriority": 0.7,
+      "mobilityScore": 0.55,
+      "tontineStrength": 0.95,
+      "preferredTone": "Very respectful local",
+      "formality": 0.9,
+      "loyaltyPriority": {
+        "retail": 0.65,
+        "health": 0.7,
+        "transport": 0.6
+      }
+    },
+    {
+      "region": "Centre",
+      "department": "Nyong-et-So'o",
+      "capital": "Mbalmayo",
+      "urbanizationIndex": 0.6,
+      "connectivityIndex": 0.7,
+      "populationDensityIndex": 0.55,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Ewondo",
+        "Beti"
+      ],
+      "camfranglaisIndex": 0.55,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport",
+        "Hospitality",
+        "Health"
+      ],
+      "commerceProfile": "Marchés urbains, Restaurants, Hôtels, Commerces alimentaires",
+      "mainProducts": [
+        "cacao",
+        "plantain",
+        "timber",
+        "food crops"
+      ],
+      "agricultureDependency": 0.75,
+      "healthPriority": 0.8,
+      "mobilityScore": 0.75,
+      "tontineStrength": 0.9,
+      "preferredTone": "Friendly professional",
+      "formality": 0.75,
+      "loyaltyPriority": {
+        "retail": 0.8,
+        "health": 0.85,
+        "transport": 0.8
+      }
+    },
+    {
+      "region": "Littoral",
+      "department": "Wouri",
+      "capital": "Douala",
+      "urbanizationIndex": 0.99,
+      "connectivityIndex": 0.98,
+      "populationDensityIndex": 0.98,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Duala",
+        "Bassa"
+      ],
+      "camfranglaisIndex": 0.95,
+      "pidginIndex": 0.55,
+      "dominantSectors": [
+        "Commerce",
+        "Manufacturing",
+        "Transport",
+        "Finance",
+        "Telecom",
+        "Health",
+        "Hospitality"
+      ],
+      "commerceProfile": "Supermarchés, Marchés urbains, Import-export, Restaurants, Services numériques, Banques, Pharmacies",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.98,
+      "mobilityScore": 0.85,
+      "tontineStrength": null,
+      "preferredTone": "Professional urban friendly",
+      "formality": 0.7,
+      "loyaltyPriority": {
+        "retail": 0.98,
+        "health": 0.95,
+        "transport": 0.95
+      }
+    },
+    {
+      "region": "Littoral",
+      "department": "Moungo",
+      "capital": "Nkongsamba",
+      "urbanizationIndex": 0.55,
+      "connectivityIndex": 0.65,
+      "populationDensityIndex": 0.6,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Mbo",
+        "Bakweri"
+      ],
+      "camfranglaisIndex": 0.5,
+      "pidginIndex": 0.35,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport",
+        "Agro-industry"
+      ],
+      "commerceProfile": "Marchés agricoles, Commerce alimentaire, Petits commerces",
+      "mainProducts": [
+        "plantain",
+        "cacao",
+        "coffee",
+        "oil palm"
+      ],
+      "agricultureDependency": 0.85,
+      "healthPriority": 0.75,
+      "mobilityScore": 0.75,
+      "tontineStrength": 0.95,
+      "preferredTone": "Respectful commercial",
+      "formality": 0.8,
+      "loyaltyPriority": {
+        "retail": 0.8,
+        "health": 0.75,
+        "transport": 0.8
+      }
+    },
+    {
+      "region": "Littoral",
+      "department": "Nkam",
+      "capital": "Yabassi",
+      "urbanizationIndex": 0.25,
+      "connectivityIndex": 0.35,
+      "populationDensityIndex": 0.3,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Banen",
+        "Bankon",
+        "Douala"
+      ],
+      "camfranglaisIndex": 0.2,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Agriculture",
+        "Forestry",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Marchés ruraux, Commerce agricole, Produits forestiers",
+      "mainProducts": null,
+      "agricultureDependency": 0.9,
+      "healthPriority": 0.65,
+      "mobilityScore": 0.45,
+      "tontineStrength": 0.95,
+      "preferredTone": "Very respectful local",
+      "formality": 0.9,
+      "loyaltyPriority": {
+        "retail": 0.6,
+        "health": 0.65,
+        "transport": 0.55
+      }
+    },
+    {
+      "region": "Littoral",
+      "department": "Sanaga-Maritime",
+      "capital": "Édéa",
+      "urbanizationIndex": 0.55,
+      "connectivityIndex": 0.7,
+      "populationDensityIndex": 0.55,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Bassa",
+        "Bakoko"
+      ],
+      "camfranglaisIndex": 0.45,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Energy",
+        "Manufacturing",
+        "Agriculture",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Industry, Commerce local, Services, Marchés agricoles",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.8,
+      "mobilityScore": 0.75,
+      "tontineStrength": null,
+      "preferredTone": "Professional respectful",
+      "formality": 0.8,
+      "loyaltyPriority": {
+        "retail": 0.8,
+        "health": 0.8,
+        "transport": 0.8
+      }
+    },
+    {
+      "region": "Ouest",
+      "department": "Mifi",
+      "capital": "Bafoussam",
+      "urbanizationIndex": 0.85,
+      "connectivityIndex": 0.85,
+      "populationDensityIndex": 0.85,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Bamiléké",
+        "Ghomala",
+        "Fe'fe'"
+      ],
+      "camfranglaisIndex": 0.75,
+      "pidginIndex": 0.2,
+      "dominantSectors": [
+        "Commerce",
+        "Agriculture",
+        "Transport",
+        "Finance",
+        "Health",
+        "Manufacturing"
+      ],
+      "commerceProfile": "Marchés urbains, Boutiques, Grossistes, Restaurants, Services financiers",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.9,
+      "mobilityScore": 0.98,
+      "tontineStrength": null,
+      "preferredTone": "Professional business friendly",
+      "formality": 0.8,
+      "loyaltyPriority": {
+        "retail": 0.98,
+        "health": 0.9,
+        "transport": 0.9
+      }
+    },
+    {
+      "region": "Ouest",
+      "department": "Bamboutos",
+      "capital": "Mbouda",
+      "urbanizationIndex": 0.55,
+      "connectivityIndex": 0.6,
+      "populationDensityIndex": 0.65,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Mbo",
+        "Bamiléké"
+      ],
+      "camfranglaisIndex": 0.45,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport",
+        "Agro-industry"
+      ],
+      "commerceProfile": "Marchés agricoles, Commerce alimentaire, Petits commerces",
+      "mainProducts": [
+        "potatoes",
+        "maize",
+        "beans",
+        "vegetables"
+      ],
+      "agricultureDependency": 0.9,
+      "healthPriority": 0.75,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Respectful agricultural community",
+      "formality": 0.85,
+      "loyaltyPriority": {
+        "retail": 0.75,
+        "health": 0.75,
+        "transport": 0.7
+      }
+    },
+    {
+      "region": "Ouest",
+      "department": "Menoua",
+      "capital": "Dschang",
+      "urbanizationIndex": 0.65,
+      "connectivityIndex": 0.7,
+      "populationDensityIndex": 0.65,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Yemba",
+        "Bamiléké"
+      ],
+      "camfranglaisIndex": 0.6,
+      "pidginIndex": 0.2,
+      "dominantSectors": [
+        "Education",
+        "Agriculture",
+        "Hospitality",
+        "Commerce",
+        "Health"
+      ],
+      "commerceProfile": "Services étudiants, Restaurants, Marchés, Tourism",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.75,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Educational professional",
+      "formality": 0.8,
+      "loyaltyPriority": {
+        "retail": 0.8,
+        "health": 0.85,
+        "transport": 0.75
+      }
+    },
+    {
+      "region": "Ouest",
+      "department": "Haut-Nkam",
+      "capital": "Bafang",
+      "urbanizationIndex": 0.5,
+      "connectivityIndex": 0.6,
+      "populationDensityIndex": 0.55,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Bamiléké",
+        "Fe'fe'"
+      ],
+      "camfranglaisIndex": 0.45,
+      "pidginIndex": 0.25,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport",
+        "Agro-industry"
+      ],
+      "commerceProfile": "Marchés agricoles, Commerce alimentaire, Boutiques",
+      "mainProducts": [
+        "cacao",
+        "coffee",
+        "plantain",
+        "maize"
+      ],
+      "agricultureDependency": 0.85,
+      "healthPriority": 0.75,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Respectful commercial",
+      "formality": 0.85,
+      "loyaltyPriority": {
+        "retail": 0.8,
+        "health": 0.75,
+        "transport": 0.8
+      }
+    },
+    {
+      "region": "Ouest",
+      "department": "Hauts-Plateaux",
+      "capital": "Baham",
+      "urbanizationIndex": 0.45,
+      "connectivityIndex": 0.55,
+      "populationDensityIndex": 0.6,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Bamiléké",
+        "Haalah"
+      ],
+      "camfranglaisIndex": 0.4,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Craft",
+        "Transport"
+      ],
+      "commerceProfile": "Commerce familial, Artisanat, Marchés locaux",
+      "mainProducts": null,
+      "agricultureDependency": 0.85,
+      "healthPriority": 0.7,
+      "mobilityScore": 0.98,
+      "tontineStrength": null,
+      "preferredTone": "Very respectful community",
+      "formality": 0.9,
+      "loyaltyPriority": {
+        "retail": 0.75,
+        "health": 0.7,
+        "transport": 0.65
+      }
+    },
+    {
+      "region": "Ouest",
+      "department": "Koung-Khi",
+      "capital": "Bandjoun",
+      "urbanizationIndex": 0.6,
+      "connectivityIndex": 0.75,
+      "populationDensityIndex": 0.65,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Ghomala",
+        "Bamiléké"
+      ],
+      "camfranglaisIndex": 0.6,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Commerce",
+        "Agriculture",
+        "Manufacturing",
+        "Transport"
+      ],
+      "commerceProfile": "Commerces urbains, Ateliers, Services, Marchés",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.8,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Professional respectful",
+      "formality": 0.8,
+      "loyaltyPriority": {
+        "retail": 0.85,
+        "health": 0.8,
+        "transport": 0.8
+      }
+    },
+    {
+      "region": "Ouest",
+      "department": "Ndé",
+      "capital": "Bangangté",
+      "urbanizationIndex": 0.55,
+      "connectivityIndex": 0.65,
+      "populationDensityIndex": 0.6,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Bamiléké",
+        "Medumba"
+      ],
+      "camfranglaisIndex": 0.55,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Education",
+        "Transport"
+      ],
+      "commerceProfile": "Marchés, Commerce familial, Services éducatifs",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.8,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Educational respectful",
+      "formality": 0.85,
+      "loyaltyPriority": {
+        "retail": 0.8,
+        "health": 0.8,
+        "transport": 0.75
+      }
+    },
+    {
+      "region": "Ouest",
+      "department": "Noun",
+      "capital": "Foumban",
+      "urbanizationIndex": 0.5,
+      "connectivityIndex": 0.55,
+      "populationDensityIndex": 0.6,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Noun",
+        "Bamiléké",
+        "Fulfulde"
+      ],
+      "camfranglaisIndex": 0.4,
+      "pidginIndex": 0.1,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Craft",
+        "Tourism"
+      ],
+      "commerceProfile": "Marchés, Artisanat, Commerce culturel",
+      "mainProducts": null,
+      "agricultureDependency": 0.85,
+      "healthPriority": 0.75,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Respectful cultural",
+      "formality": 0.9,
+      "loyaltyPriority": {
+        "retail": 0.75,
+        "health": 0.75,
+        "transport": 0.7
+      }
+    },
+    {
+      "region": "North-West",
+      "department": "Mezam",
+      "capital": "Bamenda",
+      "urbanizationIndex": 0.85,
+      "connectivityIndex": 0.85,
+      "populationDensityIndex": 0.85,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Mungaka",
+        "Ngemba",
+        "Tikari"
+      ],
+      "camfranglaisIndex": 0.35,
+      "pidginIndex": 0.9,
+      "dominantSectors": [
+        "Commerce",
+        "Education",
+        "Health",
+        "Transport",
+        "Telecom",
+        "Hospitality"
+      ],
+      "commerceProfile": "Supermarchés, Marchés urbains, Restaurants, Services numériques",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.85,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Professional bilingual friendly",
+      "formality": 0.75,
+      "loyaltyPriority": {
+        "retail": 0.9,
+        "health": 0.9,
+        "transport": 0.85
+      }
+    },
+    {
+      "region": "North-West",
+      "department": "Bui",
+      "capital": "Kumbo",
+      "urbanizationIndex": 0.45,
+      "connectivityIndex": 0.5,
+      "populationDensityIndex": 0.6,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Lamnso'",
+        "Tikari"
+      ],
+      "camfranglaisIndex": 0.2,
+      "pidginIndex": 0.8,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport",
+        "Agro-industry"
+      ],
+      "commerceProfile": "Marchés agricoles, Commerce alimentaire, Petites boutiques",
+      "mainProducts": null,
+      "agricultureDependency": 0.9,
+      "healthPriority": 0.55,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Respectful community English",
+      "formality": 0.9,
+      "loyaltyPriority": {
+        "retail": 0.7,
+        "health": 0.7,
+        "transport": 0.6
+      }
+    },
+    {
+      "region": "North-West",
+      "department": "Boyo",
+      "capital": "Fundong",
+      "urbanizationIndex": 0.35,
+      "connectivityIndex": 0.45,
+      "populationDensityIndex": 0.45,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Kom",
+        "Bafmeng"
+      ],
+      "camfranglaisIndex": 0.15,
+      "pidginIndex": 0.75,
+      "dominantSectors": [
+        "Agriculture",
+        "Livestock",
+        "Commerce",
+        "Forestry"
+      ],
+      "commerceProfile": "Marchés ruraux, Produits agricoles",
+      "mainProducts": null,
+      "agricultureDependency": 0.95,
+      "healthPriority": 0.4,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Traditional respectful",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "retail": 0.6,
+        "health": 0.6,
+        "transport": 0.5
+      }
+    },
+    {
+      "region": "North-West",
+      "department": "Donga-Mantung",
+      "capital": "Nkambe",
+      "urbanizationIndex": 0.35,
+      "connectivityIndex": 0.4,
+      "populationDensityIndex": 0.45,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Donga",
+        "Mfumte"
+      ],
+      "camfranglaisIndex": 0.15,
+      "pidginIndex": 0.8,
+      "dominantSectors": [
+        "Agriculture",
+        "Livestock",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Marchés ruraux, Commerce agricole",
+      "mainProducts": null,
+      "agricultureDependency": 0.95,
+      "healthPriority": 0.45,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Respectful community English",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "agriculture": 0.95,
+        "retail": 0.6,
+        "health": 0.65
+      }
+    },
+    {
+      "region": "North-West",
+      "department": "Menchum",
+      "capital": "Wum",
+      "urbanizationIndex": 0.4,
+      "connectivityIndex": 0.45,
+      "populationDensityIndex": 0.45,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Aghem",
+        "Wum languages"
+      ],
+      "camfranglaisIndex": 0.15,
+      "pidginIndex": 0.75,
+      "dominantSectors": [
+        "Agriculture",
+        "Livestock",
+        "Forestry",
+        "Commerce"
+      ],
+      "commerceProfile": "Produits agricoles, Bétail, Marchés locaux",
+      "mainProducts": null,
+      "agricultureDependency": 0.9,
+      "healthPriority": 0.5,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Community respectful",
+      "formality": 0.9,
+      "loyaltyPriority": {
+        "agriculture": 0.9,
+        "health": 0.65,
+        "retail": 0.6
+      }
+    },
+    {
+      "region": "North-West",
+      "department": "Momo",
+      "capital": "Mbengwi",
+      "urbanizationIndex": 0.35,
+      "connectivityIndex": 0.45,
+      "populationDensityIndex": 0.45,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Mungaka",
+        "Meta'"
+      ],
+      "camfranglaisIndex": 0.15,
+      "pidginIndex": 0.8,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport",
+        "Food processing"
+      ],
+      "commerceProfile": "Marchés agricoles, Petits commerces",
+      "mainProducts": null,
+      "agricultureDependency": 0.95,
+      "healthPriority": 0.5,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Warm community style",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "agriculture": 0.95,
+        "retail": 0.6,
+        "health": 0.6
+      }
+    },
+    {
+      "region": "North-West",
+      "department": "Ngo-Ketunjia",
+      "capital": "Ndop",
+      "urbanizationIndex": 0.45,
+      "connectivityIndex": 0.55,
+      "populationDensityIndex": 0.55,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Limbum",
+        "Bamali languages"
+      ],
+      "camfranglaisIndex": 0.15,
+      "pidginIndex": 0.8,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Marchés agricoles, Commerce du riz",
+      "mainProducts": [
+        "rice",
+        "maize",
+        "vegetables"
+      ],
+      "agricultureDependency": 0.95,
+      "healthPriority": 0.6,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Respectful agricultural",
+      "formality": 0.9,
+      "loyaltyPriority": {
+        "agriculture": 0.98,
+        "retail": 0.65,
+        "health": 0.7
+      }
+    },
+    {
+      "region": "South-West",
+      "department": "Fako",
+      "capital": "Limbe",
+      "urbanizationIndex": 0.85,
+      "connectivityIndex": 0.85,
+      "populationDensityIndex": 0.75,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Bakweri",
+        "Isubu"
+      ],
+      "camfranglaisIndex": 0.35,
+      "pidginIndex": 0.9,
+      "dominantSectors": [
+        "Hospitality",
+        "Commerce",
+        "Agriculture",
+        "Energy",
+        "Transport",
+        "Health"
+      ],
+      "commerceProfile": "Hôtels, Restaurants, Supermarchés, Stations-service, Services touristiques",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.9,
+      "mobilityScore": 0.85,
+      "tontineStrength": null,
+      "preferredTone": "Professional bilingual tourism friendly",
+      "formality": 0.75,
+      "loyaltyPriority": {
+        "retail": 0.9,
+        "health": 0.9,
+        "transport": 0.85
+      }
+    },
+    {
+      "region": "South-West",
+      "department": "Meme",
+      "capital": "Kumba",
+      "urbanizationIndex": 0.7,
+      "connectivityIndex": 0.7,
+      "populationDensityIndex": 0.7,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Bafaw",
+        "Bakundu"
+      ],
+      "camfranglaisIndex": 0.3,
+      "pidginIndex": 0.9,
+      "dominantSectors": [
+        "Agriculture",
+        "Commerce",
+        "Transport",
+        "Agro-industry"
+      ],
+      "commerceProfile": "Marchés agricoles, Grossistes, Commerce alimentaire",
+      "mainProducts": null,
+      "agricultureDependency": 0.9,
+      "healthPriority": 0.8,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Community commercial English",
+      "formality": 0.85,
+      "loyaltyPriority": {
+        "agriculture": 0.95,
+        "retail": 0.85,
+        "health": 0.8
+      }
+    },
+    {
+      "region": "South-West",
+      "department": "Manyu",
+      "capital": "Mamfe",
+      "urbanizationIndex": 0.4,
+      "connectivityIndex": 0.45,
+      "populationDensityIndex": 0.4,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Ejagham",
+        "Mbo"
+      ],
+      "camfranglaisIndex": 0.15,
+      "pidginIndex": 0.85,
+      "dominantSectors": [
+        "Agriculture",
+        "Forestry",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Commerce rural, Produits agricoles",
+      "mainProducts": null,
+      "agricultureDependency": 0.9,
+      "healthPriority": 0.55,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Traditional respectful",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "agriculture": 0.95,
+        "fishing": 0.95,
+        "health": 0.65
+      }
+    },
+    {
+      "region": "South-West",
+      "department": "Koupé-Manengouba",
+      "capital": "Bangem",
+      "urbanizationIndex": 0.35,
+      "connectivityIndex": 0.45,
+      "populationDensityIndex": 0.4,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Bangem languages",
+        "Mbo",
+        "Bakossi"
+      ],
+      "camfranglaisIndex": 0.15,
+      "pidginIndex": 0.8,
+      "dominantSectors": [
+        "Agriculture",
+        "Livestock",
+        "Forestry",
+        "Commerce"
+      ],
+      "commerceProfile": "Marchés agricoles, Produits vivriers",
+      "mainProducts": null,
+      "agricultureDependency": 0.95,
+      "healthPriority": 0.45,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Respectful agricultural community",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "agriculture": 0.95,
+        "health": 0.65,
+        "retail": 0.6
+      }
+    },
+    {
+      "region": "South-West",
+      "department": "Lebialem",
+      "capital": "Menji",
+      "urbanizationIndex": 0.3,
+      "connectivityIndex": 0.35,
+      "populationDensityIndex": 0.35,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Wabane",
+        "Banyang",
+        "Mbo"
+      ],
+      "camfranglaisIndex": 0.1,
+      "pidginIndex": 0.75,
+      "dominantSectors": [
+        "Agriculture",
+        "Forestry",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Petits commerces, Marchés locaux",
+      "mainProducts": null,
+      "agricultureDependency": 0.95,
+      "healthPriority": 0.6,
+      "mobilityScore": 0.95,
+      "tontineStrength": null,
+      "preferredTone": "Very respectful local",
+      "formality": 0.98,
+      "loyaltyPriority": {
+        "agriculture": 0.95,
+        "health": 0.6,
+        "retail": 0.55
+      }
+    },
+    {
+      "region": "South-West",
+      "department": "Ndian",
+      "capital": "Mundemba",
+      "urbanizationIndex": 0.25,
+      "connectivityIndex": 0.35,
+      "populationDensityIndex": 0.3,
+      "officialLanguages": [
+        "English",
+        "French"
+      ],
+      "localLanguages": [
+        "Oroko",
+        "Mokpe",
+        "Ejagham"
+      ],
+      "camfranglaisIndex": 0.1,
+      "pidginIndex": 0.85,
+      "dominantSectors": [
+        "Agriculture",
+        "Fishing",
+        "Forestry",
+        "Energy",
+        "Commerce"
+      ],
+      "commerceProfile": "Pêche, Produits agricoles, Commerce rural",
+      "mainProducts": null,
+      "agricultureDependency": 0.85,
+      "healthPriority": 0.35,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Community respectful coastal",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "fishing": 0.95,
+        "agriculture": 0.85,
+        "health": 0.6
+      }
+    },
+    {
+      "region": "Adamaoua",
+      "department": "Vina",
+      "capital": "Ngaoundéré",
+      "urbanizationIndex": 0.75,
+      "connectivityIndex": 0.75,
+      "populationDensityIndex": 0.65,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Fulfulde",
+        "Gbaya",
+        "Mboum"
+      ],
+      "camfranglaisIndex": 0.25,
+      "pidginIndex": 0.25,
+      "dominantSectors": [
+        "Agriculture",
+        "Livestock",
+        "Commerce",
+        "Transport",
+        "Education",
+        "Health"
+      ],
+      "commerceProfile": "Marchés urbains, Commerce alimentaire, Bétail, Services",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.85,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Respectful professional community",
+      "formality": 0.9,
+      "loyaltyPriority": {
+        "transport": 0.9,
+        "health": 0.85,
+        "retail": 0.85
+      }
+    },
+    {
+      "region": "Adamaoua",
+      "department": "Mbéré",
+      "capital": "Meiganga",
+      "urbanizationIndex": 0.45,
+      "connectivityIndex": 0.55,
+      "populationDensityIndex": 0.45,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Fulfulde",
+        "Gbaya"
+      ],
+      "camfranglaisIndex": 0.1,
+      "pidginIndex": 0.15,
+      "dominantSectors": [
+        "Livestock",
+        "Agriculture",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Marchés de bétail, Commerce agricole",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.65,
+      "mobilityScore": 0.7,
+      "tontineStrength": null,
+      "preferredTone": "Traditional respectful",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "livestock": 0.95,
+        "agriculture": 0.9,
+        "transport": 0.75
+      }
+    },
+    {
+      "region": "Adamaoua",
+      "department": "Djérem",
+      "capital": "Tibati",
+      "urbanizationIndex": 0.35,
+      "connectivityIndex": 0.4,
+      "populationDensityIndex": 0.35,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Fulfulde",
+        "Dii",
+        "Gbaya"
+      ],
+      "camfranglaisIndex": 0.05,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Agriculture",
+        "Fishing",
+        "Livestock",
+        "Forestry",
+        "Commerce"
+      ],
+      "commerceProfile": "Poisson, Produits agricoles, Marchés ruraux",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.55,
+      "mobilityScore": 0.45,
+      "tontineStrength": null,
+      "preferredTone": "Community respectful",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "agriculture": 0.9,
+        "fishing": 0.9,
+        "health": 0.55
+      }
+    },
+    {
+      "region": "Adamaoua",
+      "department": "Faro-et-Déo",
+      "capital": "Tignère",
+      "urbanizationIndex": 0.25,
+      "connectivityIndex": 0.35,
+      "populationDensityIndex": 0.3,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Fulfulde",
+        "Dourou",
+        "Gbaya"
+      ],
+      "camfranglaisIndex": 0.05,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Livestock",
+        "Agriculture",
+        "Forestry",
+        "Commerce"
+      ],
+      "commerceProfile": "Marchés de bétail, Commerce agricole",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.55,
+      "mobilityScore": 0.85,
+      "tontineStrength": null,
+      "preferredTone": "Very respectful pastoral community",
+      "formality": 0.98,
+      "loyaltyPriority": {
+        "livestock": 0.98,
+        "agriculture": 0.9,
+        "transport": 0.6
+      }
+    },
+    {
+      "region": "Adamaoua",
+      "department": "Mayo-Banyo",
+      "capital": "Banyo",
+      "urbanizationIndex": 0.35,
+      "connectivityIndex": 0.45,
+      "populationDensityIndex": 0.4,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Fulfulde",
+        "Banyo languages",
+        "Mambila"
+      ],
+      "camfranglaisIndex": 0.05,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Livestock",
+        "Agriculture",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Commerce pastoral, Marchés de bétail, Produits agricoles",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.6,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Respectful traditional commercial",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "livestock": 0.95,
+        "agriculture": 0.9,
+        "transport": 0.7
+      }
+    },
+    {
+      "region": "East",
+      "department": "Lom-et-Djérem",
+      "capital": "Bertoua",
+      "urbanizationIndex": 0.7,
+      "connectivityIndex": 0.7,
+      "populationDensityIndex": 0.65,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Baya",
+        "Gbaya",
+        "Kepere"
+      ],
+      "camfranglaisIndex": 0.35,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Commerce",
+        "Transport",
+        "Agriculture",
+        "Forestry",
+        "Education",
+        "Health"
+      ],
+      "commerceProfile": "Marchés urbains, Petits commerces, Transport",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.8,
+      "mobilityScore": 0.85,
+      "tontineStrength": null,
+      "preferredTone": "Professional friendly",
+      "formality": 0.8,
+      "loyaltyPriority": {
+        "retail": 0.85,
+        "transport": 0.85,
+        "health": 0.8
+      }
+    },
+    {
+      "region": "East",
+      "department": "Haut-Nyong",
+      "capital": "Abong-Mbang",
+      "urbanizationIndex": 0.35,
+      "connectivityIndex": 0.45,
+      "populationDensityIndex": 0.4,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Baka",
+        "Bulu influence",
+        "Kaka"
+      ],
+      "camfranglaisIndex": 0.15,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Agriculture",
+        "Forestry",
+        "Commerce",
+        "Food processing"
+      ],
+      "commerceProfile": "Produits agricoles, Bois, Commerce rural",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.6,
+      "mobilityScore": 0.85,
+      "tontineStrength": null,
+      "preferredTone": "Simple respectful community",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "agriculture": 0.95,
+        "health": 0.6,
+        "retail": 0.55
+      }
+    },
+    {
+      "region": "East",
+      "department": "Kadey",
+      "capital": "Batouri",
+      "urbanizationIndex": 0.4,
+      "connectivityIndex": 0.5,
+      "populationDensityIndex": 0.45,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Gbaya",
+        "Baka"
+      ],
+      "camfranglaisIndex": 0.1,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Agriculture",
+        "Livestock",
+        "Commerce",
+        "Mining"
+      ],
+      "commerceProfile": "Commerce rural, Artisanal gold panning, Produits agricoles",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.6,
+      "mobilityScore": 0.85,
+      "tontineStrength": null,
+      "preferredTone": "Trust-based community",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "agriculture": 0.9,
+        "commerce": 0.75,
+        "health": 0.6
+      }
+    },
+    {
+      "region": "East",
+      "department": "Boumba-et-Ngoko",
+      "capital": "Yokadouma",
+      "urbanizationIndex": 0.2,
+      "connectivityIndex": 0.3,
+      "populationDensityIndex": 0.25,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Baka",
+        "Koozime",
+        "Bakwele"
+      ],
+      "camfranglaisIndex": 0.05,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Forestry",
+        "Agriculture",
+        "Hunting",
+        "Fishing",
+        "Commerce"
+      ],
+      "commerceProfile": "Produits forestiers, Produits agricoles, Marchés locaux",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.55,
+      "mobilityScore": 0.75,
+      "tontineStrength": null,
+      "preferredTone": "Simple respectful community",
+      "formality": 0.98,
+      "loyaltyPriority": {
+        "services": 0.95,
+        "agriculture": 0.9,
+        "health": 0.55
+      }
+    },
+    {
+      "region": "North",
+      "department": "Bénoué",
+      "capital": "Garoua",
+      "urbanizationIndex": 0.75,
+      "connectivityIndex": 0.75,
+      "populationDensityIndex": 0.7,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Fulfulde",
+        "Mafa",
+        "Toupouri",
+        "Guiziga"
+      ],
+      "camfranglaisIndex": 0.25,
+      "pidginIndex": 0.25,
+      "dominantSectors": [
+        "Livestock",
+        "Agriculture",
+        "Commerce",
+        "Transport",
+        "Education",
+        "Health"
+      ],
+      "commerceProfile": "Marchés urbains, Marchés de bétail, Commerce alimentaire",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.9,
+      "mobilityScore": 0.85,
+      "tontineStrength": null,
+      "preferredTone": "Respectful professional community",
+      "formality": 0.9,
+      "loyaltyPriority": {
+        "transport": 0.9,
+        "health": 0.85,
+        "retail": 0.85
+      }
+    },
+    {
+      "region": "North",
+      "department": "Mayo-Louti",
+      "capital": "Guider",
+      "urbanizationIndex": 0.45,
+      "connectivityIndex": 0.55,
+      "populationDensityIndex": 0.5,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Fulfulde",
+        "Moundang",
+        "Toupouri"
+      ],
+      "camfranglaisIndex": 0.1,
+      "pidginIndex": 0.1,
+      "dominantSectors": [
+        "Agriculture",
+        "Livestock",
+        "Commerce",
+        "Transport"
+      ],
+      "commerceProfile": "Marchés ruraux, Cereals, Livestock",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.65,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Traditional respectful",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "agriculture": 0.95,
+        "livestock": 0.85,
+        "retail": 0.6
+      }
+    },
+    {
+      "region": "North",
+      "department": "Faro",
+      "capital": "Poli",
+      "urbanizationIndex": 0.25,
+      "connectivityIndex": 0.35,
+      "populationDensityIndex": 0.3,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Fulfulde",
+        "Dii",
+        "Dowayo"
+      ],
+      "camfranglaisIndex": 0.05,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Livestock",
+        "Agriculture",
+        "Hunting",
+        "Tourism",
+        "Commerce"
+      ],
+      "commerceProfile": "Commerce rural, Livestock, Tourism",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.4,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Respectful traditional",
+      "formality": 0.98,
+      "loyaltyPriority": {
+        "agriculture": 0.9,
+        "livestock": 0.9,
+        "tourism": 0.7
+      }
+    },
+    {
+      "region": "North",
+      "department": "Mayo-Rey",
+      "capital": "Tcholliré",
+      "urbanizationIndex": 0.3,
+      "connectivityIndex": 0.35,
+      "populationDensityIndex": 0.25,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Fulfulde",
+        "Daba",
+        "Toupouri"
+      ],
+      "camfranglaisIndex": 0.05,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Livestock",
+        "Agriculture",
+        "Forestry",
+        "Commerce"
+      ],
+      "commerceProfile": "Marchés ruraux, Bétail, Products agricole",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.45,
+      "mobilityScore": 0.85,
+      "tontineStrength": null,
+      "preferredTone": "Community and trust oriented",
+      "formality": 0.98,
+      "loyaltyPriority": {
+        "livestock": 0.95,
+        "agriculture": 0.9,
+        "retail": 0.5
+      }
+    },
+    {
+      "region": "Far-North",
+      "department": "Diamaré",
+      "capital": "Maroua",
+      "urbanizationIndex": 0.8,
+      "connectivityIndex": 0.75,
+      "populationDensityIndex": 0.85,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Fulfulde",
+        "Mafa",
+        "Moundang",
+        "Kanuri"
+      ],
+      "camfranglaisIndex": 0.25,
+      "pidginIndex": 0.25,
+      "dominantSectors": [
+        "Commerce",
+        "Agriculture",
+        "Livestock",
+        "Transport",
+        "Health",
+        "Education"
+      ],
+      "commerceProfile": "Marchés urbains, Textile, Food products, Transport",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.9,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Professional respectful",
+      "formality": 0.9,
+      "loyaltyPriority": {
+        "retail": 0.9,
+        "health": 0.9,
+        "transport": 0.85
+      }
+    },
+    {
+      "region": "Far-North",
+      "department": "Logone-et-Chari",
+      "capital": "Kousséri",
+      "urbanizationIndex": 0.55,
+      "connectivityIndex": 0.6,
+      "populationDensityIndex": 0.55,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Kanuri",
+        "Arabe Choa",
+        "Fulfulde"
+      ],
+      "camfranglaisIndex": 0.1,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Commerce",
+        "Fishing",
+        "Livestock",
+        "Agriculture",
+        "Transport"
+      ],
+      "commerceProfile": "Cross-border trade, Markets, Fish, Livestock",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.85,
+      "mobilityScore": 0.85,
+      "tontineStrength": null,
+      "preferredTone": "Respectful commercial",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "commerce": 0.95,
+        "transport": 0.9,
+        "health": 0.65
+      }
+    },
+    {
+      "region": "Far-North",
+      "department": "Mayo-Danay",
+      "capital": "Yagoua",
+      "urbanizationIndex": 0.45,
+      "connectivityIndex": 0.55,
+      "populationDensityIndex": 0.7,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Massa",
+        "Toupouri",
+        "Fulfulde",
+        "Kanuri"
+      ],
+      "camfranglaisIndex": 0.1,
+      "pidginIndex": 0.1,
+      "dominantSectors": [
+        "Agriculture",
+        "Livestock",
+        "Fishing",
+        "Commerce",
+        "Food processing"
+      ],
+      "commerceProfile": "Rice, Cereals, Fish, Livestock",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.55,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Agricultural community respectful",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "agriculture": 0.98,
+        "health": 0.65,
+        "retail": 0.6
+      }
+    },
+    {
+      "region": "Far-North",
+      "department": "Mayo-Kani",
+      "capital": "Kaélé",
+      "urbanizationIndex": 0.4,
+      "connectivityIndex": 0.5,
+      "populationDensityIndex": 0.55,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Moundang",
+        "Toupouri",
+        "Fulfulde"
+      ],
+      "camfranglaisIndex": 0.1,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Agriculture",
+        "Livestock",
+        "Commerce",
+        "Food processing"
+      ],
+      "commerceProfile": "Cereals, Livestock, Processed products",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.55,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Simple respectful agricultural",
+      "formality": 0.95,
+      "loyaltyPriority": {
+        "agriculture": 0.95,
+        "agroprocessing": 0.8,
+        "livestock": 0.8
+      }
+    },
+    {
+      "region": "Far-North",
+      "department": "Mayo-Sava",
+      "capital": "Mora",
+      "urbanizationIndex": 0.35,
+      "connectivityIndex": 0.45,
+      "populationDensityIndex": 0.55,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Mandara",
+        "Kanuri",
+        "Fulfulde"
+      ],
+      "camfranglaisIndex": 0.1,
+      "pidginIndex": 0.05,
+      "dominantSectors": [
+        "Agriculture",
+        "Livestock",
+        "Commerce",
+        "Transport",
+        "Craft"
+      ],
+      "commerceProfile": "Cross-border trade, Agricultural products, Livestock, Craft",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.6,
+      "mobilityScore": 0.85,
+      "tontineStrength": null,
+      "preferredTone": "Very respectful traditional commerce",
+      "formality": 0.98,
+      "loyaltyPriority": {
+        "agriculture": 0.9,
+        "livestock": 0.85,
+        "transport": 0.7
+      }
+    },
+    {
+      "region": "Far-North",
+      "department": "Mayo-Tsanaga",
+      "capital": "Mokolo",
+      "urbanizationIndex": 0.45,
+      "connectivityIndex": 0.5,
+      "populationDensityIndex": 0.7,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Mafa",
+        "Mandara",
+        "Fulfulde"
+      ],
+      "camfranglaisIndex": 0.1,
+      "pidginIndex": 0.0,
+      "dominantSectors": [
+        "Agriculture",
+        "Livestock",
+        "Craft",
+        "Commerce",
+        "Culture"
+      ],
+      "commerceProfile": "Mountain agriculture, Artisanat, Local markets",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": 0.55,
+      "mobilityScore": 0.9,
+      "tontineStrength": null,
+      "preferredTone": "Community respectful",
+      "formality": 0.98,
+      "loyaltyPriority": {
+        "agriculture": 0.98,
+        "artisanat": 0.85,
+        "health": 0.65
+      }
+    },
+    {
+      "region": "South",
+      "department": "Dja-et-Lobo",
+      "capital": "Sangmélima",
+      "urbanizationIndex": null,
+      "connectivityIndex": null,
+      "populationDensityIndex": null,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "local languages not specified"
+      ],
+      "camfranglaisIndex": null,
+      "pidginIndex": null,
+      "dominantSectors": null,
+      "commerceProfile": null,
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": null,
+      "mobilityScore": null,
+      "tontineStrength": null,
+      "preferredTone": null,
+      "formality": null,
+      "loyaltyPriority": null
+    },
+    {
+      "region": "South",
+      "department": "Vallée-du-Ntem",
+      "capital": "Ebolowa",
+      "urbanizationIndex": null,
+      "connectivityIndex": null,
+      "populationDensityIndex": null,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "local languages not specified"
+      ],
+      "camfranglaisIndex": null,
+      "pidginIndex": null,
+      "dominantSectors": null,
+      "commerceProfile": null,
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": null,
+      "mobilityScore": null,
+      "tontineStrength": null,
+      "preferredTone": null,
+      "formality": null,
+      "loyaltyPriority": null
+    },
+    {
+      "region": "South",
+      "department": "Mvila",
+      "capital": "Ebolowa? (regional)",
+      "urbanizationIndex": null,
+      "connectivityIndex": null,
+      "populationDensityIndex": null,
+      "officialLanguages": null,
+      "localLanguages": null,
+      "camfranglaisIndex": null,
+      "pidginIndex": null,
+      "dominantSectors": null,
+      "commerceProfile": null,
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": null,
+      "mobilityScore": null,
+      "tontineStrength": null,
+      "preferredTone": null,
+      "formality": null,
+      "loyaltyPriority": null
+    },
+    {
+      "region": "South",
+      "department": "Océan",
+      "capital": "Kribi",
+      "urbanizationIndex": null,
+      "connectivityIndex": null,
+      "populationDensityIndex": null,
+      "officialLanguages": [
+        "French",
+        "English"
+      ],
+      "localLanguages": [
+        "Bulu",
+        "others"
+      ],
+      "camfranglaisIndex": null,
+      "pidginIndex": null,
+      "dominantSectors": [
+        "Fishing",
+        "Port activities",
+        "Tourism"
+      ],
+      "commerceProfile": "Ports, Fishing, Tourism",
+      "mainProducts": null,
+      "agricultureDependency": null,
+      "healthPriority": null,
+      "mobilityScore": null,
+      "tontineStrength": null,
+      "preferredTone": null,
+      "formality": null,
+      "loyaltyPriority": null
+    }
+  ]
+}

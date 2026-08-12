@@ -1,0 +1,10 @@
+target/
+!target/edgeAI-1.0.0.jar
+.mvn/wrapper/maven-wrapper.jar
+*.iml
+.idea/
+.classpath
+.project
+.settings/
+.git/
+*.md

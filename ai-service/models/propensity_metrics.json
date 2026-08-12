@@ -1,0 +1,7 @@
+{
+  "n_train": 3200,
+  "n_test": 800,
+  "logreg_auc": 0.7896905859117841,
+  "logreg_logloss": 0.5463502779201783,
+  "xgb_error": "No module named 'xgboost'"
+}

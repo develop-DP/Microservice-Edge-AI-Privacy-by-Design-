@@ -1,0 +1,111 @@
+# ── Java / Maven ────────────────────────────────────────────
+**/target/
+*.class
+*.jar
+*.war
+!**/maven-wrapper.jar
+
+# ── IDE ─────────────────────────────────────────────────────
+.idea/
+*.iml
+.vscode/
+*.classpath
+*.project
+*.settings/
+
+# ── Env / secrets ───────────────────────────────────────────
+.env
+*.env
+!.env.example
+!.env.soutenance.example
+application-local.properties
+
+# ── Docker volumes ──────────────────────────────────────────
+postgres_data/
+redis_data/
+ollama_models/
+
+# ── Qdrant host binary + data (DEV-HOST sans Docker) ─────────
+/tools/qdrant/qdrant
+/tools/qdrant/snapshots/
+/tools/qdrant/.qdrant-initialized
+/storage/qdrant/
+
+# ── Logs / OS ───────────────────────────────────────────────
+*.log
+logs/
+.DS_Store
+Thumbs.db
+
+# ── Node (frontend) ─────────────────────────────────────────
+node_modules/
+dist/
+
+# ── Python (ai-service) ─────────────────────────────────────
+**/__pycache__/
+**/.venv/
+**/.pytest_cache/
+*.pyc
+# Ancien venv Windows tracké par erreur — ne plus versionner (~247 Mo).
+# Voir ai-service/SETUP-PY312.md (Python 3.12 système / .venv local).
+/venv312/
+
+# ── Modèles GGUF ────────────────────────────────────────────
+**/*.gguf
+ai-service/models/*
+!ai-service/models/README.md
+!ai-service/models/propensity_logreg.json
+!ai-service/models/propensity_metrics.json
+!ai-service/models/propensity_xgb.joblib
+
+# ── Training LoRA artefacts ─────────────────────────────────
+ai-service/training/adapters/
+ai-service/training/export/
+ai-service/training/.venv-train/
+
+# ── Module d'import : sources brutes + artefacts générés ────
+# Binaires déposés (peuvent contenir des PII brutes) : jamais versionnés.
+ai-service/imports/incoming/*
+!ai-service/imports/incoming/.gitkeep
+!ai-service/imports/incoming/README.md
+# Artefacts scrubés générés par l'importeur (volumineux / dérivés).
+ai-service/imports/outputs/*
+!ai-service/imports/outputs/.gitkeep
+
+# ── Backend Java ────────────────────────────────────────────
+# Toute feature Java va dans backend-service/ uniquement.
+
+# ── Scripts internes (debug / pipeline / setup machine) ─────
+scripts/_pipeline-logs/
+debug-*.log
+
+# ── Docs de travail interne (brouillons / notes / debug) ────
+# Ignorer docs/ sauf livrables research PbD + mesures / multicanal jury
+docs/*
+!docs/research/
+!docs/research/**
+!docs/mesures-runtime.md
+!docs/checklist-mesures-cpu.md
+!docs/multichannel-sectors.md
+!docs/runbook-jury.md
+!docs/rag-qdrant.md
+!docs/CHECKLIST.md
+!docs/bugs-live-demo-2026-08-12.md
+
+# ── Lanceurs Windows + helpers git (machine-local) ──────────
+# La plupart des .cmd restent machine-local. Exceptions versionnées = DEV-HOST.
+/*.cmd
+!/DEV-HOST.cmd
+!/STOP-HOST.cmd
+!/CAPTURE-MESURES.cmd
+!/DOWNLOAD-GGUF.cmd
+/scripts/dev-*.cmd
+/scripts/VERIFY-*.cmd
+/scripts/demo-channel-webhook.cmd
+/scripts/untrack-ignored-launchers.cmd
+/frontend/*.cmd
+/ai-service/*.cmd
+/ai-service/training/RUN-*.cmd
+# Garder : backend-service/mvnw.cmd (Maven Wrapper) + scripts/*.sh
+/artifacts/
+/tools/qdrant/config.yaml

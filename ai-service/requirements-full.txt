@@ -1,0 +1,9 @@
+# Inférence GGUF + Qdrant + embeddings BGE-M3 (chemin recommandé non-stub)
+# Installation: pip install -r requirements-full.txt
+# llama-cpp-python : compilé depuis les sources dans Dockerfile (glibc, ~15-25 min)
+-r requirements.txt
+llama-index-core>=0.11.20
+llama-index-vector-stores-qdrant>=0.3.0
+llama-index-embeddings-huggingface>=0.3.1
+sentence-transformers>=3.1.1
+transformers>=4.44.2

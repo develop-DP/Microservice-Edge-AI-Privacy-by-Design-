@@ -1,0 +1,116 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   LoyaltySwitch Edge-AI  ·  Compléments CSS
+   Uniquement les classes absentes de App.css + regtech-console.css.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* ══ STATUS BANNER — OfflineBanner + WarmupBanner ══════════════════════════ */
+/* App.css définit .status-banner mais sans les variantes warn/ok ni les
+   classes edge-* qui servent à l'espacement. On complète ici.             */
+
+.edge-offline-banner,
+.edge-warmup-banner {
+  margin-bottom: .75rem;
+}
+.status-banner--warn {
+  border-color: rgba(245,158,11,.3);
+  background: var(--amber-a);
+  color: var(--amber);
+}
+.status-banner--warn strong { color: var(--amber); }
+.status-banner--ok {
+  border-color: rgba(16,185,129,.3);
+  background: var(--green-a);
+  color: var(--green);
+}
+.status-banner--ok strong { color: var(--green); }
+
+/* dark mode — status-banner */
+:root[data-theme='dark'] .status-banner--warn {
+  background: var(--amber-a);
+  border-color: rgba(245,158,11,.35);
+  color: var(--amber);
+}
+:root[data-theme='dark'] .status-banner--ok {
+  background: var(--green-a);
+  border-color: rgba(16,185,129,.35);
+  color: var(--green);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .status-banner--warn {
+    background: var(--amber-a);
+    border-color: rgba(245,158,11,.35);
+    color: var(--amber);
+  }
+  :root:not([data-theme]) .status-banner--ok {
+    background: var(--green-a);
+    border-color: rgba(16,185,129,.35);
+    color: var(--green);
+  }
+}
+
+/* ══ TOASTS DARK MODE ═══════════════════════════════════════════════════════ */
+/* App.css définit les toasts light ; les variantes dark sont absentes.    */
+
+:root[data-theme='dark'] .toast--success {
+  background: var(--green-a);
+  color: #6ee7b7;
+  border-color: rgba(16,185,129,.35);
+}
+:root[data-theme='dark'] .toast--error {
+  background: var(--red-a);
+  color: #fca5a5;
+  border-color: rgba(239,68,68,.35);
+}
+:root[data-theme='dark'] .toast--info {
+  background: var(--blue-a);
+  color: #93c5fd;
+  border-color: rgba(59,130,246,.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .toast--success {
+    background: var(--green-a);
+    color: #6ee7b7;
+    border-color: rgba(16,185,129,.35);
+  }
+  :root:not([data-theme]) .toast--error {
+    background: var(--red-a);
+    color: #fca5a5;
+    border-color: rgba(239,68,68,.35);
+  }
+  :root:not([data-theme]) .toast--info {
+    background: var(--blue-a);
+    color: #93c5fd;
+    border-color: rgba(59,130,246,.35);
+  }
+}
+
+/* ══ LOGIN AMBIENT — dark mode ══════════════════════════════════════════════ */
+
+:root[data-theme='dark'] .login-ambient {
+  background:
+    radial-gradient(ellipse 55% 45% at 15% 75%, rgba(122,90,248,.16), transparent 65%),
+    radial-gradient(ellipse 50% 40% at 85% 20%, rgba(155,138,251,.12), transparent 60%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .login-ambient {
+    background:
+      radial-gradient(ellipse 55% 45% at 15% 75%, rgba(122,90,248,.16), transparent 65%),
+      radial-gradient(ellipse 50% 40% at 85% 20%, rgba(155,138,251,.12), transparent 60%);
+  }
+}
+
+/* ══ PLACEHOLDER-PILL — dark mode ═══════════════════════════════════════════ */
+/* App.css définit .placeholder-pill mais sans override dark.              */
+
+:root[data-theme='dark'] .placeholder-pill {
+  color: var(--violet);
+  background: var(--indigo-a);
+  border-color: rgba(155,138,251,.28);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .placeholder-pill {
+    color: var(--violet);
+    background: var(--indigo-a);
+    border-color: rgba(155,138,251,.28);
+  }
+}

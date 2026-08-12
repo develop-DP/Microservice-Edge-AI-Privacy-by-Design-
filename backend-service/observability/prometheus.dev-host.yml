@@ -1,0 +1,23 @@
+# Prometheus scrape — services AI/BE sur l'hôte (DEV-HOST)
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'loyaltyswitch-backend'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8080']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'loyalty_backend_host'
+
+  - job_name: 'loyaltyswitch-ai'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['host.docker.internal:8000']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'loyalty_ai_host'

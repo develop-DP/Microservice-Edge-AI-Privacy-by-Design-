@@ -1,0 +1,770 @@
+[
+  {
+    "text": "# Bilinguisme Français-Anglais",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "*Catégorie : langues | Langue : fr | Tags : anglais, bilinguisme, routage*",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "Le Cameroun est officiellement bilingue. Les régions du Nord-Ouest et du Sud-Ouest (Bamenda, Buea, Limbe) sont",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "majoritairement anglophones. Le moteur de routage doit détecter la préférence linguistique du client (champ",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "langues_preferees) et générer le template dans la langue appropriée, avec un ton équivalent en clarté et en",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "respect dans les deux langues.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "# Le Camfranglais : usage et limites",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "*Catégorie : langues | Langue : fr | Tags : camfranglais, registre, jeunes, guardrail*",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Le Camfranglais est un parler urbain hybride (français, anglais, langues locales) très utilisé par les jeunes",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "adultes en zone urbaine, notamment à Douala et Yaoundé. Il peut être employé pour des segments clients jeunes",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "et dans un contexte Retail décontracté, mais JAMAIS dans le secteur Healthcare où la clarté et le sérieux du",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "message priment. Exemples d'expressions courantes : « Ça va aller », « On est ensemble », « Ndolo » (affection).",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "Le guardrail linguistique doit vérifier que le Camfranglais n'est jamais utilisé pour des messages médicaux.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "# Langues locales : Ewondo et Douala (Duala)",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "*Catégorie : langues | Langue : fr | Tags : ewondo, douala, langues locales*",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "L'Ewondo (région du Centre) et le Douala/Duala (région du Littoral) sont des langues locales encore parlées,",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "en particulier par les générations plus âgées. Leur usage dans les incitations reste limité en 2026 par manque",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "de corpus d'entraînement suffisant pour le LLM local ; en pratique, une salutation courte en langue locale suivie",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "du corps du message en français est le compromis recommandé (ex. « Mbolo ! » en Ewondo pour « Bonjour »).",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "# Registre du Français standard",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "*Catégorie : langues | Langue : fr | Tags : français, registre, formel*",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "Le Français standard est le registre par défaut recommandé pour toute communication formelle ou lorsque le",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "secteur est Healthcare (contexte sensible). Phrases complètes, vocabulaire clair, pas d'abréviations. Exemple",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "de structure : salutation + valorisation du client + proposition concrète + appel à l'action clair.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "# Saison des pluies et comportement d'achat",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "*Catégorie : culture | Langue : fr | Tags : saison, climat, santé, transport*",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "La saison des pluies (généralement de mars/avril à octobre selon les régions) modifie les habitudes de",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "déplacement et de consommation : hausse de la demande en transport couvert, en produits de santé préventive",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "(grippe, paludisme) et en articles ménagers. Les incitations peuvent tenir compte de cette saisonnalité pour",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "# Le marché comme moment social",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "*Catégorie : culture | Langue : fr | Tags : marché, retail, temporalité*",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "Le jour de marché hebdomadaire reste un moment de forte activité économique et sociale dans de nombreuses",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "villes camerounaises. Les incitations liées au secteur Retail générées un jour de marché peuvent faire",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "référence à la fraîcheur des produits, à la proximité, ou à des offres groupées, car le client est déjà dans",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "une disposition d'esprit orientée achat.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "# Respect et hiérarchie dans la communication client",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "*Catégorie : culture | Langue : fr | Tags : ton, politesse, communication*",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "La communication commerciale camerounaise valorise le respect des aînés et des titres. Il est recommandé",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "d'utiliser des formules d'adresse polies (« Monsieur », « Madame », « Mon Père/Ma Mère » selon le contexte",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "communautaire) plutôt que le tutoiement direct, sauf pour un segment client jeune et urbain clairement identifié.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "Le ton doit rester chaleureux sans être familier par défaut.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "# Le rythme du salaire au Cameroun",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "*Catégorie : culture | Langue : fr | Tags : salaire, temporalité, consommation*",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "Dans la majorité des entreprises et administrations camerounaises, le salaire est versé en fin de mois,",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "généralement entre le 25 et le 30. Les jours qui suivent immédiatement le versement du salaire connaissent",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "une hausse nette de la consommation (alimentation, habillement, santé, transport). Une incitation envoyée",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "juste après la date de salaire doit adopter un ton valorisant plutôt qu'insistant : le client vient de recevoir",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "des moyens, il n'a pas besoin d'être poussé à dépenser, mais peut être guidé vers un usage avantageux de ses",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "# La tontine comme repère temporel",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "*Catégorie : culture | Langue : fr | Tags : tontine, épargne, temporalité*",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "La tontine est une pratique d'épargne collective très répandue au Cameroun, où chaque membre verse une",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "cotisation périodique (hebdomadaire ou mensuelle) et reçoit à tour de rôle la cagnotte totale. Le « jour de",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "tontine » est un repère financier important : un client qui vient de recevoir la cagnotte dispose d'un",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "pouvoir d'achat ponctuel plus élevé que d'habitude. Les incitations générées ce jour-là peuvent être plus",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "ambitieuses (produits à plus forte valeur, avantages santé premium) sans paraître déplacées.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "# Types de services Healthcare couverts",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "*Catégorie : healthcare | Langue : fr | Tags : healthcare, services, fréquence*",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "Les catégories de services couvertes par le programme de fidélité Healthcare sont : consultation générale,",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "# Confidentialité et Zero-PII en santé",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "*Catégorie : healthcare | Langue : fr | Tags : healthcare, zero-pii, sécurité, architecture*",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "Le secteur Healthcare est le plus sensible en matière de protection des données. Aucune donnée personnelle",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "identifiante (nom complet, numéro de téléphone, diagnostic) ne doit transiter dans les prompts envoyés au",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "LLM local. Seul un UUID anonymisé et des métadonnées agrégées (catégorie de service, ancienneté, points)",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "sont autorisés, conformément à l'architecture Privacy-by-Design du projet.",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "# Ton et prudence en Healthcare",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "*Catégorie : healthcare | Langue : fr | Tags : healthcare, ton, guardrail, sécurité*",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "Le secteur Healthcare exige le ton le plus prudent et le plus respectueux de tous les secteurs. Aucune",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "information médicale ne doit être inventée ou extrapolée par le LLM (contrôle anti-hallucination strict).",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "Les incitations doivent se limiter à des rappels administratifs (consultation, pharmacie, vaccination,",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "analyses) et ne jamais suggérer de diagnostic, de traitement ou de posologie.",
+    "sector": "HEALTH",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "# Structure d'une incitation Retail efficace",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "*Catégorie : retail | Langue : fr | Tags : retail, template, structure*",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "Une incitation Retail doit être courte, concrète et orientée bénéfice immédiat : rappel du solde de points,",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "maison), et appel à l'action simple. Éviter la surcharge d'informations ; privilégier un seul appel à l'action",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "# Gestion des points de fidélité Retail",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "*Catégorie : retail | Langue : fr | Tags : retail, points, fidélité*",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "Le solde de points doit toujours être mentionné avec précision et jamais arrondi de façon trompeuse. Les seuils",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "de récompense typiques observés sont 500, 1000, 2500 et 5000 points. Une incitation approchant un palier",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "(ex. 480/500 points) peut légitimement encourager un dernier achat pour débloquer l'avantage.",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "# Segmentation par catégorie d'achat",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "*Catégorie : retail | Langue : fr | Tags : retail, segmentation, scoring*",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "Habillement, Cosmétiques, Maison). Une incitation alignée sur l'historique d'achat du client a un taux de",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "conversion nettement supérieur à une offre générique. Le moteur de scoring doit pondérer la catégorie",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "dominante des 90 derniers jours.",
+    "sector": "RETAIL",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "# Fidélisation Transport et micro-récompenses",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "*Catégorie : transport | Langue : fr | Tags : transport, fidélité, scoring*",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "Contrairement aux secteurs Retail et Healthcare, le Transport se prête bien à des micro-récompenses fréquentes",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "(petits paliers de points, avantages modestes mais réguliers) plutôt qu'à de grosses récompenses ponctuelles,",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "car le montant moyen par transaction est faible mais la fréquence est élevée.",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "en"
+  },
+  {
+    "text": "# Modes de transport couverts",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "*Catégorie : transport | Langue : fr | Tags : transport, modes, fréquence*",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "Le secteur Transport couvre : bus urbain, moto-taxi, taxi, trajets inter-urbains, et livraison. La fréquence",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "d'usage est généralement beaucoup plus élevée que pour les autres secteurs (quotidienne à hebdomadaire), ce qui",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "implique des cycles d'incitation plus courts et des paliers de points atteints plus rapidement.",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "# Incitations liées à la météo et à la saison",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "*Catégorie : transport | Langue : fr | Tags : transport, saison, météo*",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "En saison des pluies, la demande pour les modes de transport couverts (bus, taxi) augmente au détriment de la",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "moto-taxi. Les incitations Transport générées pendant cette période peuvent orienter les clients réguliers de",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "moto-taxi vers des alternatives plus sûres via un avantage ponctuel, sans dénigrer leur mode de transport habituel.",
+    "sector": "TRANSPORT",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "e8f4fb513a culture Le rythme du salaire au Cameroun Dans la majorité des entreprises et administrations camerounaises, le salaire est versé en fin de mois,\ngénéralement entre le 25 et le 30. Les jours qui suivent immédiatement le versement du salaire connaissent\nune hausse nette de la consommation (alimentation, habillement, santé, transport).",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "Une incitation envoyée\njuste après la date de salaire doit adopter un ton valorisant plutôt qu'insistant : le client vient de recevoir\ndes moyens, il n'a pas besoin d'être poussé à dépenser, mais peut être guidé vers un usage avantageux de ses\npoints de fidélité. fr Équipe projet — base de connaissances interne rag_corpus/culture/le_rythme_du_salaire_au_cameroun.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "d4e4af1b0b culture La tontine comme repère temporel La tontine est une pratique d'épargne collective très répandue au Cameroun, où chaque membre verse une\ncotisation périodique (hebdomadaire ou mensuelle) et reçoit à tour de rôle la cagnotte totale. Le « jour de\ntontine » est un repère financier important : un client qui vient de recevoir la cagnotte dispose d'un\npouvoir d'achat ponctuel plus élevé que d'habitude.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "Les incitations générées ce jour-là peuvent être plus\nambitieuses (produits à plus forte valeur, avantages santé premium) sans paraître déplacées. fr Équipe projet — base de connaissances interne rag_corpus/culture/la_tontine_comme_repère_temporel.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "b9425b3aaf culture Respect et hiérarchie dans la communication client La communication commerciale camerounaise valorise le respect des aînés et des titres. Il est recommandé\nd'utiliser des formules d'adresse polies (« Monsieur », « Madame », « Mon Père/Ma Mère » selon le contexte\ncommunautaire) plutôt que le tutoiement direct, sauf pour un segment client jeune et urbain clairement identifié. Le ton doit rester chaleureux sans être familier par défaut.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "fr Équipe projet — base de connaissances interne rag_corpus/culture/respect_et_hiérarchie_dans_la_communication_client.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "10f1661b42 culture Le marché comme moment social Le jour de marché hebdomadaire reste un moment de forte activité économique et sociale dans de nombreuses\nvilles camerounaises. Les incitations liées au secteur Retail générées un jour de marché peuvent faire\nréférence à la fraîcheur des produits, à la proximité, ou à des offres groupées, car le client est déjà dans\nune disposition d'esprit orientée achat.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "fr Équipe projet — base de connaissances interne rag_corpus/culture/le_marché_comme_moment_social.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "03ea6060b0 culture Saison des pluies et comportement d'achat La saison des pluies (généralement de mars/avril à octobre selon les régions) modifie les habitudes de\ndéplacement et de consommation : hausse de la demande en transport couvert, en produits de santé préventive\n(grippe, paludisme) et en articles ménagers. Les incitations peuvent tenir compte de cette saisonnalité pour\nrester pertinentes.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "fr Équipe projet — base de connaissances interne rag_corpus/culture/saison_des_pluies_et_comportement_dachat.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "919eb24285 langues Registre du Français standard Le Français standard est le registre par défaut recommandé pour toute communication formelle ou lorsque le\nsecteur est Healthcare (contexte sensible). Phrases complètes, vocabulaire clair, pas d'abréviations. Exemple\nde structure : salutation + valorisation du client + proposition concrète + appel à l'action clair. fr Équipe projet — base de connaissances interne rag_corpus/langues/registre_du_français_standard.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "9e38b52196 langues Le Camfranglais : usage et limites Le Camfranglais est un parler urbain hybride (français, anglais, langues locales) très utilisé par les jeunes\nadultes en zone urbaine, notamment à Douala et Yaoundé. Il peut être employé pour des segments clients jeunes\net dans un contexte Retail décontracté, mais JAMAIS dans le secteur Healthcare où la clarté et le sérieux du\nmessage priment.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "Exemples d'expressions courantes : « Ça va aller », « On est ensemble », « Ndolo » (affection). Le guardrail linguistique doit vérifier que le Camfranglais n'est jamais utilisé pour des messages médicaux. fr Équipe projet — base de connaissances interne rag_corpus/langues/le_camfranglais__usage_et_limites.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "78743cdf10 langues Bilinguisme Français-Anglais Le Cameroun est officiellement bilingue. Les régions du Nord-Ouest et du Sud-Ouest (Bamenda, Buea, Limbe) sont\nmajoritairement anglophones. Le moteur de routage doit détecter la préférence linguistique du client (champ\nlangues_preferees) et générer le template dans la langue appropriée, avec un ton équivalent en clarté et en\nrespect dans les deux langues.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "fr Équipe projet — base de connaissances interne rag_corpus/langues/bilinguisme_françaisanglais.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "f0313b87d1 langues Langues locales : Ewondo et Douala (Duala) L'Ewondo (région du Centre) et le Douala/Duala (région du Littoral) sont des langues locales encore parlées,\nen particulier par les générations plus âgées. Leur usage dans les incitations reste limité en 2026 par manque\nde corpus d'entraînement suffisant pour le LLM local ; en pratique, une salutation courte en langue locale suivie\ndu corps du message en français est le compromis recommandé (ex. « Mbolo !",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "» en Ewondo pour « Bonjour »). fr Équipe projet — base de connaissances interne rag_corpus/langues/langues_locales__ewondo_et_douala_duala.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "fr Équipe projet — base de connaissances interne rag_corpus/retail/structure_dune_incitation_retail_efficace.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "fr Équipe projet — base de connaissances interne rag_corpus/retail/segmentation_par_catégorie_dachat.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "6f1bfcdf27 retail Gestion des points de fidélité Retail Le solde de points doit toujours être mentionné avec précision et jamais arrondi de façon trompeuse. Les seuils\nde récompense typiques observés sont 500, 1000, 2500 et 5000 points. Une incitation approchant un palier\n(ex. 480/500 points) peut légitimement encourager un dernier achat pour débloquer l'avantage. fr Équipe projet — base de connaissances interne rag_corpus/retail/gestion_des_points_de_fidélité_retail.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "3f9f1cbfc1 healthcare Ton et prudence en Healthcare Le secteur Healthcare exige le ton le plus prudent et le plus respectueux de tous les secteurs. Aucune\ninformation médicale ne doit être inventée ou extrapolée par le LLM (contrôle anti-hallucination strict). Les incitations doivent se limiter à des rappels administratifs (consultation, pharmacie, vaccination,\nanalyses) et ne jamais suggérer de diagnostic, de traitement ou de posologie.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "camfranglais"
+  },
+  {
+    "text": "fr Équipe projet — base de connaissances interne rag_corpus/healthcare/ton_et_prudence_en_healthcare.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "fr Équipe projet — base de connaissances interne rag_corpus/healthcare/types_de_services_healthcare_couverts.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "0f37f65380 healthcare Confidentialité et Zero-PII en santé Le secteur Healthcare est le plus sensible en matière de protection des données. Aucune donnée personnelle\nidentifiante (nom complet, numéro de téléphone, diagnostic) ne doit transiter dans les prompts envoyés au\nLLM local. Seul un UUID anonymisé et des métadonnées agrégées (catégorie de service, ancienneté, points)\nsont autorisés, conformément à l'architecture Privacy-by-Design du projet.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "fr Équipe projet — base de connaissances interne rag_corpus/healthcare/confidentialité_et_zeropii_en_santé.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "eeeba39422 transport Modes de transport couverts Le secteur Transport couvre : bus urbain, moto-taxi, taxi, trajets inter-urbains, et livraison. La fréquence\nd'usage est généralement beaucoup plus élevée que pour les autres secteurs (quotidienne à hebdomadaire), ce qui\nimplique des cycles d'incitation plus courts et des paliers de points atteints plus rapidement. fr Équipe projet — base de connaissances interne rag_corpus/transport/modes_de_transport_couverts.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "e872bafb0b transport Incitations liées à la météo et à la saison En saison des pluies, la demande pour les modes de transport couverts (bus, taxi) augmente au détriment de la\nmoto-taxi. Les incitations Transport générées pendant cette période peuvent orienter les clients réguliers de\nmoto-taxi vers des alternatives plus sûres via un avantage ponctuel, sans dénigrer leur mode de transport habituel.",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "fr Équipe projet — base de connaissances interne rag_corpus/transport/incitations_liées_à_la_météo_et_à_la_saison.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  },
+  {
+    "text": "ff20d227d9 transport Fidélisation Transport et micro-récompenses Contrairement aux secteurs Retail et Healthcare, le Transport se prête bien à des micro-récompenses fréquentes\n(petits paliers de points, avantages modestes mais réguliers) plutôt qu'à de grosses récompenses ponctuelles,\ncar le montant moyen par transaction est faible mais la fréquence est élevée. fr Équipe projet — base de connaissances interne rag_corpus/transport/fidélisation_transport_et_microrécompenses.md",
+    "sector": "*",
+    "kind": "rag",
+    "language": "fr"
+  }
+]

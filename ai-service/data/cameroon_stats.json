@@ -1,0 +1,59 @@
+{
+  "meta": {
+    "purpose": "Snapshot ethno-économique Zero-PII pour RAG EdgeIA (pas de scraping live)",
+    "region": "Cameroon",
+    "currency": "FCFA",
+    "updated": "2026-07"
+  },
+  "poverty": {
+    "source": "INS Cameroun – ECAM 5 (2022)",
+    "rate_pct": 37.7,
+    "approx_people_millions": 10.1,
+    "threshold_fcfa_per_day": 813,
+    "threshold_fcfa_per_month": 24724,
+    "urban_pct": 21.6,
+    "rural_pct": 56.3,
+    "rag_text": "ECAM5 2022: 37,7 % de la population camerounaise (~10,1 M) vit sous le seuil de pauvreté de 813 FCFA/jour (24 724 FCFA/mois). Pauvreté urbaine 21,6 % vs rurale 56,3 %. Les micro-incitations doivent rester modestes et respectueuses de la liquidité réelle."
+  },
+  "financial_inclusion": {
+    "source_ecam": "INS Cameroun – ECAM 5 (2022)",
+    "source_findex": "Global Findex 2025 (Cameroun, données 2024)",
+    "account_ownership_ecam_pct": 45.7,
+    "account_ownership_findex_pct": 60.9,
+    "mobile_money_ecam_pct": 42.7,
+    "mobile_money_findex_pct": 55.0,
+    "classic_bank_account_pct": 21.0,
+    "merchant_digital_payments_pct": 20.0,
+    "mobile_money_savers_among_mm_pct": 44.0,
+    "rag_text": "Inclusion financière Cameroun: ~46–61 % ont un compte (institution + mobile money). Mobile money dominant (~43–55 % des adultes) vs ~21 % compte bancaire classique. Paiements marchands numériques ~20 % (2024). ~44 % des détenteurs mobile money ont épargné via ce canal. Privilégier SMS/USSD et ton adapté mobile money."
+  },
+  "wages": {
+    "source": "Références SMIG Cameroun (fourchette usuelle)",
+    "smig_fcfa_low": 36270,
+    "smig_fcfa_high": 41000,
+    "rag_text": "SMIG de référence ~36 270–41 000 FCFA. Les points fidélité et redemptions doivent rester proportionnés au pouvoir d'achat post-salaire (fin de mois)."
+  },
+  "loyalty_market": {
+    "source": "PayNXT360 – Loyalty Cameroun / Afrique (2024/2025)",
+    "africa_market_usd_millions_low": 687,
+    "africa_market_usd_millions_high": 721,
+    "cagr_pct_low": 15,
+    "cagr_pct_high": 19,
+    "proxy_sectors": ["RETAIL", "HEALTH", "TRANSPORT"],
+    "rag_text": "Marché loyalty Afrique ~687–721 M USD (2024/2025), CAGR ~15–19 %. Proxies multi-secteurs EdgeIA: retail, healthcare/pharmacie, transport. Utiliser redemption rates et canaux in-store/mobile comme contexte métier, sans inventer de PII."
+  },
+  "tontines": {
+    "source": "Estimations locales tontines Cameroun (2024)",
+    "volume_fcfa_billions": 333,
+    "traceable_share_pct": 14,
+    "default_rate_approx": "≈ 2 membres sur 32",
+    "digitization_note": "Digitalisation en cours (apps type Djangui, etc.)",
+    "semantic_note": "TONTINE dans EdgeIA = jour de cotisation (liquidité contrainte pour la majorité), distinct de PAYDAY / payout.",
+    "rag_text": "Tontines 2024: volume estimé ~333 milliards FCFA (seulement ~14 % traçables). Défauts ≈ 2/32 membres. Jour de cotisation = liquidité contrainte (ton discret). Ne pas confondre avec fin de mois / payout."
+  },
+  "sources_urls": [
+    "https://ins-cameroun.cm (ECAM5, notes prix, comptes nationaux)",
+    "https://data.worldbank.org + microdata.worldbank.org (Findex Cameroun)",
+    "PayNXT360 Cameroon Loyalty Program Market Analysis"
+  ]
+}

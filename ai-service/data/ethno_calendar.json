@@ -1,0 +1,151 @@
+{
+  "meta": {
+    "purpose": "Feature store ethno-calendaire pour RAG + alignement SI(t)",
+    "tontine_semantics": "TONTINE = jour de cotisation (sortie de cash pour la majorité). Un futur payout peut réutiliser PAYDAY ou un type dédié.",
+    "si_order": "PAYDAY ≈ FESTIVAL ≈ DIASPORA_RETURN > BACK_TO_SCHOOL > HARVEST > RAMADAN ≈ MARKET_DAY > TONTINE > FUNERAL",
+    "source": "Calendrier ethno-économique camerounais 2026 — MINAC, CNCL, UNESCO ICH, INS-ECAM5",
+    "cultural_areas": {
+      "CM": "Nationale / Afrique centrale francophone",
+      "CM-OUE": "Ouest / Nord-Ouest (Grassfields, Bamiléké, Bamoun)",
+      "CM-LIT": "Littoral / Sawa (Douala, Wouri)",
+      "CM-NORD": "Grand-Nord (Nord, Extrême-Nord, Adamaoua)",
+      "CM-SUD": "Sud / Centre (Fang-Beti, cacao)",
+      "CM-EST": "Est (Baka, forêt)",
+      "CM-SOU": "Sud-Ouest (Sawa anglophone, Mont Cameroun)",
+      "CM-NOU": "Nord-Ouest (Bamenda, Bali, chefferies)",
+      "CM-AGR": "Zones agricoles (récoltes)"
+    }
+  },
+  "events": [
+    {
+      "event_type": "PAYDAY",
+      "si_calendar": 1.0,
+      "si_liquidity": 1.0,
+      "preferred_tone": "URGENT",
+      "prompt_hint": "Fin de mois / post-salaire: liquidité élevée, proposer une opportunité chaleureuse sans pression agressive.",
+      "description": "Période post-salaire: liquidité élevée → score SI(t) élevé. Ton chaleureux, opportunité.",
+      "lexicon_snippets": {
+        "fr": ["fin de mois", "après la paie", "c'est le moment", "profitez de vos points"],
+        "camfranglais": ["mon frère", "on est là", "après salary", "ton solde dey"],
+        "pidgin": ["salary don enter", "we dey here", "use your points now"]
+      }
+    },
+    {
+      "event_type": "MARKET_DAY",
+      "si_calendar": 0.75,
+      "si_liquidity": 0.7,
+      "preferred_tone": "NEUTRAL",
+      "prompt_hint": "Jour de marché: consommation retail en hausse. Ton direct, pratique, camfranglais OK.",
+      "description": "Jour de marché: propension retail ↑. Message court, concret, orienté magasin / panier.",
+      "lexicon_snippets": {
+        "fr": ["jour de marché", "au magasin", "panier", "points utilisables aujourd'hui"],
+        "camfranglais": ["marché day", "go shop", "ton panier", "points go marcher"],
+        "pidgin": ["market day", "go buy", "points fit for shop"]
+      }
+    },
+    {
+      "event_type": "TONTINE",
+      "si_calendar": 0.45,
+      "si_liquidity": 0.4,
+      "preferred_tone": "NEUTRAL",
+      "prompt_hint": "Jour de cotisation tontine: liquidité contrainte. Ton respectueux, discret — pas d'urgence commerciale.",
+      "description": "Jour de tontine (cotisation): liquidité contrainte pour la majorité des membres. Score SI(t) modéré-bas. Lexique: on gère, on se débrouille.",
+      "lexicon_snippets": {
+        "fr": ["on gère", "on se débrouille", "quand vous serez prêt", "sans pression"],
+        "camfranglais": ["on gère", "njangi day", "on se débrouille", "soft message"],
+        "pidgin": ["we dey manage", "tontine day", "no rush", "when you ready"]
+      }
+    },
+    {
+      "event_type": "FUNERAL",
+      "si_calendar": 0.1,
+      "si_liquidity": 0.2,
+      "preferred_tone": "EMPATHETIC",
+      "prompt_hint": "Période de deuil: score très bas / silence promo. Formules de condoléances, aucune offre pushy.",
+      "description": "Période de deuil: SI(t) très bas. Ton empathique, formules respectueuses, différer la promotion.",
+      "lexicon_snippets": {
+        "fr": ["nous pensons à vous", "quand vous serez prêt", "condoléances", "sans déranger"],
+        "camfranglais": ["on est avec vous", "courage", "quand tu ready", "pas de pressure"],
+        "pidgin": ["we dey with you", "courage", "when you ready", "no wahala offer"]
+      }
+    },
+    {
+      "event_type": "FESTIVAL",
+      "si_calendar": 0.95,
+      "si_liquidity": 0.9,
+      "preferred_tone": "FESTIVE",
+      "prompt_hint": "Fêtes (Noël, Tabaski, etc.): score élevé, ton festif, mixte fr/vernaculaire.",
+      "description": "Fêtes religieuses ou nationales: liquidité et propension à consommer élevées. Ton festif, mixte.",
+      "lexicon_snippets": {
+        "fr": ["bonne fête", "célébrons", "profitez de vos avantages", "saison festive"],
+        "camfranglais": ["bonne fête", "on celebrate", "ton points fit", "saison sweet"],
+        "pidgin": ["happy feast", "we celebrate", "points dey ready", "enjoy season"]
+      }
+    },
+    {
+      "event_type": "NORMAL",
+      "si_calendar": 0.5,
+      "si_liquidity": 0.5,
+      "preferred_tone": "NEUTRAL",
+      "prompt_hint": "Jour normal: baseline neutre-formel en français standard.",
+      "description": "Baseline: score neutre, français standard, proposition calme.",
+      "lexicon_snippets": {
+        "fr": ["opportunité", "vos points", "sans urgence", "à votre convenance"],
+        "camfranglais": ["ton solde", "quand tu veux", "soft"],
+        "pidgin": ["your points", "when you want", "soft offer"]
+      }
+    },
+    {
+      "event_type": "RAMADAN",
+      "si_calendar": 0.8,
+      "si_liquidity": 0.55,
+      "preferred_tone": "EMPATHETIC",
+      "prompt_hint": "Ramadan: consommation faible le matin, forte en soirée (Iftar). Ton respectueux du rituel. Promo alimentaire soirée OK.",
+      "description": "Période du Ramadan: adaptation horaire (consommation soirée), ton empathique, respect du jeûne. Aligné ScoreEngine (cal=0.8, liq=0.55).",
+      "lexicon_snippets": {
+        "fr": ["Ramadan Mubarak", "soirée de rupture du jeûne", "partage", "bénédiction"],
+        "camfranglais": ["Ramadan Mubarak", "iftar time", "on partage", "bénédiction dey"],
+        "pidgin": ["Ramadan Mubarak", "iftar time", "blessing dey", "we share"]
+      }
+    },
+    {
+      "event_type": "DIASPORA_RETURN",
+      "si_calendar": 0.85,
+      "si_liquidity": 0.9,
+      "preferred_tone": "FESTIVE",
+      "prompt_hint": "Retour diaspora: transferts d'argent entrants, dépenses familiales. Ton festif, axé partage et retrouvailles.",
+      "description": "Période de retour de la diaspora: liquidité importée, consommation locale élevée. Aligné ScoreEngine (cal=0.85, liq=0.9).",
+      "lexicon_snippets": {
+        "fr": ["retrouvailles", "bienvenue au pays", "profitez en famille", "points pour les vôtres"],
+        "camfranglais": ["welcome back", "on est là", "nkap enter", "family time"],
+        "pidgin": ["welcome home", "family dey", "money enter", "enjoy am"]
+      }
+    },
+    {
+      "event_type": "HARVEST",
+      "si_calendar": 0.7,
+      "si_liquidity": 0.8,
+      "preferred_tone": "FESTIVE",
+      "prompt_hint": "Saison des récoltes (cacao, café): liquidité agricole élevée. Ton optimiste, valoriser les revenus de la saison.",
+      "description": "Saison récoltes: revenus agricoles — liquidité élevée dans les zones Centre/Sud/Ouest. Aligné ScoreEngine (cal=0.7, liq=0.8).",
+      "lexicon_snippets": {
+        "fr": ["saison des récoltes", "bonne récolte", "vos revenus agricoles", "profitez de la saison"],
+        "camfranglais": ["harvest time", "mbongo enter", "saison sweet", "bon time"],
+        "pidgin": ["harvest season", "farm money don enter", "good time", "enjoy season"]
+      }
+    },
+    {
+      "event_type": "BACK_TO_SCHOOL",
+      "si_calendar": 0.85,
+      "si_liquidity": 0.35,
+      "preferred_tone": "NEUTRAL",
+      "prompt_hint": "Rentrée scolaire: dépenses élevées (fournitures, uniformes, frais scolaires) mais liquidité contrainte. Ton pratique, aide aux familles.",
+      "description": "Rentrée scolaire: dépenses obligatoires, liquidité contrainte. Aligné ScoreEngine (cal=0.85, liq=0.35).",
+      "lexicon_snippets": {
+        "fr": ["rentrée scolaire", "fournitures", "économisez sur les frais", "préparez la rentrée"],
+        "camfranglais": ["school don start", "achats scolaires", "kit école", "prépare rentrée"],
+        "pidgin": ["school don start", "school supplies", "save for school", "back to school"]
+      }
+    }
+  ]
+}
