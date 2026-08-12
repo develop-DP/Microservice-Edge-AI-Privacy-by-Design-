@@ -63,6 +63,52 @@ stop_host_procs() {
       rm -f "$PID_DIR/$name.pid"
     fi
   done
+  # Orphelins (PID file perdu) occupant les ports DEV-HOST
+  free_port() {
+    local port="$1"
+    local pids
+    pids=$(ss -lptn "sport = :$port" 2>/dev/null | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | sort -u)
+    if [[ -z "${pids:-}" ]]; then
+      pids=$(lsof -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true)
+    fi
+    for p in $pids; do
+      echo "free :$port pid=$p"
+      kill "$p" 2>/dev/null || true
+      sleep 1
+      kill -9 "$p" 2>/dev/null || true
+    done
+  }
+  free_port "$AI_PORT"
+  free_port "$BACKEND_PORT"
+  free_port "$FE_PORT"
+}
+
+port_listening() {
+  local port="$1"
+  ss -ltn "sport = :$port" 2>/dev/null | grep -q ":$port" \
+    || netstat -ltn 2>/dev/null | grep -q ":$port " \
+    || return 1
+}
+
+assert_ports_free_or_die() {
+  local busy=0
+  for port in "$AI_PORT" "$BACKEND_PORT" "$FE_PORT"; do
+    if port_listening "$port"; then
+      # Si health répond déjà OK, on laisse start_* court-circuiter
+      continue
+    fi
+  done
+  if port_listening "$AI_PORT" \
+    && ! curl -sf -m 2 "http://127.0.0.1:${AI_PORT}/health" >/dev/null 2>&1; then
+    echo "Port ${AI_PORT} deja en LISTENING (service non-EdgeIA ou planté)" >&2
+    busy=1
+  fi
+  if [[ "$busy" == "1" ]]; then
+    die "port deja utilise — arrete l'ancienne stack :
+  ./scripts/demo-host.sh stop
+  STOP-HOST.cmd   (Windows)
+Puis : ./scripts/demo-host.sh qdrant"
+  fi
 }
 
 stop_all() {
@@ -172,9 +218,34 @@ start_infra_full() {
 }
 
 start_ai() {
-  if curl -s -m 2 -o /dev/null -w "%{http_code}" "http://127.0.0.1:${AI_PORT}/health" 2>/dev/null | grep -q 200; then
-    echo "AI déjà UP :${AI_PORT}"
-    return 0
+  local want_real=false
+  if have_gguf && python3 -c "import llama_cpp" 2>/dev/null; then
+    if [[ "${STUB_MODE_FORCE:-}" != "true" ]]; then
+      want_real=true
+    fi
+  fi
+
+  # Si AI déjà up mais stub alors qu'on peut faire du GGUF réel → relancer
+  if curl -s -m 2 -o /tmp/edgeia-ai-health.json -w "%{http_code}" \
+      "http://127.0.0.1:${AI_PORT}/health" 2>/dev/null | grep -q 200; then
+    local already_stub already_loaded
+    already_stub=$(python3 -c "import json;print(json.load(open('/tmp/edgeia-ai-health.json')).get('stub_mode'))" 2>/dev/null || echo true)
+    already_loaded=$(python3 -c "import json;print(json.load(open('/tmp/edgeia-ai-health.json')).get('model_loaded'))" 2>/dev/null || echo false)
+    if [[ "$want_real" == "true" && ( "$already_stub" == "True" || "$already_loaded" == "False" ) ]]; then
+      echo "AI stub/GGUF non chargé → restart pour inférence réelle"
+      free_port() {
+        local port="$1"
+        local pids
+        pids=$(ss -lptn "sport = :$port" 2>/dev/null | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | sort -u)
+        [[ -z "${pids:-}" ]] && pids=$(lsof -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true)
+        for p in $pids; do kill "$p" 2>/dev/null || true; sleep 1; kill -9 "$p" 2>/dev/null || true; done
+      }
+      free_port "$AI_PORT"
+      rm -f "$PID_DIR/ai.pid"
+    else
+      echo "AI déjà UP :${AI_PORT} (stub_mode=$already_stub model_loaded=$already_loaded)"
+      return 0
+    fi
   fi
   command -v python3 >/dev/null || die "python3 requis — ai-service/SETUP-PY312.md"
   python3 -c "import fastapi,uvicorn" 2>/dev/null || die "pip install -r ai-service/requirements.txt"
@@ -199,16 +270,20 @@ start_ai() {
   echo "=== start AI host :${AI_PORT} (stub=$stub qdrant=$qdrant_on) ==="
   (
     cd "$ROOT/ai-service"
-    export ALLOW_STUB_FALLBACK=true
     export QDRANT_ENABLED="${QDRANT_ENABLED:-false}"
     export QDRANT_HOST="${QDRANT_HOST:-localhost}"
     export QDRANT_PORT="${QDRANT_PORT:-6333}"
-    if [[ "$qdrant_on" == "true" ]]; then
+    export MODEL_PATH="${MODEL_PATH:-./models/Qwen2.5-7B-Instruct-Q4_K_M.gguf}"
+    if [[ "$stub" == "false" ]]; then
       export STUB_MODE_FORCE=false
-    elif [[ "$stub" == "true" ]]; then
-      export STUB_MODE_FORCE=true
+      export ALLOW_STUB_FALLBACK=false
+    elif [[ "$qdrant_on" == "true" ]]; then
+      # RAG Qdrant + génération stub (pas de GGUF)
+      export STUB_MODE_FORCE=false
+      export ALLOW_STUB_FALLBACK=true
     else
-      export STUB_MODE_FORCE=false
+      export STUB_MODE_FORCE=true
+      export ALLOW_STUB_FALLBACK=true
     fi
     # OTEL optionnel vers collector Docker
     export OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT:-http://127.0.0.1:4318}"
@@ -216,7 +291,10 @@ start_ai() {
       >"$PID_DIR/ai.log" 2>&1 &
     echo $! >"$PID_DIR/ai.pid"
   )
-  wait_http "http://127.0.0.1:${AI_PORT}/health" "ai /health" 40
+  # Chargement GGUF peut prendre plusieurs minutes
+  local wait_n=40
+  [[ "$stub" == "false" ]] && wait_n=180
+  wait_http "http://127.0.0.1:${AI_PORT}/health" "ai /health" "$wait_n"
 }
 
 start_backend() {

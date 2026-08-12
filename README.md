@@ -54,6 +54,22 @@ Postgres/Redis (+ profils) en Docker ; AI + Backend + Frontend sur l’hôte.
 Sous **cmd.exe Windows**, n’utilisez **pas** `./scripts/demo-host.sh` (syntaxe Unix).  
 Commande correcte : `DEV-HOST.cmd qdrant` (Git Bash ou WSL requis). Alias : `scripts\demo-host.cmd qdrant`.
 
+Si **Port 8000 deja en LISTENING** :
+```bat
+STOP-HOST.cmd
+DEV-HOST.cmd qdrant
+```
+Ou : `DEV-HOST.cmd restart qdrant`.  
+Ne pas combiner `qdrant full` — `full` inclut déjà Qdrant (`DEV-HOST.cmd full`).
+
+IA réelle (GGUF) + Qdrant : téléchargez le modèle puis relancez :
+```bat
+DOWNLOAD-GGUF.cmd
+STOP-HOST.cmd
+DEV-HOST.cmd qdrant
+```
+Health attendu : `stub_mode:false`, `model_loaded:true`, `qdrant_connected:true`, `rag_backend:qdrant`.
+
 URLs mode `full` : UI `:5173` · Gateway `:8088` · Keycloak `:8180` (demo/demo) · Prometheus `:9090` · Grafana `:3000`.
 
 **Sans Docker (H2 stub) :**
