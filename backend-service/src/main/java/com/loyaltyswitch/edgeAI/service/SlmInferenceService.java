@@ -29,20 +29,26 @@ public class SlmInferenceService {
     }
 
     /**
-     * SMS Zero-PII ≈ 24–32 tokens ; 32 évite de laisser le GGUF CPU « fill »
-     * jusqu'à 100 tokens après le stop naturel.
+     * SMS Zero-PII ≈ 24–48 tokens. Défaut température 0.4 (évite le quasi-déterminisme 0.1/0.15).
      */
     public String generate(String prompt) {
-        return generate(prompt, 32, 0.15);
+        return generate(prompt, 48, 0.4);
     }
 
     public String generate(String prompt, int maxTokens, double temperature) {
+        return generate(prompt, maxTokens, temperature, null);
+    }
+
+    public String generate(String prompt, int maxTokens, double temperature, Double topP) {
+        double safeTemp = clamp(temperature, 0.0, 2.0);
+        int safeTokens = Math.max(8, Math.min(256, maxTokens));
+        Double safeTopP = topP == null ? defaultTopP(safeTemp) : clamp(topP, 0.05, 1.0);
         int maxAttempts = aiInferenceProperties.getMaxRetries() + 1;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
                 AiGenerateResponse response = aiRestClient.post()
                         .uri("/generate")
-                        .body(new AiGenerateRequest(prompt, maxTokens, temperature))
+                        .body(new AiGenerateRequest(prompt, safeTokens, safeTemp, safeTopP))
                         .retrieve()
                         .body(AiGenerateResponse.class);
 
@@ -51,7 +57,8 @@ public class SlmInferenceService {
                 }
 
                 aiServiceStatusTracker.markReady();
-                log.debug("AI inference: {} tokens in {}ms", response.tokensUsed(), response.inferenceMs());
+                log.debug("AI inference: {} tokens in {}ms (T={}, top_p={})",
+                        response.tokensUsed(), response.inferenceMs(), safeTemp, safeTopP);
                 return response.text().trim();
             } catch (RestClientException e) {
                 aiServiceStatusTracker.markWarmingUp(e.getMessage());
@@ -69,6 +76,20 @@ public class SlmInferenceService {
         }
         slmFallbackCounter.increment();
         return fallbackTemplate();
+    }
+
+    private static double defaultTopP(double temperature) {
+        if (temperature >= 0.7) {
+            return 0.95;
+        }
+        if (temperature <= 0.2) {
+            return 0.85;
+        }
+        return 0.9;
+    }
+
+    private static double clamp(double v, double min, double max) {
+        return Math.max(min, Math.min(max, v));
     }
 
     private long computeBackoffMs(int attempt) {

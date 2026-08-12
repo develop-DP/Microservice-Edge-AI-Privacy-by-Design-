@@ -91,6 +91,22 @@ class SlmInferenceServiceTest {
     }
 
     @Test
+    void generate_sendsTemperatureAndTopP() {
+        wireMock.stubFor(post(urlEqualTo("/generate"))
+                .willReturn(okJson("""
+                        {"text":"[CIVILITE], vos [SOLDE_POINTS] points chez [NOM_SECTEUR]!",
+                         "tokens_used":18,"inference_ms":450}
+                        """)));
+
+        String result = service.generate("test prompt", 48, 0.8, 0.95);
+        assertThat(result).contains("[CIVILITE]");
+        wireMock.verify(postRequestedFor(urlEqualTo("/generate"))
+                .withRequestBody(matchingJsonPath("$.temperature", equalTo("0.8")))
+                .withRequestBody(matchingJsonPath("$.top_p", equalTo("0.95")))
+                .withRequestBody(matchingJsonPath("$.max_tokens", equalTo("48"))));
+    }
+
+    @Test
     void generate_returnsFallback_whenAiServiceUnreachable() {
         Counter counter = Counter.builder("test.slm.fallback.down").register(new SimpleMeterRegistry());
         var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();

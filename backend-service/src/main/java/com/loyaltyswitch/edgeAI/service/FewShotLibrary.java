@@ -14,6 +14,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Few-shots Zero-PII (sector × langue × événement × lifecycle × reward × cross-sector).
@@ -109,6 +110,7 @@ public class FewShotLibrary {
 
     /**
      * Meilleur template few-shot pour mode rapide CPU (sans appel GGUF).
+     * Déterministe (température basse implicite).
      */
     public String pickBest(Sector targetSector,
                            String languageCode,
@@ -116,12 +118,53 @@ public class FewShotLibrary {
                            Sector sourceSector,
                            LifecycleSegment lifecycle,
                            RewardTypePreference reward) {
+        return pickBest(targetSector, languageCode, eventType, sourceSector, lifecycle, reward, 0.0);
+    }
+
+    /**
+     * Sélection few-shot avec diversité contrôlée par {@code temperature}.
+     * T≤0.25 → toujours le meilleur rang ; sinon tirage pondéré parmi top-k.
+     */
+    public String pickBest(Sector targetSector,
+                           String languageCode,
+                           String eventType,
+                           Sector sourceSector,
+                           LifecycleSegment lifecycle,
+                           RewardTypePreference reward,
+                           double temperature) {
+        double t = Math.max(0.0, Math.min(2.0, temperature));
+        int pool = t <= 0.25 ? 1 : t <= 0.55 ? 2 : t <= 0.9 ? 3 : 4;
         List<String> picked = select(targetSector, languageCode, eventType,
-                sourceSector, lifecycle, reward, 1);
-        if (!picked.isEmpty()) {
+                sourceSector, lifecycle, reward, pool);
+        if (picked.isEmpty()) {
+            return "[CIVILITE], vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]. Profitez-en!";
+        }
+        if (picked.size() == 1 || t <= 0.25) {
             return picked.get(0);
         }
-        return "[CIVILITE], vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]. Profitez-en!";
+        return weightedSample(picked, t);
+    }
+
+    /**
+     * Tirage pondéré : rang 0 favorisé quand T est basse, plus uniforme quand T monte.
+     */
+    static String weightedSample(List<String> candidates, double temperature) {
+        double inv = 1.0 / Math.max(0.2, temperature);
+        double[] weights = new double[candidates.size()];
+        double sum = 0.0;
+        for (int i = 0; i < candidates.size(); i++) {
+            weights[i] = Math.pow(1.0 / (i + 1), inv);
+            sum += weights[i];
+        }
+        double r = ThreadLocalRandom.current().nextDouble() * sum;
+        double acc = 0.0;
+        for (int i = 0; i < candidates.size(); i++) {
+            acc += weights[i];
+            if (r <= acc) {
+                return candidates.get(i);
+            }
+        }
+        return candidates.get(candidates.size() - 1);
     }
 
     private static int rank(Shot s, String sector, String source, String lang,

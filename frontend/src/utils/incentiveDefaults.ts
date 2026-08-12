@@ -17,6 +17,8 @@ export type IncentiveDefaults = {
   fastMode: boolean
   /** Skip enrichissement RAG (forcé si fastMode). */
   skipRag: boolean
+  /** Température sampling / diversité few-shot (0–1.5). */
+  temperature: number
 }
 
 /** Origine des presets affichés dans l'UI. */
@@ -33,6 +35,7 @@ export const DEFAULT_INCENTIVE_PRESET: IncentiveDefaults = {
   ageBucket: 'NA',
   fastMode: true,
   skipRag: true,
+  temperature: 0.4,
 }
 
 function normalizeDefaults(parsed: Partial<IncentiveDefaults>): IncentiveDefaults {
@@ -46,6 +49,10 @@ function normalizeDefaults(parsed: Partial<IncentiveDefaults>): IncentiveDefault
         : DEFAULT_INCENTIVE_PRESET.channels,
     fastMode,
     skipRag: fastMode ? true : (parsed.skipRag ?? DEFAULT_INCENTIVE_PRESET.skipRag),
+    temperature:
+      typeof parsed.temperature === 'number' && Number.isFinite(parsed.temperature)
+        ? Math.max(0, Math.min(1.5, parsed.temperature))
+        : DEFAULT_INCENTIVE_PRESET.temperature,
   }
 }
 
@@ -66,6 +73,10 @@ export function saveIncentiveDefaults(defaults: IncentiveDefaults): void {
     channels: defaults.channels.length > 0 ? defaults.channels : ['PUSH'],
     skipRag: defaults.fastMode ? true : !!defaults.skipRag,
     fastMode: !!defaults.fastMode,
+    temperature:
+      typeof defaults.temperature === 'number'
+        ? Math.max(0, Math.min(1.5, defaults.temperature))
+        : DEFAULT_INCENTIVE_PRESET.temperature,
   }
   localStorage.setItem(KEY, JSON.stringify(normalized))
 }
@@ -75,6 +86,7 @@ export function clearIncentiveDefaults(): void {
 }
 
 export function defaultsFromPresetDto(dto: IncentivePresetDto): IncentiveDefaults {
+  const local = loadIncentiveDefaults()
   return normalizeDefaults({
     sourceSector: dto.sourceSector as Sector,
     targetSector: dto.targetSector as Sector,
@@ -86,6 +98,8 @@ export function defaultsFromPresetDto(dto: IncentivePresetDto): IncentiveDefault
     ageBucket: dto.ageBucket as AgeBucket,
     fastMode: dto.fastMode,
     skipRag: dto.skipRag,
+    // température = réglage UI local (pas encore en preset serveur)
+    temperature: local.temperature,
   })
 }
 
@@ -118,6 +132,7 @@ export function formFromDefaults(): IncentiveRequest {
     ageBucket: d.ageBucket,
     fastMode: d.fastMode,
     skipRag: d.fastMode ? true : d.skipRag,
+    temperature: d.temperature ?? 0.4,
   }
 }
 

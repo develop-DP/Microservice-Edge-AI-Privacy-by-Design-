@@ -80,7 +80,11 @@ class IncentiveOrchestratorTest {
         when(ragContextService.buildEnrichedPrompt(
                 any(), anyString(), anyList(), anyDouble(), anyList(), anyString(), anyBoolean(), any(), any(), any()))
                 .thenReturn("prompt");
-        when(slmInferenceService.generate(anyString())).thenReturn("[CIVILITE] raw [SOLDE_POINTS] [NOM_SECTEUR]");
+        when(slmInferenceService.generate(anyString(), anyInt(), anyDouble()))
+                .thenReturn("[CIVILITE] raw [SOLDE_POINTS] [NOM_SECTEUR]");
+        // Compat overload (si un test appelle encore generate(prompt))
+        lenient().when(slmInferenceService.generate(anyString()))
+                .thenReturn("[CIVILITE] raw [SOLDE_POINTS] [NOM_SECTEUR]");
         when(guardrailService.validate(anyString()))
                 .thenReturn("[CIVILITE], vos [SOLDE_POINTS] points chez [NOM_SECTEUR]!");
         when(ragContextService.resolveTone(anyList())).thenReturn("URGENT");
@@ -112,7 +116,7 @@ class IncentiveOrchestratorTest {
         assertThat(response.getActiveEventType()).isEqualTo("PAYDAY");
         assertThat(response.getChannelDeliveries()).hasSize(1);
         verify(channelDispatchService).dispatchAll(any(), anyString(), anyString(), any(), any());
-        verify(outcomeService).recordImpressionResilient(
+        verify(outcomeService).recordImpressionResilientReturningId(
                 any(), any(), anyDouble(), anyDouble(), anyDouble(), any(), any());
     }
 
@@ -139,7 +143,7 @@ class IncentiveOrchestratorTest {
                 .thenReturn(List.of());
         when(scoreEngine.computeHybrid(anyInt(), anyList(), anyString(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(hybrid(0.5));
-        when(fewShotLibrary.pickBest(any(), anyString(), any(), any(), any(), any()))
+        when(fewShotLibrary.pickBest(any(), anyString(), any(), any(), any(), any(), anyDouble()))
                 .thenReturn("[CIVILITE] fewshot [SOLDE_POINTS] [NOM_SECTEUR]");
         when(guardrailService.validate(anyString())).thenReturn("[CIVILITE] [SOLDE_POINTS] [NOM_SECTEUR]");
         when(ragContextService.resolveTone(anyList())).thenReturn("NEUTRAL");
@@ -154,7 +158,7 @@ class IncentiveOrchestratorTest {
                 any(), anyString(), anyList(), anyDouble(), anyList(), anyString(), anyBoolean(), any(), any(), any());
         verify(slmInferenceService, org.mockito.Mockito.never()).generate(anyString());
         verify(slmInferenceService, org.mockito.Mockito.never()).generate(anyString(), anyInt(), anyDouble());
-        verify(fewShotLibrary).pickBest(any(), anyString(), any(), any(), any(), any());
+        verify(fewShotLibrary).pickBest(any(), anyString(), any(), any(), any(), any(), anyDouble());
     }
 
     @Test
@@ -235,8 +239,24 @@ class IncentiveOrchestratorTest {
 
         assertThat(response.getNacamSection()).isEqualTo("G");
         ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
-        verify(slmInferenceService).generate(promptCaptor.capture());
+        verify(slmInferenceService).generate(promptCaptor.capture(), anyInt(), anyDouble());
         assertThat(promptCaptor.getValue()).contains("Contexte NACAM Rév.1");
+    }
+
+    @Test
+    void process_passesTemperatureToSlm_inQualityMode() {
+        IncentiveRequest request = request();
+        request.setFastMode(false);
+        request.setTemperature(0.9);
+        request.setMaxTokens(64);
+        when(culturalContextRepository.findActiveEvents(any(LocalDate.class), anyString()))
+                .thenReturn(List.of());
+        stubHappyPath(0.5);
+        when(ragContextService.resolveTone(anyList())).thenReturn("NEUTRAL");
+
+        orchestrator.process(request);
+
+        verify(slmInferenceService).generate(anyString(), eq(64), eq(0.9));
     }
 
     private IncentiveRequest request() {

@@ -11,17 +11,21 @@ router = APIRouter(prefix="/generate", tags=["inference"])
 def generate(request: GenerateRequest) -> GenerateResponse:
     """Contrat consommé par le backend Java (SlmInferenceService → POST /generate).
 
-    Utilise les defaults SMS (max_tokens via MODEL_MAX_TOKENS_SMS) sauf si le
-    client en fournit d'autres explicitement — réduit la latence CPU GGUF.
+    Température / top_p transmis tels quels (plus de remap silencieux 0.15→0.1
+    qui annulait toute diversité côté incitations).
     """
-    # 48 = valeur historique du schéma ; mappe vers le default SMS (souvent 28–32).
+    # 48 = défaut schéma historique ; mappe vers le default SMS si le client n'a
+    # pas demandé autre chose explicitement via une valeur différente.
     max_tokens = request.max_tokens if request.max_tokens != 48 else settings.model_max_tokens_sms
-    temperature = request.temperature if request.temperature != 0.15 else settings.model_temperature_sms
     try:
         result = inference.generate(
             prompt=request.prompt,
             max_tokens=max_tokens,
-            temperature=temperature,
+            temperature=request.temperature,
+            top_p=request.top_p,
+            polish=True,
+            stop_newline=True,
+            response_mode="sms",
         )
     except RuntimeError as exc:
         # 503 + détail explicite (load_error / busy / loading) pour le backend et les logs
@@ -37,7 +41,7 @@ def generate(request: GenerateRequest) -> GenerateResponse:
                 "model_path": settings.model_path,
             },
         ) from exc
-    text, _blocked = guardrails.validate(result["text"])
+    text, _blocked = guardrails.validate(result["text"], response_mode="sms")
     return GenerateResponse(
         text=text,
         tokens_used=result["tokens_used"],

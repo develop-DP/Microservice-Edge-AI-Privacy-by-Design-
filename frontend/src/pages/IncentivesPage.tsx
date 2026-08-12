@@ -415,6 +415,7 @@ export default function IncentivesPage() {
       ageBucket: d.ageBucket,
       fastMode: d.fastMode,
       skipRag: d.fastMode ? true : d.skipRag,
+      temperature: d.temperature ?? 0.4,
     }
     setForm(next)
     setPointsDraft(d.availablePoints)
@@ -427,6 +428,7 @@ export default function IncentivesPage() {
       ...defaults,
       skipRag: defaults.fastMode ? true : !!defaults.skipRag,
       fastMode: !!defaults.fastMode,
+      temperature: defaults.temperature ?? 0.4,
     }
     setDefaults(toSave)
     saveIncentiveDefaults(toSave)
@@ -527,6 +529,10 @@ export default function IncentivesPage() {
         channels: payloadForm.channels?.length ? payloadForm.channels : ['PUSH'],
         skipRag: payloadForm.fastMode ? true : !!payloadForm.skipRag,
         fastMode: !!payloadForm.fastMode,
+        temperature:
+          typeof payloadForm.temperature === 'number'
+            ? Math.max(0, Math.min(1.5, payloadForm.temperature))
+            : 0.4,
         nacamSection: payloadForm.nacamSection || null,
       }
       const resp = await generateIncentive(payload)
@@ -1097,6 +1103,25 @@ export default function IncentivesPage() {
                       Skip RAG par défaut
                       {defaults.fastMode ? ' (inclus dans mode rapide)' : ''}
                     </label>
+                  </div>
+                  <div className="field field--full">
+                    <label htmlFor="defaults-temp">
+                      Température&nbsp;
+                      <span className="field-value">{(defaults.temperature ?? 0.4).toFixed(1)}</span>
+                    </label>
+                    <input
+                      id="defaults-temp"
+                      type="range"
+                      min={0}
+                      max={1.5}
+                      step={0.1}
+                      value={defaults.temperature ?? 0.4}
+                      onChange={e =>
+                        setDefaults(d => ({ ...d, temperature: +e.target.value }))
+                      }
+                      className="range-input"
+                    />
+                    <div className="range-labels"><span>précis</span><span>créatif</span></div>
                   </div>
                 </div>
                 <div className="parcours-nav" style={{ borderTop: 'none', paddingTop: 'var(--space-2)' }}>
@@ -1848,6 +1873,41 @@ export default function IncentivesPage() {
                           Skip enrichissement RAG
                           {form.fastMode ? ' (inclus dans mode rapide)' : ''}
                         </label>
+                      </div>
+                      <div className="field field--full">
+                        <label htmlFor="incentive-temp">
+                          Température&nbsp;
+                          <span className="field-value">
+                            {(form.temperature ?? 0.4).toFixed(1)}
+                          </span>
+                        </label>
+                        <input
+                          id="incentive-temp"
+                          type="range"
+                          min={0}
+                          max={1.5}
+                          step={0.1}
+                          value={form.temperature ?? 0.4}
+                          onChange={e => {
+                            const temperature = +e.target.value
+                            patchForm({ temperature })
+                            setDefaults(d => {
+                              const next = { ...d, temperature }
+                              saveIncentiveDefaults(next)
+                              return next
+                            })
+                          }}
+                          className="range-input"
+                        />
+                        <div className="range-labels">
+                          <span>précis</span>
+                          <span>créatif</span>
+                        </div>
+                        <p className="field-hint">
+                          {form.fastMode
+                            ? 'Mode rapide : diversifie parmi les templates few-shot locaux (T≤0.2 = toujours le même).'
+                            : 'Mode qualité : sampling GGUF (top_p inclus). Comptez 1–6 min sur CPU.'}
+                        </p>
                       </div>
                     </div>
                   </>

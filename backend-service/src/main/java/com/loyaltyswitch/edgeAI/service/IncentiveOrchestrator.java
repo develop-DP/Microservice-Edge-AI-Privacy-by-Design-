@@ -84,8 +84,13 @@ public class IncentiveOrchestrator {
                 request.getSex(), request.getAgeBucket(), request.getPersona());
         String userProfile = UserProfileDescriptor.describe(request, recommendations, tontineAffinity);
 
-        // Mode rapide CPU : few-shot instantané (pas de GGUF — timeout AI était 10 min).
-        // Mode qualité : prompt enrichi + SLM GGUF.
+        // Mode rapide CPU : few-shot (diversifié si température > 0.25).
+        // Mode qualité : prompt enrichi + SLM GGUF avec température / top_p.
+        double temperature = request.getTemperature() == null ? 0.4 : request.getTemperature();
+        temperature = Math.max(0.0, Math.min(2.0, temperature));
+        int maxTokens = request.getMaxTokens() == null ? 48 : request.getMaxTokens();
+        maxTokens = Math.max(8, Math.min(256, maxTokens));
+
         String rawTemplate;
         if (fast) {
             String primaryEvent = RagContextService.resolvePrimaryEventForShots(activeEvents);
@@ -95,8 +100,10 @@ public class IncentiveOrchestrator {
                     primaryEvent,
                     request.getSourceSector(),
                     request.getLifecycleSegment(),
-                    request.getRewardTypePreference());
-            log.info("Mode rapide: template few-shot (skip GGUF) uuid={}", request.getUserUuid());
+                    request.getRewardTypePreference(),
+                    temperature);
+            log.info("Mode rapide: template few-shot (skip GGUF) uuid={} T={}",
+                    request.getUserUuid(), temperature);
         } else {
             String prompt = ragContextService.buildEnrichedPrompt(
                     request.getTargetSector(), request.getLanguageCode(), activeEvents,
@@ -108,7 +115,7 @@ public class IncentiveOrchestrator {
             if (!nacamBlock.isBlank()) {
                 prompt = prompt + "\n" + nacamBlock;
             }
-            rawTemplate = slmInferenceService.generate(prompt);
+            rawTemplate = slmInferenceService.generate(prompt, maxTokens, temperature);
         }
         String safeTemplate = guardrailService.validate(rawTemplate);
 

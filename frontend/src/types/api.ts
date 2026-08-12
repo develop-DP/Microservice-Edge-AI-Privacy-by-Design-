@@ -50,6 +50,10 @@ export interface IncentiveRequest {
   skipRag?: boolean
   /** Mode rapide : few-shot instantané (pas d'appel GGUF) — recommandé CPU. */
   fastMode?: boolean
+  /** Température 0–2 : GGUF (qualité) ou diversité few-shot (rapide). Défaut 0.4. */
+  temperature?: number
+  /** max_tokens GGUF (qualité). Défaut 48. */
+  maxTokens?: number
   // Signaux dérivés optionnels (Zero-PII) transmis au SLM pour personnaliser
   lifecycleSegment?: LifecycleSegment
   balanceTier?: BalanceTier

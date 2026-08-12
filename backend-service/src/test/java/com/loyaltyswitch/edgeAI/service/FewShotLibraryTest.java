@@ -36,4 +36,18 @@ class FewShotLibraryTest {
                 .contains("[SOLDE_POINTS]")
                 .contains("[NOM_SECTEUR]");
     }
+
+    @Test
+    void pickBest_lowTemperature_isDeterministic() {
+        String a = library.pickBest(Sector.RETAIL, "fr", "NORMAL", Sector.RETAIL, null, null, 0.1);
+        String b = library.pickBest(Sector.RETAIL, "fr", "NORMAL", Sector.RETAIL, null, null, 0.1);
+        assertThat(a).isEqualTo(b);
+    }
+
+    @Test
+    void weightedSample_returnsOneOfCandidates() {
+        var candidates = java.util.List.of("a", "b", "c");
+        String picked = FewShotLibrary.weightedSample(candidates, 1.0);
+        assertThat(candidates).contains(picked);
+    }
 }

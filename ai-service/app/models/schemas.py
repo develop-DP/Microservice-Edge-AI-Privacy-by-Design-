@@ -9,6 +9,7 @@ class GenerateRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=settings.generate_max_prompt_chars)
     max_tokens: int = Field(default=48, ge=1, le=512)
     temperature: float = Field(default=0.4, ge=0.0, le=2.0)
+    top_p: float = Field(default=0.9, ge=0.05, le=1.0)
 
 
 class GenerateResponse(BaseModel):

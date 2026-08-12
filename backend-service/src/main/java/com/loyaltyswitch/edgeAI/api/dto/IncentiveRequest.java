@@ -70,6 +70,21 @@ public class IncentiveRequest {
      */
     private Boolean fastMode;
 
+    /**
+     * Température de sampling (0–2). Mode qualité → GGUF ; mode rapide → diversité among few-shots.
+     * Absent → 0.4.
+     */
+    @DecimalMin("0.0")
+    @DecimalMax("2.0")
+    private Double temperature;
+
+    /**
+     * max_tokens GGUF (qualité uniquement). Absent → 48.
+     */
+    @Min(8)
+    @Max(256)
+    private Integer maxTokens;
+
     // ── Signaux utilisateur dérivés (Zero-PII) — optionnels ─────────────────
     // Étiquettes/catégories pré-calculées côté backend (RFM, churn, engagement).
     // Permettent au SLM de personnaliser le CONTENU, jamais de PII brute.
