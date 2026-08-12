@@ -90,6 +90,7 @@ docs/*
 !docs/runbook-jury.md
 !docs/rag-qdrant.md
 !docs/CHECKLIST.md
+!docs/bugs-live-demo-2026-08-12.md
 
 # ── Lanceurs Windows + helpers git (machine-local) ──────────
 # La plupart des .cmd restent machine-local. Exceptions versionnées = DEV-HOST.

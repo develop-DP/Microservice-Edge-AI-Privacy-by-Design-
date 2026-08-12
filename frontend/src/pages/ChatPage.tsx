@@ -283,13 +283,15 @@ export default function ChatPage() {
           </p>
         </div>
       </header>
-      {slmBusy && (
+      {slmBusy && !loading && (
         <div className="status-banner status-banner--warn" role="status">
           <strong>Modèle occupé</strong>
           <span>
-            Une génération est en cours
-            {busyMs != null ? ` depuis ~${Math.round(busyMs / 1000)} s` : ''}.
-            Veuillez patienter avant d'envoyer une nouvelle requête.
+            Une autre génération GGUF est en cours
+            {busyMs != null && busyMs > 1500
+              ? ` depuis ~${Math.round(busyMs / 1000)} s`
+              : ''}
+            . Une seule inférence à la fois (verrou CPU) — patientez puis réessayez.
           </span>
         </div>
       )}

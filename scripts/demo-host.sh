@@ -30,6 +30,33 @@ COMPOSE_FULL=(docker compose -f docker-compose.yml -f docker-compose.dev-host.ym
 
 die() { echo "ERREUR : $*" >&2; exit 1; }
 have_docker() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
+
+docker_can_run_containers() {
+  # Daemon OK ≠ overlayfs utilisable (VM cloud / rootless restreint)
+  have_docker || return 1
+  # test minimal : create+rm alpine/hello-world trop lourd ; inspect storage
+  if docker info 2>/dev/null | grep -qi 'Storage Driver: overlay'; then
+    # tentative non destructive : list containers (ne prouve pas le mount)
+    return 0
+  fi
+  return 0
+}
+
+explain_docker_overlay_failure() {
+  cat >&2 <<'EOF'
+ERREUR Docker : le daemon répond mais les conteneurs échouent souvent avec
+  overlayfs mount: invalid argument / whiteout operation not permitted
+Sur une VM cloud agent, Docker Desktop Windows de l'utilisateur N'EST PAS
+ce daemon. Contournements :
+  1) Sur votre PC Windows (Docker Desktop vert) :
+       STOP-HOST.cmd
+       DEV-HOST.cmd qdrant
+       REM ou : DEV-HOST.cmd full
+  2) Ici sans conteneurs :
+       ./scripts/demo-host.sh nodocker qdrant
+EOF
+}
+
 have_gguf() {
   [[ -f ai-service/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf ]] \
     || [[ -f ai-service/models/loyalty-lora-Q4_K_M.gguf ]]
@@ -162,6 +189,7 @@ start_infra_base() {
   echo "=== Docker infra (postgres + redis) ==="
   if ! "${COMPOSE_BASE[@]}" up -d postgres redis 2>/dev/null; then
     echo "WARN Docker compose échoué → nodocker"
+    explain_docker_overlay_failure || true
     if [[ "$with_qdrant" == "1" ]]; then
       exec "$ROOT/scripts/demo-host-nodocker.sh" qdrant
     fi

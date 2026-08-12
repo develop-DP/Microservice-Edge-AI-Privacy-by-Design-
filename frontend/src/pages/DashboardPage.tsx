@@ -132,6 +132,29 @@ export default function DashboardPage() {
     void refresh()
   }, [refresh])
 
+  // Recharger le dernier benchmark après navigation / focus (évite KPI « — » stale)
+  useEffect(() => {
+    const reloadBench = () => {
+      try {
+        const raw = sessionStorage.getItem(getLastBenchmarkKey())
+        setBench(raw ? (JSON.parse(raw) as StoredBenchmark) : null)
+      } catch {
+        setBench(null)
+      }
+    }
+    const onVis = () => {
+      if (document.visibilityState === 'visible') reloadBench()
+    }
+    window.addEventListener('focus', reloadBench)
+    document.addEventListener('visibilitychange', onVis)
+    const id = window.setInterval(reloadBench, 4000)
+    return () => {
+      window.removeEventListener('focus', reloadBench)
+      document.removeEventListener('visibilitychange', onVis)
+      window.clearInterval(id)
+    }
+  }, [])
+
   const ggufOk = ai != null && !ai.stub_mode && ai.model_loaded
   const ragBackend = (ai?.rag_backend || '').toLowerCase()
   const qdrantOk = ai?.qdrant_connected === true && ragBackend === 'qdrant'
