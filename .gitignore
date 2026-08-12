@@ -25,6 +25,12 @@ postgres_data/
 redis_data/
 ollama_models/
 
+# ── Qdrant host binary + data (DEV-HOST sans Docker) ─────────
+/tools/qdrant/qdrant
+/tools/qdrant/snapshots/
+/tools/qdrant/.qdrant-initialized
+/storage/qdrant/
+
 # ── Logs / OS ───────────────────────────────────────────────
 *.log
 logs/

@@ -56,7 +56,10 @@ URLs mode `full` : UI `:5173` · Gateway `:8088` · Keycloak `:8180` (demo/demo)
 **Sans Docker (H2 stub) :**
 
 ```bash
-./scripts/demo-host.sh nodocker
+./scripts/demo-host.sh nodocker          # H2 + AI stub lexicon-local
+./scripts/demo-host.sh nodocker qdrant   # H2 + Qdrant binaire hôte (sans Docker)
+# Si Docker Qdrant échoue, DEV-HOST.cmd qdrant bascule automatiquement sur
+# scripts/ensure-host-qdrant.sh (tools/qdrant/).
 ```
 
 **Git Bash / WSL / Linux — stack 100 % Docker :**

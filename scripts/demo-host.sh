@@ -67,6 +67,7 @@ stop_host_procs() {
 
 stop_all() {
   stop_host_procs
+  "$ROOT/scripts/ensure-host-qdrant.sh" stop 2>/dev/null || true
   if have_docker; then
     echo "=== docker compose stop DEV-HOST infra ==="
     "${COMPOSE_FULL[@]}" --profile qdrant --profile auth --profile gateway --profile observability \
@@ -76,28 +77,69 @@ stop_all() {
   echo "stopped"
 }
 
+# Qdrant Docker si possible, sinon binaire hôte (tools/qdrant).
+ensure_qdrant() {
+  export QDRANT_ENABLED=true
+  export QDRANT_HOST="${QDRANT_HOST:-localhost}"
+  export QDRANT_PORT="${QDRANT_PORT:-6333}"
+  if have_docker; then
+    echo "=== Docker Qdrant ==="
+    if "${COMPOSE_BASE[@]}" --profile qdrant up -d qdrant 2>/dev/null; then
+      local i
+      for i in $(seq 1 25); do
+        if curl -sf -m 2 http://127.0.0.1:6333/readyz >/dev/null 2>&1; then
+          echo "OK  qdrant docker :6333"
+          export QDRANT_HOST=localhost
+          return 0
+        fi
+        sleep 2
+      done
+      echo "WARN Qdrant Docker pas prêt → binaire hôte"
+    else
+      echo "WARN Qdrant Docker indisponible → binaire hôte"
+    fi
+  fi
+  "$ROOT/scripts/ensure-host-qdrant.sh" up
+  export QDRANT_HOST=localhost
+}
+
 start_infra_base() {
   local with_qdrant="${1:-0}"
   [[ -f .env ]] || cp .env.example .env
   if ! have_docker; then
     echo "Docker indisponible → bascule automatique nodocker (H2)"
+    if [[ "$with_qdrant" == "1" ]]; then
+      exec "$ROOT/scripts/demo-host-nodocker.sh" qdrant
+    fi
     exec "$ROOT/scripts/demo-host-nodocker.sh" up
   fi
-  echo "=== Docker infra (postgres + redis${with_qdrant:+ + qdrant}) ==="
-  if [[ "$with_qdrant" == "1" ]]; then
-    export QDRANT_ENABLED=true
-    "${COMPOSE_BASE[@]}" --profile qdrant up -d postgres redis qdrant
-  else
-    "${COMPOSE_BASE[@]}" up -d postgres redis
+  echo "=== Docker infra (postgres + redis) ==="
+  if ! "${COMPOSE_BASE[@]}" up -d postgres redis 2>/dev/null; then
+    echo "WARN Docker compose échoué → nodocker"
+    if [[ "$with_qdrant" == "1" ]]; then
+      exec "$ROOT/scripts/demo-host-nodocker.sh" qdrant
+    fi
+    exec "$ROOT/scripts/demo-host-nodocker.sh" up
   fi
+  local pg_ok=0
   for i in $(seq 1 30); do
     if docker exec loyalty_postgres pg_isready -U loyalty_user -d loyaltyswitch >/dev/null 2>&1; then
       echo "OK  postgres ready"
-      return 0
+      pg_ok=1
+      break
     fi
     sleep 2
   done
-  die "postgres pas prêt"
+  if [[ "$pg_ok" != "1" ]]; then
+    echo "WARN postgres Docker pas prêt → nodocker"
+    if [[ "$with_qdrant" == "1" ]]; then
+      exec "$ROOT/scripts/demo-host-nodocker.sh" qdrant
+    fi
+    exec "$ROOT/scripts/demo-host-nodocker.sh" up
+  fi
+  if [[ "$with_qdrant" == "1" ]]; then
+    ensure_qdrant
+  fi
 }
 
 start_infra_full() {
@@ -149,12 +191,21 @@ start_ai() {
     fi
   fi
 
-  echo "=== start AI host :${AI_PORT} (stub=$stub) ==="
+  # Qdrant exige STUB_MODE_FORCE=false (voir rag.qdrant_wanted). Sans GGUF :
+  # ALLOW_STUB_FALLBACK garde la génération en stub tout en indexant Qdrant.
+  local qdrant_on=false
+  [[ "${QDRANT_ENABLED:-false}" == "true" ]] && qdrant_on=true
+
+  echo "=== start AI host :${AI_PORT} (stub=$stub qdrant=$qdrant_on) ==="
   (
     cd "$ROOT/ai-service"
     export ALLOW_STUB_FALLBACK=true
     export QDRANT_ENABLED="${QDRANT_ENABLED:-false}"
-    if [[ "$stub" == "true" ]]; then
+    export QDRANT_HOST="${QDRANT_HOST:-localhost}"
+    export QDRANT_PORT="${QDRANT_PORT:-6333}"
+    if [[ "$qdrant_on" == "true" ]]; then
+      export STUB_MODE_FORCE=false
+    elif [[ "$stub" == "true" ]]; then
       export STUB_MODE_FORCE=true
     else
       export STUB_MODE_FORCE=false
@@ -236,6 +287,9 @@ print_urls() {
   echo "UI       http://127.0.0.1:${FE_PORT}"
   echo "Backend  http://127.0.0.1:${BACKEND_PORT}/actuator/health"
   echo "AI       http://127.0.0.1:${AI_PORT}/health"
+  if [[ "${QDRANT_ENABLED:-false}" == "true" ]]; then
+    echo "Qdrant   http://127.0.0.1:6333/dashboard"
+  fi
   if [[ "$full" == "1" ]]; then
     echo "Gateway  http://127.0.0.1:8088"
     echo "Keycloak http://127.0.0.1:8180  (realm loyaltyswitch — demo/demo)"
@@ -267,6 +321,11 @@ run_up() {
 run_full() {
   export QDRANT_ENABLED=true
   start_infra_full
+  # Si le conteneur Qdrant n'écoute pas (overlayfs / profil), bascule binaire hôte
+  if ! curl -sf -m 2 http://127.0.0.1:6333/readyz >/dev/null 2>&1; then
+    echo "WARN Qdrant Docker absent → ensure-host-qdrant"
+    ensure_qdrant
+  fi
   start_ai
   # JWT on — profil prod (pas de SecurityConfig @Profile("dev"))
   start_backend prod
@@ -290,7 +349,7 @@ case "$MODE" in
     ;;
   nodocker)
     echo "Fallback sans Docker → demo-host-nodocker.sh"
-    exec "$ROOT/scripts/demo-host-nodocker.sh" up
+    exec "$ROOT/scripts/demo-host-nodocker.sh" "${2:-up}"
     ;;
   qdrant)
     run_up qdrant
@@ -302,6 +361,6 @@ case "$MODE" in
     run_up
     ;;
   *)
-    die "usage: $0 [up|qdrant|full|soutenance|smoke|stop|nodocker]"
+    die "usage: $0 [up|qdrant|full|soutenance|smoke|stop|nodocker [up|qdrant]]"
     ;;
 esac
