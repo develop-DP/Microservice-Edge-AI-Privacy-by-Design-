@@ -155,7 +155,7 @@ export default function ServiceHealthPanel({ detailed = false, className = '' }:
               <span className="svc-health-meta-value">{ai.warmup_inference_ms} ms</span>
             </div>
           )}
-          <Link to="/settings" className="dash-panel-link svc-health-more">
+          <Link to="/mechanism?tab=guardrails" className="dash-panel-link svc-health-more">
             Détails →
           </Link>
         </div>

@@ -71,7 +71,7 @@ export default function OpsStatusRail() {
       id: 'pii',
       label: 'Zero-PII',
       tone: 'ok',
-      to: '/settings',
+      to: '/mechanism?tab=guardrails',
       title: 'Politique Zero-PII active',
     },
   ]

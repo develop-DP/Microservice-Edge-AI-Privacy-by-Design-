@@ -744,7 +744,7 @@ export default function IncentivesPage() {
             Presets → génération Zero-PII multi-canaux —{' '}
             <Link to="/events" className="chat-link">contexte culturel</Link>
             {' · '}
-            <Link to="/settings" className="chat-link">guardrails</Link>
+            <Link to="/mechanism?tab=guardrails" className="chat-link">guardrails</Link>
           </p>
         </div>
         <div className="dash-home-tools">

@@ -24,11 +24,8 @@ const LoginPage = lazy(() => import('@/pages/LoginPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const RagExplorerPage = lazy(() => import('@/pages/RagExplorerPage'))
 const NacamPage = lazy(() => import('@/pages/NacamPage'))
-const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
-const SystemPage = lazy(() => import('@/pages/SystemPage'))
 const MechanismSiPage = lazy(() => import('@/pages/MechanismSiPage'))
 const OutcomesPage = lazy(() => import('@/pages/OutcomesPage'))
-const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'))
 
 export default function App() {
   return (
@@ -56,17 +53,17 @@ export default function App() {
                     <Route path="rules" element={<Navigate to="/incentives?tab=rules" replace />} />
                     <Route path="mechanism" element={<MechanismSiPage />} />
                     <Route path="outcomes" element={<OutcomesPage />} />
-                    <Route path="privacy" element={<PrivacyPage />} />
+                    <Route path="privacy" element={<Navigate to="/mechanism?tab=privacy" replace />} />
                     <Route path="chat" element={<ChatPage />} />
                     <Route path="rag" element={<RagExplorerPage />} />
                     <Route path="nacam" element={<NacamPage />} />
-                    <Route path="settings" element={<SettingsPage />} />
-                    <Route path="guardrails" element={<Navigate to="/settings" replace />} />
+                    <Route path="settings" element={<Navigate to="/mechanism?tab=guardrails" replace />} />
+                    <Route path="guardrails" element={<Navigate to="/mechanism?tab=guardrails" replace />} />
                     <Route path="events" element={<EventsPage />} />
                     <Route path="benchmark" element={<BenchmarkPage />} />
-                    <Route path="status" element={<Navigate to="/" replace />} />
+                    <Route path="status" element={<Navigate to="/dashboard" replace />} />
                     <Route path="audit" element={<AuditPage />} />
-                    <Route path="system" element={<SystemPage />} />
+                    <Route path="system" element={<Navigate to="/dashboard" replace />} />
                     {/* Utilitaire démo — disponible uniquement quand VITE_AUTH_ENABLED=false */}
                     {String(import.meta.env.VITE_AUTH_ENABLED ?? 'false').toLowerCase() !== 'true' && (
                       <Route path="demo-seed" element={<DemoSeedPage />} />

@@ -22,8 +22,6 @@ import {
   IconMoon,
   IconSearch,
   IconServer,
-  IconSettings,
-  IconShield,
   IconSpark,
   IconSun,
   IconZap,
@@ -39,7 +37,7 @@ type NavItem = {
 
 type NavGroup = { label: string; items: NavItem[] }
 
-/** Navigation console — groupes façon cockpit RegTech. */
+/** Navigation console — groupes resserrés (moins de pages « brochure »). */
 const NAV_GROUPS_BASE: NavGroup[] = [
   {
     label: 'Opérations',
@@ -49,7 +47,7 @@ const NAV_GROUPS_BASE: NavGroup[] = [
         end: true,
         label: 'Tableau de bord',
         icon: <IconHome />,
-        keywords: 'dashboard vue ensemble accueil kpi santé services',
+        keywords: 'dashboard vue ensemble accueil kpi santé services système',
       },
       {
         to: '/incentives',
@@ -61,7 +59,7 @@ const NAV_GROUPS_BASE: NavGroup[] = [
         to: '/events',
         label: 'Contexte culturel',
         icon: <IconCalendar />,
-        keywords: 'événements culturels calendrier payday tontine ton',
+        keywords: 'événements culturels calendrier payday tontine ton deuil funeral',
       },
       {
         to: '/outcomes',
@@ -72,36 +70,13 @@ const NAV_GROUPS_BASE: NavGroup[] = [
     ],
   },
   {
-    label: 'Science PFE',
-    items: [
-      {
-        to: '/mechanism',
-        label: 'Mécanisme SI',
-        icon: <IconChart />,
-        keywords: 'score si blend alpha propension ethno rule ml formule',
-      },
-      {
-        to: '/privacy',
-        label: 'Privacy-by-Design',
-        icon: <IconShield />,
-        keywords: 'privacy pbd zero-pii loi minimisation placeholders consentement',
-      },
-      {
-        to: '/nacam',
-        label: 'NACAM',
-        icon: <IconSearch />,
-        keywords: 'nacam ins secteurs professions cameroun agriculture commerce',
-      },
-    ],
-  },
-  {
     label: 'Intelligence',
     items: [
       {
         to: '/chat',
         label: 'Chat AI',
         icon: <IconChat />,
-        keywords: 'chat assistant slm gguf conversation streaming sse local',
+        keywords: 'chat assistant slm gguf conversation streaming sse local conseil',
       },
       {
         to: '/rag',
@@ -110,42 +85,44 @@ const NAV_GROUPS_BASE: NavGroup[] = [
         keywords: 'rag lexique chunks contexte recherche qdrant explorer',
       },
       {
-        to: '/benchmark',
-        label: 'Benchmark',
+        to: '/mechanism',
+        label: 'Score & contrôles',
         icon: <IconChart />,
-        keywords: 'benchmark latence débit performance pii mesures',
+        keywords:
+          'score si blend alpha propension ethno guardrails privacy paramètres settings zero-pii',
       },
     ],
   },
   {
-    label: 'Gouvernance',
+    label: 'Mesures',
     items: [
+      {
+        to: '/benchmark',
+        label: 'Benchmark',
+        icon: <IconZap />,
+        keywords: 'benchmark latence débit performance pii mesures',
+      },
       {
         to: '/audit',
         label: 'Journaux',
-        icon: <IconLogs />,
-        keywords: 'audit journaux logs historique localStorage',
-      },
-      {
-        to: '/settings',
-        label: 'Paramètres',
-        icon: <IconSettings />,
-        keywords: 'paramètres settings guardrails zero-pii sécurité configuration',
-      },
-      {
-        to: '/system',
-        label: 'Système',
         icon: <IconServer />,
-        keywords: 'système erreurs windows asyncio services diagnostics',
+        keywords: 'audit journaux logs historique localStorage',
       },
     ],
   },
 ]
 
 /**
- * Hors nav principale (recherche).
+ * Hors nav principale — accessibles via recherche.
  */
-const NAV_SECONDARY: NavItem[] = []
+const NAV_SECONDARY: NavItem[] = [
+  {
+    to: '/nacam',
+    label: 'NACAM (catalogue INS)',
+    icon: <IconSearch />,
+    keywords: 'nacam ins secteurs professions cameroun agriculture commerce',
+  },
+]
 
 /** Groupe démo — visible uniquement quand VITE_AUTH_ENABLED=false. */
 const DEMO_MODE =

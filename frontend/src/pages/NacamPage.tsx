@@ -32,10 +32,8 @@ export default function NacamPage() {
           <p className="page-eyebrow">Référence soutenance</p>
           <h1>NACAM Rév.1</h1>
           <p className="page-subtitle">
-            Catalogue INS (hors nav principale). Le job fidélité utilise le sélecteur
-            dans <Link to="/incentives">Incitations</Link> + le bloc prompt qualité.
-            18 sections ; 7 mappées EdgeIA, le reste <code>null</code>.
-            Départements (Classeur1) : RAG <code>kind=region</code>.
+            Catalogue INS — via recherche (hors barre latérale). Sélecteur dans{' '}
+            <Link to="/incentives">Incitations</Link> ; 18 sections, 7 mappées EdgeIA.
           </p>
         </div>
       </header>

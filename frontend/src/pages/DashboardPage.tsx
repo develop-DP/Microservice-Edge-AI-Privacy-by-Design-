@@ -192,7 +192,7 @@ export default function DashboardPage() {
   const topModules = [
     { label: 'Incitations', count: incentiveCount, to: '/incentives' },
     { label: 'Chat AI', count: kindCounts.chat ?? 0, to: '/chat' },
-    { label: 'Guardrails', count: kindCounts.guardrail ?? 0, to: '/settings' },
+    { label: 'Guardrails', count: kindCounts.guardrail ?? 0, to: '/mechanism?tab=guardrails' },
     { label: 'RAG', count: kindCounts.rag ?? 0, to: '/rag' },
     { label: 'Benchmark', count: kindCounts.benchmark ?? 0, to: '/benchmark' },
   ]
@@ -295,10 +295,10 @@ export default function DashboardPage() {
           <p className="page-eyebrow">Opérations</p>
           <h1>Tableau de bord</h1>
           <p className="page-subtitle">
-            Vue session, latence et conformité Zero-PII — explorez aussi le{' '}
-            <Link to="/mechanism">mécanisme SI</Link>, les{' '}
-            <Link to="/outcomes">outcomes</Link> et le{' '}
-            <Link to="/privacy">Privacy-by-Design</Link>.
+            Vue session, latence et conformité Zero-PII —{' '}
+            <Link to="/mechanism">score &amp; contrôles</Link>,{' '}
+            <Link to="/outcomes">outcomes</Link>,{' '}
+            <Link to="/incentives">incitations</Link>.
           </p>
         </div>
         <div className="dash-home-tools">
@@ -323,17 +323,17 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <section className="pfe-story-strip" aria-label="Parcours PFE">
+      <section className="pfe-story-strip" aria-label="Parcours produit">
         <Link className="pfe-story-card" to="/mechanism">
-          <strong>Mécanisme SI(t)</strong>
-          <span>Règles ethno + propension ML + blend α — la formule du score.</span>
+          <strong>Score &amp; contrôles</strong>
+          <span>Formule SI, guardrails Zero-PII et Privacy-by-Design.</span>
         </Link>
-        <Link className="pfe-story-card" to="/privacy">
-          <strong>Privacy-by-Design</strong>
-          <span>Buckets, placeholders, edge offline, audit_hash — le cœur PbD.</span>
+        <Link className="pfe-story-card" to="/incentives">
+          <strong>Incitations</strong>
+          <span>Générer un SMS Zero-PII — deuil imprévu, tontine, modes rapide/qualité.</span>
         </Link>
         <Link className="pfe-story-card" to="/outcomes">
-          <strong>Outcomes / feedback</strong>
+          <strong>Outcomes</strong>
           <span>Labelliser OPENED/REDEEMED et exporter le NDJSON de retrain.</span>
         </Link>
       </section>
