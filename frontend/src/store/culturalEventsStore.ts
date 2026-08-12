@@ -47,8 +47,20 @@ const DEFAULT_2026_EVENTS: CulturalContextResponse[] = [
     startDate: '2026-07-25', endDate: '2026-08-05', toneVector: 'URGENT',    region: 'CM', activeToday: false,
   },
   {
-    id: 106, eventType: 'MARKET_DAY', eventName: 'Rentrée scolaire 2026',
+    id: 111, eventType: 'RAMADAN', eventName: 'Ramadan 2026',
+    startDate: '2026-02-18', endDate: '2026-03-19', toneVector: 'EMPATHETIC', region: 'CM', activeToday: false,
+  },
+  {
+    id: 112, eventType: 'DIASPORA_RETURN', eventName: 'Retour diaspora — été 2026',
+    startDate: '2026-07-15', endDate: '2026-08-31', toneVector: 'FESTIVE', region: 'CM', activeToday: false,
+  },
+  {
+    id: 106, eventType: 'BACK_TO_SCHOOL', eventName: 'Rentrée scolaire 2026',
     startDate: '2026-09-01', endDate: '2026-10-31', toneVector: 'NEUTRAL',   region: 'CM', activeToday: false,
+  },
+  {
+    id: 113, eventType: 'HARVEST', eventName: 'Saison récoltes 2026',
+    startDate: '2026-09-01', endDate: '2026-11-30', toneVector: 'URGENT', region: 'CM-AGR', activeToday: false,
   },
   {
     id: 107, eventType: 'FESTIVAL',   eventName: 'Ngondo 2026',

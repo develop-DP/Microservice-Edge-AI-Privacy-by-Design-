@@ -286,6 +286,34 @@
       "si_liquidity": 0.2,
       "preferred_tone": "EMPATHETIC",
       "note": "Deuil — score très bas / silence promo"
+    },
+    "BACK_TO_SCHOOL": {
+      "liquidity_boost": 0.45,
+      "si_calendar": 0.85,
+      "si_liquidity": 0.35,
+      "preferred_tone": "NEUTRAL",
+      "note": "Rentrée scolaire — forte activité d'achat, liquidité ménage contrainte"
+    },
+    "HARVEST": {
+      "liquidity_boost": 1.25,
+      "si_calendar": 0.7,
+      "si_liquidity": 0.8,
+      "preferred_tone": "FESTIVE",
+      "note": "Saison récoltes — revenus agricoles entrants"
+    },
+    "RAMADAN": {
+      "liquidity_boost": 0.85,
+      "si_calendar": 0.8,
+      "si_liquidity": 0.55,
+      "preferred_tone": "EMPATHETIC",
+      "note": "Ramadan — achats du soir, ton respectueux"
+    },
+    "DIASPORA_RETURN": {
+      "liquidity_boost": 1.4,
+      "si_calendar": 0.85,
+      "si_liquidity": 0.9,
+      "preferred_tone": "FESTIVE",
+      "note": "Retour diaspora — transferts, liquidité élevée"
     }
   }
 }

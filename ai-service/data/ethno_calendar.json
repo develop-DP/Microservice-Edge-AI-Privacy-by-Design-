@@ -2,7 +2,7 @@
   "meta": {
     "purpose": "Feature store ethno-calendaire pour RAG + alignement SI(t)",
     "tontine_semantics": "TONTINE = jour de cotisation (sortie de cash pour la majorité). Un futur payout peut réutiliser PAYDAY ou un type dédié.",
-    "si_order": "PAYDAY ≈ FESTIVAL > MARKET_DAY > TONTINE > FUNERAL",
+    "si_order": "PAYDAY ≈ FESTIVAL ≈ DIASPORA_RETURN > BACK_TO_SCHOOL > HARVEST > RAMADAN ≈ MARKET_DAY > TONTINE > FUNERAL",
     "source": "Calendrier ethno-économique camerounais 2026 — MINAC, CNCL, UNESCO ICH, INS-ECAM5",
     "cultural_areas": {
       "CM": "Nationale / Afrique centrale francophone",
@@ -97,11 +97,11 @@
     },
     {
       "event_type": "RAMADAN",
-      "si_calendar": 0.65,
-      "si_liquidity": 0.50,
+      "si_calendar": 0.8,
+      "si_liquidity": 0.55,
       "preferred_tone": "EMPATHETIC",
       "prompt_hint": "Ramadan: consommation faible le matin, forte en soirée (Iftar). Ton respectueux du rituel. Promo alimentaire soirée OK.",
-      "description": "Période du Ramadan: adaptation horaire (consommation soirée), ton empathique, respect du jeûne.",
+      "description": "Période du Ramadan: adaptation horaire (consommation soirée), ton empathique, respect du jeûne. Aligné ScoreEngine (cal=0.8, liq=0.55).",
       "lexicon_snippets": {
         "fr": ["Ramadan Mubarak", "soirée de rupture du jeûne", "partage", "bénédiction"],
         "camfranglais": ["Ramadan Mubarak", "iftar time", "on partage", "bénédiction dey"],
@@ -110,11 +110,11 @@
     },
     {
       "event_type": "DIASPORA_RETURN",
-      "si_calendar": 0.70,
-      "si_liquidity": 0.60,
+      "si_calendar": 0.85,
+      "si_liquidity": 0.9,
       "preferred_tone": "FESTIVE",
       "prompt_hint": "Retour diaspora: transferts d'argent entrants, dépenses familiales. Ton festif, axé partage et retrouvailles.",
-      "description": "Période de retour de la diaspora: liquidité importée, consommation locale élevée.",
+      "description": "Période de retour de la diaspora: liquidité importée, consommation locale élevée. Aligné ScoreEngine (cal=0.85, liq=0.9).",
       "lexicon_snippets": {
         "fr": ["retrouvailles", "bienvenue au pays", "profitez en famille", "points pour les vôtres"],
         "camfranglais": ["welcome back", "on est là", "nkap enter", "family time"],
@@ -123,11 +123,11 @@
     },
     {
       "event_type": "HARVEST",
-      "si_calendar": 0.85,
-      "si_liquidity": 0.80,
+      "si_calendar": 0.7,
+      "si_liquidity": 0.8,
       "preferred_tone": "FESTIVE",
       "prompt_hint": "Saison des récoltes (cacao, café): liquidité agricole élevée. Ton optimiste, valoriser les revenus de la saison.",
-      "description": "Saison récoltes: revenus agricoles — liquidité élevée dans les zones Centre/Sud/Ouest.",
+      "description": "Saison récoltes: revenus agricoles — liquidité élevée dans les zones Centre/Sud/Ouest. Aligné ScoreEngine (cal=0.7, liq=0.8).",
       "lexicon_snippets": {
         "fr": ["saison des récoltes", "bonne récolte", "vos revenus agricoles", "profitez de la saison"],
         "camfranglais": ["harvest time", "mbongo enter", "saison sweet", "bon time"],
@@ -136,11 +136,11 @@
     },
     {
       "event_type": "BACK_TO_SCHOOL",
-      "si_calendar": 0.90,
-      "si_liquidity": 0.45,
+      "si_calendar": 0.85,
+      "si_liquidity": 0.35,
       "preferred_tone": "NEUTRAL",
       "prompt_hint": "Rentrée scolaire: dépenses élevées (fournitures, uniformes, frais scolaires) mais liquidité contrainte. Ton pratique, aide aux familles.",
-      "description": "Rentrée scolaire: dépenses obligatoires, liquidité contrainte. Proposer économies ou report de dépenses.",
+      "description": "Rentrée scolaire: dépenses obligatoires, liquidité contrainte. Aligné ScoreEngine (cal=0.85, liq=0.35).",
       "lexicon_snippets": {
         "fr": ["rentrée scolaire", "fournitures", "économisez sur les frais", "préparez la rentrée"],
         "camfranglais": ["school don start", "achats scolaires", "kit école", "prépare rentrée"],

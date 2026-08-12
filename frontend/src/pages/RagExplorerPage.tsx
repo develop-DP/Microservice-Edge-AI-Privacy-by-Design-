@@ -85,7 +85,7 @@ function tagChunk(text: string): string[] {
   const tags: string[] = []
   const low = text.toLowerCase()
   if (/point|solde|reward|fidélit/.test(low)) tags.push('fidélité')
-  if (/paie|payday|tontine|marché|market|deuil|funeral/.test(low)) tags.push('événement')
+  if (/paie|payday|tontine|marché|market|deuil|funeral|ramadan|récolte|harvest|rentrée|diaspora|école|school/.test(low)) tags.push('événement')
   if (/weh|wack|nkap|dey|abeg|fit|soft|go /.test(low)) tags.push('vernaculaire')
   if (/santé|health|bien-être|wellness/.test(low)) tags.push('santé')
   if (/data|airtime|telco|opérateur/.test(low)) tags.push('telco')

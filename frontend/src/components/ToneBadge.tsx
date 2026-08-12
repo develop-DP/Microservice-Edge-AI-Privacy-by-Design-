@@ -1,21 +1,28 @@
-import type { IncentiveResponse } from '@/types/api'
+import type { DetectedTone } from '@/types/api'
 
-const TONE_META: Record<
-  IncentiveResponse['detectedTone'],
-  { label: string; color: string }
-> = {
+const TONE_META: Record<string, { label: string; color: string }> = {
   EMPATHETIC: { label: 'Empathique', color: 'var(--tone-empathetic)' },
-  FESTIVE:    { label: 'Festif',     color: 'var(--tone-festive)'    },
-  NEUTRAL:    { label: 'Neutre',     color: 'var(--tone-neutral)'    },
-  URGENT:     { label: 'Urgent',     color: 'var(--tone-urgent)'     },
+  FESTIVE: { label: 'Festif', color: 'var(--tone-festive)' },
+  NEUTRAL: { label: 'Neutre', color: 'var(--tone-neutral)' },
+  URGENT: { label: 'Urgent', color: 'var(--tone-urgent)' },
+  // Tons composites RagContextService.resolveTone
+  BALANCED_PAYDAY_TONTINE: {
+    label: 'Équilibré (paie+tontine)',
+    color: 'var(--tone-neutral)',
+  },
+  FESTIVE_URGENT: { label: 'Festif urgent', color: 'var(--tone-festive)' },
+  FESTIVE_MARKET: { label: 'Festif marché', color: 'var(--tone-festive)' },
 }
 
 interface Props {
-  tone: IncentiveResponse['detectedTone']
+  tone: DetectedTone | string
 }
 
 export default function ToneBadge({ tone }: Props) {
-  const meta = TONE_META[tone]
+  const meta = TONE_META[tone] ?? {
+    label: tone || 'Neutre',
+    color: 'var(--tone-neutral)',
+  }
   return (
     <span
       className="tone-badge"

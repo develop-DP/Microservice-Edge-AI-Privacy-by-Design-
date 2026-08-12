@@ -15,6 +15,7 @@ public class CulturalContext {
 
     @Column(nullable = false)
     private String eventType;   // PAYDAY | FESTIVAL | MARKET_DAY | TONTINE | FUNERAL
+    // | BACK_TO_SCHOOL | HARVEST | RAMADAN | DIASPORA_RETURN | NORMAL | …
     // TONTINE = jour de cotisation (liquidité contrainte). Un payout futur → PAYDAY ou type dédié.
 
     @Column(nullable = false)

@@ -106,13 +106,25 @@ export interface IncentiveResponse {
   mlScore?: number
   blendAlpha?: number
   propensityModel?: string
-  detectedTone: 'EMPATHETIC' | 'FESTIVE' | 'NEUTRAL' | 'URGENT'
+  /** Ton simple ou composite (ex. BALANCED_PAYDAY_TONTINE). */
+  detectedTone: DetectedTone
   activeEventType: string | null
   processingTimeMs: number
   channelDeliveries?: ChannelDeliveryResult[]
   /** Section NACAM résolue (null si hors mapping). */
   nacamSection?: string | null
 }
+
+/** Tons UI — base + composites RagContextService. */
+export type DetectedTone =
+  | 'EMPATHETIC'
+  | 'FESTIVE'
+  | 'NEUTRAL'
+  | 'URGENT'
+  | 'BALANCED_PAYDAY_TONTINE'
+  | 'FESTIVE_URGENT'
+  | 'FESTIVE_MARKET'
+  | (string & {})
 
 export interface NacamSectionDto {
   section: string

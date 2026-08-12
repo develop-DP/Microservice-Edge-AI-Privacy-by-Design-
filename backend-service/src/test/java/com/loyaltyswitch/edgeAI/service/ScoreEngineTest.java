@@ -84,7 +84,10 @@ class ScoreEngineTest {
 
     @Test
     void score_isInRange_forAllEventTypes() {
-        for (String event : new String[]{"PAYDAY", "FESTIVAL", "TONTINE", "MARKET_DAY", "FUNERAL"}) {
+        for (String event : new String[]{
+                "PAYDAY", "FESTIVAL", "TONTINE", "MARKET_DAY", "FUNERAL",
+                "BACK_TO_SCHOOL", "HARVEST", "RAMADAN", "DIASPORA_RETURN", "NORMAL"
+        }) {
             double score = scoreEngine.compute(250, List.of(ctx(event, "NEUTRAL")), "fr");
             assertThat(score).isBetween(0.0, 1.0);
         }

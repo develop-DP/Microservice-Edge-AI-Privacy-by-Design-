@@ -163,6 +163,32 @@ const SCENARIOS: Scenario[] = [
       channels: ['SMS'],
     },
   },
+  {
+    id: 'education-rentree',
+    label: 'Éducation · rentrée',
+    form: {
+      sourceSector: 'BANKING',
+      targetSector: 'EDUCATION',
+      availablePoints: 420,
+      languageCode: 'fr',
+      region: 'CM',
+      channels: ['SMS', 'PUSH'],
+      abstractMetadata: { liquiditySelfReport: 2 },
+    },
+  },
+  {
+    id: 'hospitality-diaspora',
+    label: 'Hôtellerie · retour diaspora',
+    form: {
+      sourceSector: 'TELCO',
+      targetSector: 'HOSPITALITY',
+      availablePoints: 700,
+      languageCode: 'camfranglais',
+      region: 'CM',
+      channels: ['WHATSAPP'],
+      abstractMetadata: { liquiditySelfReport: 4 },
+    },
+  },
 ]
 
 const SECTOR_RULES: { sector: Sector; channels: Channel[]; tip: string }[] = [
@@ -216,12 +242,16 @@ function simulateScore(
   eventType: string,
   language: LanguageCode,
   scoring: ScoringConfigResponse | null,
+  options?: { liquiditySelfReport?: number | null },
 ): { score: number; pointsF: number; calF: number; liqF: number; boost: number } {
   const breakdown = simulateScoreUtil(
     points,
     language,
     (eventType === 'NONE' ? 'NONE' : eventType) as SimEventType,
     scoring,
+    {
+      liquiditySelfReport: options?.liquiditySelfReport ?? null,
+    },
   )
   return {
     score: breakdown.score,
@@ -542,7 +572,16 @@ export default function IncentivesPage() {
 
       // Fallback local réactif (Mode secours)
       const fallbackTemplate = `[CIVILITE], vos [SOLDE_POINTS] points vous attendent chez [NOM_SECTEUR]. Profitez-en !`
-      const sim = simulateScore(payloadForm.availablePoints, 'NONE', payloadForm.languageCode, scoring)
+      const primaryEvent = events[0]?.eventType ?? 'NONE'
+      const sim = simulateScore(
+        payloadForm.availablePoints,
+        primaryEvent,
+        payloadForm.languageCode,
+        scoring,
+        {
+          liquiditySelfReport: payloadForm.abstractMetadata?.liquiditySelfReport ?? null,
+        },
+      )
       const fallbackResp: IncentiveResponse = {
         messageTemplate: fallbackTemplate,
         incentiveScore: sim.score,
@@ -551,7 +590,7 @@ export default function IncentivesPage() {
         blendAlpha: 0.3,
         propensityModel: 'rule-fallback',
         detectedTone: sim.score > 0.7 ? 'FESTIVE' : 'NEUTRAL',
-        activeEventType: null,
+        activeEventType: primaryEvent === 'NONE' ? null : primaryEvent,
         processingTimeMs: 15,
         channelDeliveries: (payloadForm.channels ?? ['PUSH']).map(ch => ({
           channel: ch,
