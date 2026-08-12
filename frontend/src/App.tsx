@@ -26,6 +26,9 @@ const RagExplorerPage = lazy(() => import('@/pages/RagExplorerPage'))
 const NacamPage = lazy(() => import('@/pages/NacamPage'))
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
 const SystemPage = lazy(() => import('@/pages/SystemPage'))
+const MechanismSiPage = lazy(() => import('@/pages/MechanismSiPage'))
+const OutcomesPage = lazy(() => import('@/pages/OutcomesPage'))
+const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'))
 
 export default function App() {
   return (
@@ -51,6 +54,9 @@ export default function App() {
                     <Route path="incentives" element={<IncentivesPage />} />
                     <Route path="incentive" element={<Navigate to="/incentives?tab=generation" replace />} />
                     <Route path="rules" element={<Navigate to="/incentives?tab=rules" replace />} />
+                    <Route path="mechanism" element={<MechanismSiPage />} />
+                    <Route path="outcomes" element={<OutcomesPage />} />
+                    <Route path="privacy" element={<PrivacyPage />} />
                     <Route path="chat" element={<ChatPage />} />
                     <Route path="rag" element={<RagExplorerPage />} />
                     <Route path="nacam" element={<NacamPage />} />

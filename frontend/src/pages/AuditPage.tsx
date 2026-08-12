@@ -22,6 +22,7 @@ import {
 const KINDS: { id: AuditKind | 'all'; label: string }[] = [
   { id: 'all', label: 'Tous' },
   { id: 'incentive', label: 'Incitation' },
+  { id: 'outcome', label: 'Outcomes' },
   { id: 'chat', label: 'Chat' },
   { id: 'rag', label: 'RAG' },
   { id: 'benchmark', label: 'Benchmark' },
@@ -36,6 +37,8 @@ function kindBadgeTone(kind: AuditKind): string {
     case 'benchmark':
       return 'violet'
     case 'incentive':
+      return 'green'
+    case 'outcome':
       return 'green'
     case 'chat':
       return 'blue'

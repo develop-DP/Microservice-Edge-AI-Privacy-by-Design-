@@ -1391,3 +1391,111 @@ button.workflow-step-btn:focus-visible {
 .guardrail-result--ok      { background: var(--green-a); border-color: rgba(16,185,129,.3); }
 .guardrail-result--blocked { background: var(--amber-a); border-color: rgba(245,158,11,.3); }
 .guardrail-result-head     { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+
+/* ══ Science PFE pages (mechanism / privacy / outcomes) ══════════════════════ */
+
+.mechanism-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.mechanism-steps strong { color: var(--text); }
+.mechanism-steps code {
+  font-family: var(--font-mono);
+  font-size: .78rem;
+  background: var(--surface-2);
+  padding: .1rem .35rem;
+  border-radius: 4px;
+}
+
+.privacy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: .85rem;
+}
+.privacy-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface-2);
+  padding: .9rem 1rem;
+}
+.privacy-card h3 {
+  margin: 0 0 .4rem;
+  font-size: .95rem;
+  font-family: var(--font-display);
+  color: var(--text);
+}
+.privacy-card p {
+  margin: 0;
+  font-size: .82rem;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+
+.pfe-story-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 0 0 1.1rem;
+}
+@media (max-width: 900px) {
+  .pfe-story-strip { grid-template-columns: 1fr; }
+}
+.pfe-story-card {
+  display: block;
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: .85rem 1rem;
+  background:
+    linear-gradient(135deg, rgba(61, 214, 198, 0.07), transparent 55%),
+    var(--surface-2);
+  transition: border-color var(--t-1), transform var(--t-1);
+  color: inherit;
+}
+.pfe-story-card:hover {
+  border-color: var(--border-2);
+  transform: translateY(-1px);
+}
+.pfe-story-card strong {
+  display: block;
+  font-family: var(--font-display);
+  margin-bottom: .25rem;
+  color: var(--text);
+}
+.pfe-story-card span {
+  font-size: .78rem;
+  color: var(--text-3);
+  line-height: 1.4;
+}
+
+.panel-title {
+  margin: 0 0 .75rem;
+  font-size: 1.05rem;
+  font-family: var(--font-display);
+  color: var(--text);
+}
+.muted {
+  color: var(--text-3);
+  font-size: .82rem;
+  line-height: 1.4;
+}
+.btn-row { display: flex; align-items: center; }
+.table-wrap { overflow-x: auto; }
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: .75rem;
+}
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  font-size: .8rem;
+  color: var(--text-2);
+}
+.form-row { display: flex; }

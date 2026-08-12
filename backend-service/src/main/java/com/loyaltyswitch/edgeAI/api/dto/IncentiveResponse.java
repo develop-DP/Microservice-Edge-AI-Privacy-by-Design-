@@ -26,4 +26,6 @@ public class IncentiveResponse {
     private List<ChannelDeliveryResult> channelDeliveries;
     /** Section NACAM résolue (null si hors mapping / non spécifiée). */
     private String nacamSection;
+    /** Id impression outcome (feedback OPENED/REDEEMED/…) — null si persistance échouée. */
+    private Long outcomeId;
 }

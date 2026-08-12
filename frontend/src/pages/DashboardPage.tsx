@@ -295,7 +295,10 @@ export default function DashboardPage() {
           <p className="page-eyebrow">Opérations</p>
           <h1>Tableau de bord</h1>
           <p className="page-subtitle">
-            Vue session, latence et conformité Zero-PII — statut détaillé dans la barre du haut.
+            Vue session, latence et conformité Zero-PII — explorez aussi le{' '}
+            <Link to="/mechanism">mécanisme SI</Link>, les{' '}
+            <Link to="/outcomes">outcomes</Link> et le{' '}
+            <Link to="/privacy">Privacy-by-Design</Link>.
           </p>
         </div>
         <div className="dash-home-tools">
@@ -319,6 +322,21 @@ export default function DashboardPage() {
           </button>
         </div>
       </header>
+
+      <section className="pfe-story-strip" aria-label="Parcours PFE">
+        <Link className="pfe-story-card" to="/mechanism">
+          <strong>Mécanisme SI(t)</strong>
+          <span>Règles ethno + propension ML + blend α — la formule du score.</span>
+        </Link>
+        <Link className="pfe-story-card" to="/privacy">
+          <strong>Privacy-by-Design</strong>
+          <span>Buckets, placeholders, edge offline, audit_hash — le cœur PbD.</span>
+        </Link>
+        <Link className="pfe-story-card" to="/outcomes">
+          <strong>Outcomes / feedback</strong>
+          <span>Labelliser OPENED/REDEEMED et exporter le NDJSON de retrain.</span>
+        </Link>
+      </section>
 
       {!showSkeleton && (
         <section className="ops-compliance" aria-label="Conformité services">

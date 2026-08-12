@@ -97,7 +97,7 @@ public class OutcomeService {
                                           double ruleScore,
                                           double mlScore,
                                           double finalScore) {
-        recordImpressionResilient(request, features, ruleScore, mlScore, finalScore, null, null);
+        recordImpressionResilientReturningId(request, features, ruleScore, mlScore, finalScore, null, null);
     }
 
     @Transactional
@@ -108,13 +108,29 @@ public class OutcomeService {
                                           double finalScore,
                                           String detectedTone,
                                           String activeEventType) {
+        recordImpressionResilientReturningId(
+                request, features, ruleScore, mlScore, finalScore, detectedTone, activeEventType);
+    }
+
+    /**
+     * Comme {@link #recordImpressionResilient} mais retourne l'id persisté (ou null si échec).
+     * Permet au frontend de labelliser l'impression (outcomes feedback).
+     */
+    @Transactional
+    public Long recordImpressionResilientReturningId(IncentiveRequest request,
+                                                     PropensityFeatures features,
+                                                     double ruleScore,
+                                                     double mlScore,
+                                                     double finalScore,
+                                                     String detectedTone,
+                                                     String activeEventType) {
         int maxAttempts = 3;
         Exception last = null;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
-                recordImpression(request, features, ruleScore, mlScore, finalScore,
+                IncentiveOutcome saved = recordImpression(request, features, ruleScore, mlScore, finalScore,
                         detectedTone, activeEventType);
-                return;
+                return saved.getId();
             } catch (Exception ex) {
                 last = ex;
                 outcomePersistenceFailureCounter.increment();
@@ -125,6 +141,7 @@ public class OutcomeService {
             }
         }
         saveDeadLetter(request, features, ruleScore, mlScore, finalScore, maxAttempts, last);
+        return null;
     }
 
     static String computeAuditHash(String userUuid, double finalScore, String featuresCanonicalJson, Instant timestamp) {

@@ -113,6 +113,8 @@ export interface IncentiveResponse {
   channelDeliveries?: ChannelDeliveryResult[]
   /** Section NACAM résolue (null si hors mapping). */
   nacamSection?: string | null
+  /** Id impression pour feedback outcomes (OPENED/REDEEMED/…). */
+  outcomeId?: number | null
 }
 
 /** Tons UI — base + composites RagContextService. */
@@ -237,6 +239,8 @@ export interface AiHealthResponse {
   model_loading?: boolean
   inference_busy?: boolean
   busy_ms?: number | null
+  embedding_backend?: string | null
+  embedding_dim?: number | null
 }
 
 export interface BackendHealthResponse {
@@ -337,4 +341,33 @@ export interface GuardrailCheckResponse {
   blocked: boolean
   reason: string | null
   safeText: string
+}
+
+// ── Outcomes / feedback (backend) ──────────────────────────────────────────
+
+export interface OutcomeRequest {
+  userUuid: string
+  outcomeId?: number | null
+  label: OutcomeLabel
+}
+
+export interface OutcomeResponse {
+  id: number
+  userUuid: string
+  featuresJson?: string
+  ruleScore?: number | null
+  mlScore?: number | null
+  finalScore: number
+  label: OutcomeLabel | string
+  createdAt: string
+  auditHash: string
+}
+
+export interface ToneStatsRow {
+  detected_tone: string | null
+  active_event_type: string | null
+  impressions: number
+  labeled: number
+  positive: number
+  positive_rate: number | null
 }

@@ -122,7 +122,7 @@ public class IncentiveOrchestrator {
                 request.getChannels(), request.getUserUuid(), safeTemplate,
                 request.getDeviceType(), request.getAvailabilityWindow());
 
-        outcomeService.recordImpressionResilient(
+        Long outcomeId = outcomeService.recordImpressionResilientReturningId(
                 request, features, hybrid.ruleScore(), hybrid.mlScore(), hybrid.finalScore(),
                 tone, eventType);
 
@@ -142,6 +142,7 @@ public class IncentiveOrchestrator {
                 .processingTimeMs(System.currentTimeMillis() - start)
                 .channelDeliveries(deliveries)
                 .nacamSection(nacamSection)
+                .outcomeId(outcomeId)
                 .build();
     }
 }

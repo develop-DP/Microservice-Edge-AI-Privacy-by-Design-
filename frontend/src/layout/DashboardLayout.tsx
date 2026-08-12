@@ -23,6 +23,7 @@ import {
   IconSearch,
   IconServer,
   IconSettings,
+  IconShield,
   IconSpark,
   IconSun,
   IconZap,
@@ -61,6 +62,35 @@ const NAV_GROUPS_BASE: NavGroup[] = [
         label: 'Contexte culturel',
         icon: <IconCalendar />,
         keywords: 'événements culturels calendrier payday tontine ton',
+      },
+      {
+        to: '/outcomes',
+        label: 'Outcomes',
+        icon: <IconLogs />,
+        keywords: 'outcomes feedback labels opened redeemed audit hash retrain',
+      },
+    ],
+  },
+  {
+    label: 'Science PFE',
+    items: [
+      {
+        to: '/mechanism',
+        label: 'Mécanisme SI',
+        icon: <IconChart />,
+        keywords: 'score si blend alpha propension ethno rule ml formule',
+      },
+      {
+        to: '/privacy',
+        label: 'Privacy-by-Design',
+        icon: <IconShield />,
+        keywords: 'privacy pbd zero-pii loi minimisation placeholders consentement',
+      },
+      {
+        to: '/nacam',
+        label: 'NACAM',
+        icon: <IconSearch />,
+        keywords: 'nacam ins secteurs professions cameroun agriculture commerce',
       },
     ],
   },
@@ -113,16 +143,9 @@ const NAV_GROUPS_BASE: NavGroup[] = [
 ]
 
 /**
- * Hors nav principale (référence soutenance). Joignable via URL, Incitations, recherche.
+ * Hors nav principale (recherche).
  */
-const NAV_SECONDARY: NavItem[] = [
-  {
-    to: '/nacam',
-    label: 'NACAM (référence)',
-    icon: <IconSearch />,
-    keywords: 'nacam ins secteurs professions cameroun agriculture commerce référence soutenance',
-  },
-]
+const NAV_SECONDARY: NavItem[] = []
 
 /** Groupe démo — visible uniquement quand VITE_AUTH_ENABLED=false. */
 const DEMO_MODE =

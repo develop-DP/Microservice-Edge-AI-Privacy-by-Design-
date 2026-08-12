@@ -22,6 +22,9 @@ import type {
   ChannelConfigResponse,
   NacamCatalogResponse,
   NacamSectionDto,
+  OutcomeResponse,
+  OutcomeLabel,
+  ToneStatsRow,
 } from '@/types/api'
 
 const API_BASE = '/api/v1'
@@ -275,6 +278,43 @@ export async function checkGuardrail(text: string): Promise<GuardrailCheckRespon
     body: JSON.stringify({ text }),
   })
   return handleResponse<GuardrailCheckResponse>(res)
+}
+
+export async function labelOutcome(payload: {
+  userUuid: string
+  outcomeId?: number | null
+  label: OutcomeLabel
+}): Promise<OutcomeResponse> {
+  const res = await safeFetch(`${API_BASE}/outcomes`, {
+    method: 'POST',
+    headers: jsonHeaders(),
+    body: JSON.stringify(payload),
+  })
+  return handleResponse<OutcomeResponse>(res)
+}
+
+export async function fetchToneStats(): Promise<ToneStatsRow[]> {
+  const res = await fetch(`${API_BASE}/outcomes/tone-stats`, { headers: authHeaders() })
+  return handleResponse<ToneStatsRow[]>(res)
+}
+
+/** Télécharge le NDJSON d'export outcomes (blob). */
+export async function downloadOutcomesExport(): Promise<Blob> {
+  const res = await safeFetch(`${API_BASE}/outcomes/export`, { headers: authHeaders() })
+  if (!res.ok) {
+    const text = await res.text().catch(() => res.statusText)
+    throw new Error(formatApiError(res.status, text || res.statusText))
+  }
+  return res.blob()
+}
+
+export async function updateBlendAlpha(blendAlpha: number): Promise<ScoringConfigResponse> {
+  const res = await safeFetch(`${API_BASE}/config/scoring`, {
+    method: 'PUT',
+    headers: jsonHeaders(),
+    body: JSON.stringify({ blendAlpha }),
+  })
+  return handleResponse<ScoringConfigResponse>(res)
 }
 
 // ── AI Service (Membre C) ──────────────────────────────────────────────────

@@ -11,6 +11,7 @@ export type AuditKind =
   | 'chat'
   | 'rag'
   | 'system'
+  | 'outcome'
 
 export type AuditEntry = {
   id: string
