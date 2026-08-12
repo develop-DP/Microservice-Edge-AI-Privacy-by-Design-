@@ -10,6 +10,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 echo "=== EdgeIA demo smoke ==="
 echo "BASE=$BASE"
+AI_BASE="${AI_BASE_URL:-http://127.0.0.1:8000}"
 
 fail=0
 check_http() {
@@ -26,11 +27,24 @@ echo "--- health ---"
 code=$(curl -s -m 8 -o /tmp/edgeia-health.json -w "%{http_code}" "${BASE}/actuator/health" || echo "000")
 check_http "actuator/health" "$code" "200"
 if [[ "$code" != "200" ]]; then
-  echo "Backend down. Démarrez la stack (DEMO-REAL / DEV-HOST / nodocker) puis réessayez."
-  echo "Sans Docker : profil spring 'nodocker' + ai-service uvicorn."
+  echo "Backend down. Démarrez : ./scripts/demo-host-nodocker.sh  ou  ./scripts/demo.sh"
   exit 1
 fi
 cat /tmp/edgeia-health.json
+echo
+
+echo "--- AI health (optionnel) ---"
+ai_code=$(curl -s -m 5 -o /tmp/edgeia-ai-health.json -w "%{http_code}" "${AI_BASE}/health" || echo "000")
+if [[ "$ai_code" == "200" ]]; then
+  check_http "ai /health" "$ai_code" "200"
+  python3 - <<'PY'
+import json
+d=json.load(open("/tmp/edgeia-ai-health.json",encoding="utf-8"))
+print("  stub_mode=", d.get("stub_mode"), "model_loaded=", d.get("model_loaded"), "status=", d.get("status"))
+PY
+else
+  echo "SKIP ai /health (HTTP $ai_code) — backend seul OK ; stack complète : ./scripts/demo.sh"
+fi
 echo
 
 post_incentive() {

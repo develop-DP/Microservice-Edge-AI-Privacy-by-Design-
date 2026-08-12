@@ -84,14 +84,15 @@ docs/*
 !docs/runbook-jury.md
 
 # ── Lanceurs Windows + helpers git (machine-local) ──────────
-# Les .cmd racine restent utiles en local (double-clic) mais ne polluent plus git.
-# Canonical : README + scripts/*.sh ; copie locale depuis un poste déjà configuré.
-# Après ajout de ces règles : scripts\untrack-ignored-launchers.cmd
-#   (git rm --cached uniquement — ne supprime pas les fichiers disque)
+# Les .cmd racine / helpers restent utiles en local (double-clic) mais ne
+# polluent plus git. Canonical versionné : README + scripts/*.sh.
+# Après ajout de règles : ./scripts/untrack-ignored-launchers.sh
 /*.cmd
 /scripts/dev-*.cmd
+/scripts/VERIFY-*.cmd
 /scripts/demo-channel-webhook.cmd
 /scripts/untrack-ignored-launchers.cmd
 /frontend/*.cmd
 /ai-service/*.cmd
 /ai-service/training/RUN-*.cmd
+# Garder : backend-service/mvnw.cmd (Maven Wrapper) + scripts/*.sh

@@ -29,7 +29,7 @@ Infra / docs / Compose : responsabilité partagée.
 | `docs/` | Guides, checklist, livrables académiques | Partagé |
 | `docker-compose.yml` | Stack + profils | Partagé |
 
-> **Jury :** démarrer uniquement `frontend/` (`DEMO-REAL.cmd` / `DEV-HOST.cmd`).
+> **Jury :** `./scripts/demo.sh real` (Docker) ou `./scripts/demo-host-nodocker.sh` (sans Docker) puis ouvrir `frontend/` sur http://127.0.0.1:5173.
 
 ## Démarrage
 
@@ -38,27 +38,21 @@ Infra / docs / Compose : responsabilité partagée.
 Copier `.env.example` vers `.env` puis ajuster les secrets avant tout usage hors local.
 En production-like, **ne pas** laisser `CORS_ORIGINS=*`, et forcer `SPRING_PROFILES_ACTIVE=prod` + `VITE_AUTH_ENABLED=true`.
 
-**Windows (cmd.exe)** — double-clic ou :
+**Windows (cmd.exe)** — double-clic sur les `.cmd` machine-local s’ils existent, sinon Git Bash :
 
 ```bat
-DOWNLOAD-GGUF.cmd
-DEMO-REAL.cmd
+REM équivalent portable (recommandé) :
+bash scripts\download-gguf.sh
+bash scripts\demo.sh real
 ```
 
-**Hybride (recommandé si Docker = Postgres/Redis seulement, GGUF sur l’hôte, sans stub) :**
+**Sans Docker (hôte, stub AI + H2) :**
 
-```bat
-DOWNLOAD-GGUF.cmd
-DEV-HOST.cmd
-REM optionnel RAG vectoriel :
-DEV-HOST.cmd qdrant
-REM arret :
-STOP-HOST.cmd
+```bash
+./scripts/demo-host-nodocker.sh
 ```
 
-Ouvre 3 fenêtres : AI `:8000` (llama-cpp + GGUF), backend `:8080`, frontend `:5173`.  
-Health attendu : `stub_mode=false`, `model_loaded=true`.  
-Helpers : `scripts\dev-host-ai.cmd`, `dev-host-backend.cmd`, `dev-host-frontend.cmd`.
+**Hybride Docker DB + GGUF hôte** : scripts `.cmd` locaux (`DEV-HOST.cmd`) si présents sur la machine de démo ; sinon Postgres/Redis via `docker compose up -d postgres redis` + AI/BE/FE sur l’hôte (voir `ai-service/SETUP-PY312.md`).
 
 **Git Bash / WSL / Linux** :
 
@@ -138,95 +132,37 @@ Tests d'intégration légers (dépendances externes) :
 docker compose -f docker-compose.test.yml up -d
 ```
 
-## Scripts
+## Scripts (essentiel versionné)
 
-Les **lanceurs Windows** (`.cmd` à la racine : `DEMO-REAL.cmd`, `DEV-HOST.cmd`, `CAPTURE-MESURES.cmd`, etc.) sont **gitignorés** (machine-local). Ils restent sur le disque pour le double-clic ; la logique portable vit dans `scripts/*.sh` et le README.
+Source de vérité portable : **`scripts/*.sh`**. Les `.cmd` Windows (double-clic) sont **gitignorés** / machine-local.
 
-Si un clone n’a pas les `.cmd` : copier depuis un poste déjà configuré, ou suivre les commandes Bash ci-dessous / `scripts/demo.sh`.
+| Besoin | Commande |
+|--------|----------|
+| **Stack Docker** | `./scripts/demo.sh` · `real` · `soutenance` |
+| **Sans Docker (AI stub + BE H2)** | `./scripts/demo-host-nodocker.sh` |
+| **Smoke ethno + PbD** | `./scripts/demo-smoke.sh` |
+| **Tests** | `./scripts/validate.sh` (`SKIP_DOCKER=1` unitaires) |
+| **Python 3.12** | [`ai-service/SETUP-PY312.md`](ai-service/SETUP-PY312.md) |
+| **Télécharger GGUF** | `./scripts/download-gguf.sh` |
+| **Pointer LoRA GGUF** | `./scripts/use-lora-gguf.sh` |
+| **Webhook canaux** | `python scripts/demo_channel_webhook.py` |
+| **Untrack anciens `.cmd`** | `./scripts/untrack-ignored-launchers.sh` |
+| **Propensity / LoRA** | [`ai-service/training/README.md`](ai-service/training/README.md) |
 
-Pour retirer d’anciens `.cmd` déjà trackés de l’index (sans les supprimer du disque) :
+Runbook : [docs/demo-runbook.md](docs/demo-runbook.md) · [docs/runbook-jury.md](docs/runbook-jury.md).
 
-```bat
-scripts\untrack-ignored-launchers.cmd
-```
+### Notes ML
 
-Un besoin = une commande. La logique vit dans `scripts/*.sh` ; les `.cmd` racine sont des lanceurs Windows (double-clic / GPO).
-
-| Besoin | Commande (local) |
-|--------|------------------|
-| **Stack GGUF + Qdrant** | `DEMO-REAL.cmd` ou `./scripts/demo.sh real` |
-| **Python 3.12 (recommandé)** | Voir [`ai-service/SETUP-PY312.md`](ai-service/SETUP-PY312.md) — `python3.12` / `py -3.12` / `.venv` local (**`venv312/` n’est plus tracké**) |
-| **Sans Docker du tout** | `SETUP-PY312-GGUF.cmd` puis `DEV-NODOCKER.cmd` (H2, pas PG/Redis) |
-| **Hybride host GGUF** | `DEV-HOST.cmd` (auto Python 3.12 + xgboost ; Docker = PG+Redis) |
-| **Mesures CPU réelles** | `CAPTURE-MESURES.cmd` → `docs/mesures-runtime.md` |
-| **Diag RAG (lexique vs Qdrant)** | `CHECK-RAG.cmd` |
-| **Webhook canaux démo** | `scripts\demo-channel-webhook.cmd` (+ `scripts/demo_channel_webhook.py` versionné) |
-| **Python 3.12 + llama-cpp** | `SETUP-PY312-GGUF.cmd` |
-| **Parcours P1→P3** | `RUN-P1-P3.cmd` |
-| **Soutenance auth+otel+qdrant** | `DEMO-SOUTENANCE.cmd` |
-| Smoke démo ethno + PbD | `./scripts/demo-smoke.sh` (backend sur :8080) |
-| Télécharger le modèle seul | `DOWNLOAD-GGUF.cmd` ou `./scripts/download-gguf.sh` |
-| Arrêter la stack | `STOP.cmd` / hybride `STOP-HOST.cmd` |
-| Diagnostic backend | `DIAG-BACKEND.cmd` |
-| Cahiers Word (livrables) | `GENERATE-LIVRABLES.cmd` |
-| Tests | `./scripts/validate.sh` (`SKIP_DOCKER=1` pour unitaires) ou `RUN-UNIT-TESTS.cmd` |
-| Entraînement LoRA | `ai-service/training/README.md` |
-| Pointer LoRA GGUF | `./scripts/use-lora-gguf.sh` |
-
-Stack Docker complète (Git Bash) : `./scripts/demo.sh` · `real` · `soutenance`.
-
-Runbook : [docs/demo-runbook.md](docs/demo-runbook.md).
-
-### Scripts index (.cmd)
-
-| Script | Usage |
-|--------|-------|
-| `CAPTURE-MESURES.cmd` | Capture métriques runtime/CPU de soutenance |
-| `CHECK-RAG.cmd` | Diagnostic RAG (lexique local vs Qdrant) |
-| `DEMO-REAL.cmd` | Démo locale principale (GGUF réel) |
-| `DEMO-SOUTENANCE.cmd` | Démo complète auth + observabilité + qdrant |
-| `DEV-HOST.cmd` | Mode hybride (appelle SETUP-PY312, AI+BE+FE host, DB Docker) |
-| `DEV-NODOCKER.cmd` | Exécution locale sans Docker (profil dev) |
-| `DIAG-BACKEND.cmd` | Diagnostic backend |
-| `DOWNLOAD-GGUF.cmd` | Téléchargement du modèle GGUF de base |
-| `FEEDBACK-RETRAIN.cmd` | Export outcomes + retrain propensity |
-| `GENERATE-LIVRABLES.cmd` | Génération livrables documentaires |
-| `RUN-P1-P3.cmd` | Parcours démo P1 à P3 |
-| `RUN-UNIT-TESTS.cmd` | Lancement tests unitaires |
-| `SEED-OUTCOMES-FEEDBACK.cmd` | Seed des labels outcomes pour entraînement |
-| `SETUP-PY312-GGUF.cmd` | Setup Python 3.12 + llama-cpp + xgboost (intégré à DEV-HOST) |
-| `SMOKE-PBD.cmd` | Smoke test Privacy-by-Design |
-| `STOP-HOST.cmd` | Arrêt mode hybride host |
-| `STOP.cmd` | Arrêt stack de démo |
-| `UNTRACK-LAUNCHERS.cmd` | Untrack scripts `.cmd` ignorés dans git |
-| `scripts/dev-host-ai.cmd` | Terminal AI host (helper `DEV-HOST.cmd`) |
-| `scripts/dev-host-backend.cmd` | Terminal backend host (helper `DEV-HOST.cmd`) |
-| `scripts/dev-host-frontend.cmd` | Terminal frontend host (helper `DEV-HOST.cmd`) |
-| `scripts/dev-nodocker-backend.cmd` | Backend helper pour mode no-docker |
-| `scripts/VERIFY-FAST-INCENTIVE.cmd` | Smoke test incitation `fastMode` (&lt;5 s attendu) |
-| `VERIFY-GENERATE.cmd` | Smoke test génération GGUF (une requête qualité) |
-| `docs/research/parse_classeur1.py` | Régénère `cameroon-departments.json` depuis l'export Excel |
-| `scripts/demo-channel-webhook.cmd` | Simulateur webhook multicanal local |
-| `scripts/untrack-ignored-launchers.cmd` | Variante helper untrack launchers |
-| `ai-service/training/RUN-PROPENSITY-TRAIN.cmd` | Train logreg propensity |
-| `ai-service/IMPORT-DATASETS.cmd` | Import datasets pour module import |
-| `ai-service/IMPORT-DATASETS-INSPECT.cmd` | Inspection imports avant/pendant pipeline |
-| `ai-service/RUN-PROPENSITY-TESTS.cmd` | Tests du module propensity AI |
-
-### Notes ML (sans entraînement obligatoire)
-
-- `MODEL_PATH` par défaut cible le modèle existant `Qwen2.5-7B-Instruct-Q4_K_M.gguf`.
-- Le chemin LoRA GGUF (`loyalty-lora-Q4_K_M.gguf`) est optionnel et seulement après export fine-tune.
-- Le modèle propensity synthétique est documenté dans `ai-service/training/README.md` et les artefacts versionnés (`ai-service/models/propensity_metrics.json`, `ai-service/models/propensity_xgb.joblib`).
-- Les répertoires `ai-service/imports/incoming` et `ai-service/imports/outputs` sont prévus pour des entrées/artefacts d'import (vides ou `.gitkeep` au repo).
-- `SEED-OUTCOMES-FEEDBACK.cmd` prépare des labels outcomes ; `FEEDBACK-RETRAIN.cmd` exporte puis relance l'entraînement propensity.
+- `MODEL_PATH` par défaut : `Qwen2.5-7B-Instruct-Q4_K_M.gguf` (optionnel LoRA `loyalty-lora-Q4_K_M.gguf`).
+- Propensity : `ai-service/models/propensity_logreg.json` (`logreg-trained-v3`) + metrics versionnées.
+- Imports : `ai-service/imports/incoming` / `outputs` (`.gitkeep`).
 
 ## Documentation
 
 - [**Sprints**](docs/sprints.md) · [Checklist](docs/CHECKLIST.md)
 - [Runbook jury](docs/runbook-jury.md) · [Runbook démo](docs/demo-runbook.md) · [Mesures CPU](docs/checklist-mesures-cpu.md) · [Mesures runtime](docs/mesures-runtime.md)
 - [Multicanal](docs/multichannel-sectors.md) · [NACAM ↔ EdgeIA](docs/research/nacam-edgeia-analyse.md) · [Départements Cameroun (Classeur1)](docs/research/cameroon-departments.json) · [RAG Qdrant](docs/rag-qdrant.md) · [Training LoRA](ai-service/training/README.md) · [Export GGUF](ai-service/training/export_gguf.md)
-- Cahiers Word (livrables académiques) : générés en local via `GENERATE-LIVRABLES.cmd` (dossier machine-local `docs/livrables/`, non versionné)
+- Cahiers Word (livrables académiques) : générés en local (dossier machine-local `docs/livrables/`, non versionné)
 
 ### CORS / prod-like
 
